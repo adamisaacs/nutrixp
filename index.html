@@ -761,6 +761,136 @@
   .sort-opt:hover { background: rgba(148, 163, 184, 0.12); color: var(--text); }
   .sort-opt.active { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
 
+  .also-food-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 9px 11px;
+    border-radius: var(--r-sm);
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.24);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .also-food-toggle input { width: 15px; height: 15px; accent-color: var(--emerald); cursor: pointer; }
+  .also-food-toggle.hidden { display: none; }
+
+  .quick-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: var(--r-pill);
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #7dd3fc;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+  }
+
+  /* Spending value efficiency & breakdown */
+  .val-eff-card {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .val-eff-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .val-bar-list { display: flex; flex-direction: column; gap: 7px; }
+  .val-bar-row {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 11px;
+  }
+  .val-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 5px;
+  }
+  .val-bar-track {
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(15, 23, 42, 0.85);
+    overflow: hidden;
+  }
+  .val-bar-fill { height: 100%; border-radius: 99px; transition: width .25s ease; }
+  .spend-share-bar {
+    display: flex;
+    height: 11px;
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    margin: 8px 0 10px;
+    gap: 2px;
+  }
+  .spend-share-seg { height: 100%; min-width: 4px; }
+
+  /* Weight Log & Adaptive TDEE */
+  .wt-log-card {
+    margin-top: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: 16px;
+  }
+  .wt-log-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .wt-log-form .field { margin: 0; min-width: 120px; flex: 1; }
+  .wt-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .wt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: var(--r-pill);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .wt-chip strong { color: var(--text); }
+  .adaptive-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .adaptive-box.locked {
+    background: rgba(30, 41, 59, 0.55);
+    border-color: var(--border);
+  }
+
   .section-title {
     font-size: 13.5px;
     font-weight: 700;
@@ -2089,6 +2219,32 @@
       </div>
     </div>
 
+    <div class="wt-log-card">
+      <div class="section-head" style="margin-bottom:4px;">
+        <div>
+          <div style="font-size:14px;font-weight:800;">Weight Log &amp; Real Adaptive TDEE</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Calculates your true maintenance calories from actual weigh-ins + logged food intake</div>
+        </div>
+        <span class="count-pill num" id="wtLogCountPill">0 weigh-ins</span>
+      </div>
+      <div class="wt-log-form">
+        <div class="field">
+          <label for="wlDateInput">Date</label>
+          <input id="wlDateInput" type="date" />
+        </div>
+        <div class="field">
+          <label for="wlWeightInput">Weight (lb)</label>
+          <input id="wlWeightInput" type="number" step="0.1" min="50" max="600" placeholder="e.g., 162.4" />
+        </div>
+        <button type="button" class="btn btn-primary" id="logWeightBtn" style="height:38px;">+ Log Weight</button>
+      </div>
+      <div class="adaptive-box locked" id="adaptiveTdeeBox">
+        <div id="adaptiveTdeeInfo" style="font-size:12px;color:var(--text-muted);">Log 2+ weigh-ins across 7+ days and 4+ food days to unlock Real TDEE.</div>
+        <button type="button" class="btn btn-primary hidden" id="useAdaptiveGoalBtn" style="height:34px;font-size:12px;">Use Real TDEE Goal</button>
+      </div>
+      <div class="wt-chips-list" id="wtLogChips"></div>
+    </div>
+
     <div class="ach-card">
       <div class="section-head" style="margin-bottom:2px;">
         <div class="section-title">Achievements</div>
@@ -2157,7 +2313,9 @@
             <span>Sorted Foods</span>
             <span class="count-pill num" id="sortedFoodsCountPill">0</span>
           </button>
-          <div class="sort-wrap">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn" id="openQuickLogBtn" style="height:30px;font-size:11.5px;padding:0 10px;" title="Log a one-off meal without saving it to Foods">+ Quick Log</button>
+            <div class="sort-wrap">
             <button type="button" class="sort-btn" id="foodSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort foods">
               <span id="foodSortLabel">A–Z</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
@@ -2170,6 +2328,7 @@
               <button type="button" class="sort-opt" data-sort="cost-asc" role="menuitem"><span>Cost (Low → High)</span></button>
               <button type="button" class="sort-opt" data-sort="cost-desc" role="menuitem"><span>Cost (High → Low)</span></button>
               <button type="button" class="sort-opt" data-sort="recent" role="menuitem"><span>Recently Added</span></button>
+            </div>
             </div>
           </div>
         </div>
@@ -2244,6 +2403,22 @@
 
       <div class="trends-empty-note hidden" id="trendsEmptyNote"></div>
     </div>
+
+    <div class="trends-card" style="margin-top:16px;">
+      <div class="trends-head">
+        <div>
+          <div style="font-size:15px;font-weight:800;">Weight Trend &amp; 7-Day Rolling Average</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Smoothed weigh-ins paired with logged calorie intake</div>
+        </div>
+        <span class="count-pill num" id="wtTrendAdaptivePill">Adaptive TDEE: —</span>
+      </div>
+      <div class="trends-stats" id="wtTrendStats"></div>
+      <div class="chart-shell" id="weightChartShell" style="height:240px;">
+        <svg id="weightTrendSvg"></svg>
+        <div class="chart-tooltip" id="weightTooltip"></div>
+      </div>
+      <div class="trends-empty-note hidden" id="wtTrendEmptyNote"></div>
+    </div>
   </section>
 
   <!-- TAB 4: SPENDING -->
@@ -2272,7 +2447,28 @@
         <div class="chart-tooltip" id="spendTooltip"></div>
       </div>
 
+      <div class="val-eff-card">
+        <div class="val-eff-head">
+          <div>
+            <div style="font-size:13.5px;font-weight:800;">Best Value Leaderboard</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">Ranked cheapest → priciest based on your entered container prices</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="seg-group" role="group" aria-label="Value metric">
+              <button type="button" class="seg-btn active" data-val-metric="protein">$/50g Protein</button>
+              <button type="button" class="seg-btn" data-val-metric="kcal">$/1k kcal</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Value source">
+              <button type="button" class="seg-btn active" data-val-src="foods">Foods</button>
+              <button type="button" class="seg-btn" data-val-src="ingredients">Ingredients</button>
+            </div>
+          </div>
+        </div>
+        <div class="val-bar-list" id="valueEffList"></div>
+      </div>
+
       <div class="xp-group-title" style="margin-top:18px;">Top Cost Drivers This Month</div>
+      <div class="spend-share-bar hidden" id="spendShareBar"></div>
       <div class="log-rows" id="topCostDrivers"></div>
     </div>
   </section>
@@ -2398,11 +2594,80 @@
       <div class="ng-body" id="imGroupMacro"></div>
     </details>
 
+    <label class="also-food-toggle" id="imAlsoFoodRow">
+      <input type="checkbox" id="imAlsoSaveFood" />
+      <span>Also save as a standalone Food (1 serving)</span>
+    </label>
+
     <div class="modal-footer">
-      <button type="button" class="btn btn-danger hidden" id="deleteIngBtn">Delete Ingredient</button>
+      <button type="button" class="btn btn-danger hidden" id="deleteIngBtn">Delete</button>
+      <button type="button" class="btn hidden" id="dupIngBtn">Duplicate</button>
       <div style="display:flex;gap:8px;margin-left:auto;">
         <button type="button" class="btn" id="cancelIngBtn">Cancel</button>
         <button type="button" class="btn btn-primary" id="saveIngBtn">Save Ingredient</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ONE-OFF QUICK LOG MODAL -->
+<div class="modal-backdrop" id="quickLogModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="quickLogTitle">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-head">
+      <h2 class="modal-title" id="quickLogTitle">Quick Log (One-Off Meal)</h2>
+      <button class="icon-btn" id="closeQuickLogBtn" aria-label="Close">×</button>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+      Logs straight to your day without adding to your Saved Foods list.
+    </div>
+    <div class="form-row">
+      <div class="field" style="flex:1;">
+        <label for="qlName">Meal / Item Name</label>
+        <input id="qlName" placeholder="e.g., Chipotle Bowl, Restaurant Tacos, Coffee" />
+      </div>
+      <div class="field" style="width:74px;">
+        <label for="qlIcon">Icon</label>
+        <input id="qlIcon" value="🥡" style="text-align:center;font-size:18px;" maxlength="4" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="qlTime">Time</label>
+        <input id="qlTime" type="time" />
+      </div>
+      <div class="field">
+        <label for="qlCost">Cost ($)</label>
+        <input id="qlCost" type="number" step="0.01" min="0" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="qlCal">Calories (kcal)</label>
+        <input id="qlCal" type="number" step="any" min="0" placeholder="0" />
+      </div>
+      <div class="field">
+        <label for="qlPro">Protein (g)</label>
+        <input id="qlPro" type="number" step="any" min="0" placeholder="0" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="qlCarb">Total Carbs (g)</label>
+        <input id="qlCarb" type="number" step="any" min="0" placeholder="0" />
+      </div>
+      <div class="field">
+        <label for="qlFat">Total Fat (g)</label>
+        <input id="qlFat" type="number" step="any" min="0" placeholder="0" />
+      </div>
+    </div>
+    <details class="nutr-group" style="margin-top:8px;">
+      <summary>More Nutrition Label Fields (Optional)</summary>
+      <div class="ng-body" id="qlExtraNutr"></div>
+    </details>
+    <div class="modal-footer">
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button type="button" class="btn" id="cancelQuickLogBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveQuickLogBtn">Log Entry</button>
       </div>
     </div>
   </div>
@@ -2542,7 +2807,8 @@
       targets: defaultTargets(),
       profile: defaultProfile(),
       days: {},
-      ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true }
+      weightLogs: [],
+      ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true, spendValMetric: 'protein', spendValSrc: 'foods' }
     };
   }
   function loadState() {
@@ -2756,19 +3022,22 @@
   }
   function calcMonthStats(year, monthIdx) {
     const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
-    let totalCost = 0, totalCals = 0, loggedDays = 0;
+    let totalCost = 0, totalCals = 0, totalProtein = 0, loggedDays = 0;
     const daily = [];
     const foodMap = {};
     for (let d = 1; d <= daysInMonth; d++) {
       const key = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const entries = (state.days[key]?.modules?.nutrition?.entries) || [];
       const dayCost = calcDayCost(key);
-      const dayCals = calcDayNutrients(key).calories;
+      const dayNutr = calcDayNutrients(key);
+      const dayCals = dayNutr.calories;
+      const dayPro = dayNutr.protein;
       const foodsToday = [];
       if (entries.length > 0) {
         loggedDays++;
         totalCost += dayCost;
         totalCals += dayCals;
+        totalProtein += dayPro;
         for (const e of entries) {
           const disp = getEntryDisplay(e);
           const qty = normalizeQty(e.qty) || 1;
@@ -2785,8 +3054,9 @@
     const avgPerDay = loggedDays > 0 ? totalCost / loggedDays : 0;
     const projected = avgPerDay * daysInMonth;
     const costPer1k = totalCals > 0 ? (totalCost / totalCals) * 1000 : 0;
+    const costPer50gPro = totalProtein > 0 ? (totalCost / totalProtein) * 50 : 0;
     const drivers = Object.values(foodMap).sort((a, b) => b.totalCost - a.totalCost);
-    return { daysInMonth, totalCost, totalCals, loggedDays, avgPerDay, projected, costPer1k, daily, drivers };
+    return { daysInMonth, totalCost, totalCals, totalProtein, loggedDays, avgPerDay, projected, costPer1k, costPer50gPro, daily, drivers };
   }
 
   function normalizeImportedData(rawObj) {
@@ -2815,6 +3085,12 @@
       targets: { ...base.targets, ...(p.targets || {}) },
       profile: { ...base.profile, ...(p.profile || {}) },
       days: normalizedDays,
+      weightLogs: Array.isArray(p.weightLogs)
+        ? p.weightLogs
+            .filter(w => w && typeof w.date === 'string' && Number.isFinite(Number(w.weight)) && Number(w.weight) > 0)
+            .map(w => ({ date: w.date, weight: Math.round(Number(w.weight) * 10) / 10 }))
+            .sort((a, b) => a.date.localeCompare(b.date))
+        : [],
       ui: { ...base.ui, ...(p.ui || {}) }
     };
   }
@@ -2926,6 +3202,7 @@
     document.getElementById('pfTdeeVal').textContent = tdee ? `${tdee.toLocaleString()} kcal` : '— kcal';
     document.getElementById('pfRecVal').textContent = rec ? `${rec.toLocaleString()} kcal` : '— kcal';
     document.getElementById('useRecGoalBtn').disabled = !rec;
+    renderWeightLogPanel();
 
     // Signed weight progress bar
     const cw = Number(p.currentWeight) || 0;
@@ -3053,6 +3330,144 @@
     render(false);
   });
 
+  function calcAdaptiveTdee() {
+    const logs = [...(state.weightLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const latest = logs.length ? logs[logs.length - 1] : null;
+    if (logs.length < 2) {
+      return { ready: false, count: logs.length, spanDays: 0, foodDays: 0, latest, rolling7: latest ? latest.weight : null };
+    }
+    const endDate = latest.date;
+    const cutoff = shiftDateKey(endDate, -28);
+    let win = logs.filter(w => w.date >= cutoff);
+    if (win.length < 2) win = logs.slice(-2);
+    const startDate = win[0].date;
+    const spanDays = Math.round((parseDateKey(endDate) - parseDateKey(startDate)) / 86400000);
+
+    const r7Cutoff = shiftDateKey(endDate, -6);
+    const r7Logs = logs.filter(w => w.date >= r7Cutoff && w.date <= endDate);
+    const rolling7 = r7Logs.length ? r7Logs.reduce((a, x) => a + x.weight, 0) / r7Logs.length : latest.weight;
+
+    const startAvg = win.length >= 6
+      ? win.slice(0, 3).reduce((a, x) => a + x.weight, 0) / 3
+      : win[0].weight;
+    const endAvg = win.length >= 6
+      ? win.slice(-3).reduce((a, x) => a + x.weight, 0) / 3
+      : win[win.length - 1].weight;
+
+    let calSum = 0, foodDays = 0;
+    for (let i = 0; i <= spanDays; i++) {
+      const dk = shiftDateKey(startDate, i);
+      if (hasDayLogs(dk)) {
+        const c = calcDayNutrients(dk).calories;
+        if (c > 0) { calSum += c; foodDays++; }
+      }
+    }
+
+    const ready = spanDays >= 7 && foodDays >= 4;
+    if (!ready) {
+      return { ready: false, count: logs.length, spanDays, foodDays, latest, rolling7 };
+    }
+    const avgCals = calSum / foodDays;
+    const weightDelta = endAvg - startAvg;
+    const rawTdee = avgCals - (weightDelta * 3500) / spanDays;
+    const tdee = Math.round(Math.min(6500, Math.max(1000, rawTdee)));
+    const pace = Number(state.profile.pace) || 0;
+    const rec = Math.max(1200, Math.round(tdee + pace));
+    const weeklyRate = (weightDelta / spanDays) * 7;
+    return { ready: true, count: logs.length, spanDays, foodDays, avgCals: Math.round(avgCals), weightDelta, weeklyRate, tdee, rec, latest, rolling7 };
+  }
+
+  function renderWeightLogPanel() {
+    const logs = [...(state.weightLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const dateInp = document.getElementById('wlDateInput');
+    if (dateInp && !dateInp.value) dateInp.value = currentDate;
+    const wtInp = document.getElementById('wlWeightInput');
+    if (wtInp && !wtInp.value && logs.length) wtInp.placeholder = String(logs[logs.length - 1].weight);
+
+    document.getElementById('wtLogCountPill').textContent = `${logs.length} ${logs.length === 1 ? 'weigh-in' : 'weigh-ins'}`;
+    const ad = calcAdaptiveTdee();
+    const box = document.getElementById('adaptiveTdeeBox');
+    const info = document.getElementById('adaptiveTdeeInfo');
+    const useBtn = document.getElementById('useAdaptiveGoalBtn');
+
+    if (ad.ready) {
+      box.classList.remove('locked');
+      useBtn.classList.remove('hidden');
+      const rateSign = ad.weeklyRate >= 0 ? '+' : '';
+      info.innerHTML = `
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;">
+          <div><div class="stat-label">Real Adaptive TDEE</div><div class="stat-val num" style="color:var(--emerald);">${ad.tdee.toLocaleString()} kcal</div></div>
+          <div><div class="stat-label">Real Rec. Goal</div><div class="stat-val num" style="color:var(--sky);">${ad.rec.toLocaleString()} kcal</div></div>
+          <div><div class="stat-label">7-Day Avg / Rate</div><div class="num" style="font-size:13px;font-weight:700;color:var(--text);">${fmtVal(ad.rolling7, 1)} lb <span style="color:var(--text-muted);">(${rateSign}${ad.weeklyRate.toFixed(2)} lb/wk)</span></div></div>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Based on ${ad.spanDays}-day span · ${ad.foodDays} logged food days (avg ${ad.avgCals.toLocaleString()} kcal/day)</div>
+      `;
+    } else {
+      box.classList.add('locked');
+      useBtn.classList.add('hidden');
+      info.innerHTML = `
+        <div style="font-weight:700;color:var(--text);margin-bottom:2px;">Real Adaptive TDEE (collecting data)</div>
+        <div>Needs 2+ weigh-ins spanning 7+ days and 4+ logged food days — currently <strong class="num">${ad.count}</strong> weigh-in${ad.count === 1 ? '' : 's'}, <strong class="num">${ad.spanDays}</strong>d span, <strong class="num">${ad.foodDays}</strong> food day${ad.foodDays === 1 ? '' : 's'}.${ad.rolling7 ? ` Latest 7d avg: <strong class="num">${fmtVal(ad.rolling7, 1)} lb</strong>.` : ''}</div>
+      `;
+    }
+
+    const recent = logs.slice(-10).reverse();
+    const chipsEl = document.getElementById('wtLogChips');
+    if (recent.length === 0) {
+      chipsEl.innerHTML = '';
+    } else {
+      chipsEl.innerHTML = recent.map(w => {
+        const dLbl = parseDateKey(w.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        return `<span class="wt-chip num"><span>${dLbl}</span><strong>${fmtVal(w.weight, 1)} lb</strong><button type="button" class="stamp-del" data-del-wt="${w.date}" title="Remove weigh-in">×</button></span>`;
+      }).join('');
+      chipsEl.querySelectorAll('[data-del-wt]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.weightLogs = state.weightLogs.filter(x => x.date !== btn.dataset.delWt);
+          saveState();
+          render(false);
+          toast('Weigh-in removed');
+        });
+      });
+    }
+  }
+
+  document.getElementById('logWeightBtn').addEventListener('click', () => {
+    const dk = document.getElementById('wlDateInput').value || currentDate;
+    const wt = Number(document.getElementById('wlWeightInput').value);
+    if (!Number.isFinite(wt) || wt < 40 || wt > 700) {
+      toast('Enter a valid weight in lb');
+      document.getElementById('wlWeightInput').focus();
+      return;
+    }
+    const cleanWt = Math.round(wt * 10) / 10;
+    const idx = state.weightLogs.findIndex(x => x.date === dk);
+    if (idx >= 0) state.weightLogs[idx].weight = cleanWt;
+    else state.weightLogs.push({ date: dk, weight: cleanWt });
+    state.weightLogs.sort((a, b) => a.date.localeCompare(b.date));
+
+    const newest = state.weightLogs[state.weightLogs.length - 1];
+    if (newest && newest.date === dk) {
+      state.profile.currentWeight = cleanWt;
+      if (!state.profile.startWeight) state.profile.startWeight = cleanWt;
+      syncProfileInputs();
+    }
+    document.getElementById('wlWeightInput').value = '';
+    saveState();
+    render(false);
+    toast(`Logged ${fmtVal(cleanWt, 1)} lb for ${parseDateKey(dk).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
+  });
+
+  document.getElementById('useAdaptiveGoalBtn').addEventListener('click', () => {
+    const ad = calcAdaptiveTdee();
+    if (!ad.ready || !ad.rec) return;
+    if (!state.targets.calories) state.targets.calories = { min: 2000, target: ad.rec, warn: null, max: null };
+    state.targets.calories.target = ad.rec;
+    state.targets.calories.min = Math.max(1200, ad.rec - 300);
+    saveState();
+    render(false);
+    toast(`Calorie goal updated from Real TDEE (${ad.rec.toLocaleString()} kcal)`);
+  });
+
   /* ==================== TAB 1: FOODS & INGREDIENTS LIBRARY ==================== */
   document.querySelectorAll('[data-food-subtab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -3115,6 +3530,9 @@
                 <div class="inglib-card-serving num">Base serving: ${fmtVal(ing.baseAmt, 2)} ${esc(ing.baseUnit)}</div>
               </div>
               <div style="display:flex;gap:4px;flex-shrink:0;">
+                <button type="button" class="icon-btn" style="width:29px;height:29px;" data-lib-dup="${ing.id}" title="Duplicate ingredient" aria-label="Duplicate ${esc(ing.name)}">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
                 <button type="button" class="icon-btn" style="width:29px;height:29px;" data-lib-edit="${ing.id}" title="Edit ingredient" aria-label="Edit ${esc(ing.name)}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
@@ -3136,6 +3554,9 @@
       `;
     }).join('');
 
+    grid.querySelectorAll('[data-lib-dup]').forEach(btn =>
+      btn.addEventListener('click', () => openIngModal(null, 'library', btn.dataset.libDup))
+    );
     grid.querySelectorAll('[data-lib-edit]').forEach(btn =>
       btn.addEventListener('click', () => openIngModal(btn.dataset.libEdit, 'library'))
     );
@@ -3280,6 +3701,7 @@
               <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
               <span>${esc(disp.icon)}</span>
               <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
+              ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               <div class="log-qty-wrap">
@@ -3561,7 +3983,7 @@
   }
   if (typeof ResizeObserver !== 'undefined') {
     const chartRO = new ResizeObserver(handleChartResize);
-    ['chartShell', 'spendChartShell'].forEach(id => {
+    ['chartShell', 'weightChartShell', 'spendChartShell'].forEach(id => {
       const el = document.getElementById(id);
       if (el) chartRO.observe(el);
     });
@@ -3594,6 +4016,120 @@
       sel.appendChild(og);
     });
     sel.addEventListener('change', renderTrendsTab);
+  }
+
+  function renderWeightTrendChart(range) {
+    const svg = document.getElementById('weightTrendSvg');
+    const shell = document.getElementById('weightChartShell');
+    const statsEl = document.getElementById('wtTrendStats');
+    const emptyEl = document.getElementById('wtTrendEmptyNote');
+    const adPill = document.getElementById('wtTrendAdaptivePill');
+    if (!svg || !shell) return;
+
+    const ad = calcAdaptiveTdee();
+    adPill.textContent = ad.ready ? `Real TDEE: ${ad.tdee.toLocaleString()} kcal` : 'Real TDEE: collecting data';
+
+    const logs = [...(state.weightLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const logMap = Object.fromEntries(logs.map(w => [w.date, w.weight]));
+
+    const days = [];
+    for (let i = range - 1; i >= 0; i--) {
+      const dk = shiftDateKey(currentDate, -i);
+      const wt = logMap[dk] ?? null;
+      const r7Start = shiftDateKey(dk, -6);
+      const win = logs.filter(w => w.date >= r7Start && w.date <= dk);
+      const r7 = win.length ? (win.reduce((a, x) => a + x.weight, 0) / win.length) : null;
+      const cals = hasDayLogs(dk) ? calcDayNutrients(dk).calories : 0;
+      days.push({
+        key: dk,
+        short: parseDateKey(dk).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        wt,
+        r7,
+        cals
+      });
+    }
+
+    const withWt = days.filter(d => d.wt !== null);
+    const latestWt = withWt.length ? withWt[withWt.length - 1].wt : (logs.length ? logs[logs.length - 1].weight : null);
+    const deltaWt = withWt.length >= 2 ? (withWt[withWt.length - 1].wt - withWt[0].wt) : null;
+
+    statsEl.innerHTML = `
+      <div class="stat-tile"><div class="stat-label">Latest Weight</div><div class="stat-val num">${latestWt ? fmtVal(latestWt, 1) + ' lb' : '—'}</div></div>
+      <div class="stat-tile"><div class="stat-label">7-Day Rolling Avg</div><div class="stat-val num" style="color:#fbbf24;">${ad.rolling7 ? fmtVal(ad.rolling7, 1) + ' lb' : '—'}</div></div>
+      <div class="stat-tile"><div class="stat-label">${range}D Change</div><div class="stat-val num" style="color:var(--sky);">${deltaWt !== null ? `${deltaWt >= 0 ? '+' : ''}${deltaWt.toFixed(1)} lb` : '—'}</div></div>
+      <div class="stat-tile"><div class="stat-label">Real Adaptive TDEE</div><div class="stat-val num" style="color:var(--emerald);">${ad.ready ? ad.tdee.toLocaleString() + ' kcal' : 'Locked'}</div></div>
+    `;
+
+    const vals = days.flatMap(d => [d.wt, d.r7].filter(v => v !== null));
+    if (vals.length === 0) {
+      svg.innerHTML = '';
+      emptyEl.textContent = 'No weigh-ins in this date range yet. Log your weight on the Profile tab to plot your trend and unlock Real Adaptive TDEE.';
+      emptyEl.classList.remove('hidden');
+      return;
+    }
+    emptyEl.classList.add('hidden');
+
+    const { W, H } = syncSvgDimensions(svg, shell, 800, 240);
+    const padL = 48, padR = 18, padT = 18, padB = 30;
+    const innerW = Math.max(100, W - padL - padR);
+    const innerH = Math.max(80, H - padT - padB);
+    const minV = Math.floor(Math.min(...vals) - 1);
+    const maxV = Math.ceil(Math.max(...vals) + 1);
+    const spanV = Math.max(2, maxV - minV);
+
+    const xAt = idx => padL + (days.length > 1 ? (idx / (days.length - 1)) * innerW : innerW / 2);
+    const yAt = v => padT + innerH - ((v - minV) / spanV) * innerH;
+
+    let grid = '';
+    for (let s = 0; s <= 4; s++) {
+      const v = minV + (spanV / 4) * s;
+      const y = yAt(v);
+      grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10.5">${v.toFixed(1)}</text>`;
+    }
+
+    const r7Pts = days.map((d, i) => d.r7 !== null ? `${xAt(i).toFixed(1)},${yAt(d.r7).toFixed(1)}` : null).filter(Boolean);
+    const wtPts = days.map((d, i) => d.wt !== null ? `${xAt(i).toFixed(1)},${yAt(d.wt).toFixed(1)}` : null).filter(Boolean);
+    const r7Line = r7Pts.length >= 2 ? `<polyline fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3" points="${r7Pts.join(' ')}"/>` : '';
+    const wtLine = wtPts.length >= 2 ? `<polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${wtPts.join(' ')}"/>` : '';
+
+    const labelStep = Math.max(1, Math.ceil((days.length * 46) / innerW));
+    const dots = days.map((d, i) => {
+      const cx = xAt(i);
+      const showLbl = i === 0 || i === days.length - 1 || (i % labelStep === 0 && (days.length - 1 - i) >= Math.ceil(labelStep / 2));
+      const lbl = showLbl ? `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="10">${d.short}</text>` : '';
+      if (d.wt === null && d.r7 === null) return lbl;
+      const cy = yAt(d.wt !== null ? d.wt : d.r7);
+      return `
+        <g class="wt-pt" data-idx="${i}" style="cursor:pointer;">
+          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="12" fill="transparent"/>
+          ${d.wt !== null ? `<circle cx="${cx.toFixed(1)}" cy="${yAt(d.wt).toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#0b0f19" stroke-width="1.5"/>` : ''}
+          ${lbl}
+        </g>
+      `;
+    }).join('');
+
+    svg.innerHTML = grid + r7Line + wtLine + dots;
+
+    const tip = document.getElementById('weightTooltip');
+    svg.querySelectorAll('.wt-pt').forEach(g => {
+      const show = () => {
+        const idx = parseInt(g.dataset.idx, 10);
+        const d = days[idx];
+        tip.innerHTML = `
+          <div style="font-weight:700;">${d.short}</div>
+          ${d.wt !== null ? `<div class="num" style="color:#7dd3fc;font-weight:700;">Weight: ${fmtVal(d.wt, 1)} lb</div>` : ''}
+          ${d.r7 !== null ? `<div class="num" style="color:#fcd34d;">7D Avg: ${fmtVal(d.r7, 1)} lb</div>` : ''}
+          <div class="num" style="color:var(--text-muted);font-size:10.5px;">Intake: ${d.cals > 0 ? fmtVal(d.cals, 0) + ' kcal' : 'No logs'}</div>
+        `;
+        const cx = xAt(idx);
+        tip.style.left = `${Math.min(Math.max(8, cx - 72), Math.max(8, W - 180))}px`;
+        tip.style.top = '10px';
+        tip.classList.add('visible');
+      };
+      g.addEventListener('mouseenter', show);
+      g.addEventListener('click', show);
+      g.addEventListener('mouseleave', () => tip.classList.remove('visible'));
+    });
   }
 
   function renderTrendsTab() {
@@ -3723,6 +4259,7 @@
       g.addEventListener('click', show);
       g.addEventListener('mouseleave', () => tip.classList.remove('visible'));
     });
+    renderWeightTrendChart(range);
   }
 
   /* ==================== TAB 4: SPENDING ==================== */
@@ -3752,6 +4289,7 @@
       <div class="stat-tile"><div class="stat-label">Avg $ / Logged Day</div><div class="stat-val num" style="color:var(--sky);">${ms.loggedDays ? fmtMoney(ms.avgPerDay) : '—'}</div></div>
       <div class="stat-tile"><div class="stat-label">Projected Monthly</div><div class="stat-val num" style="color:#fcd34d;">${ms.loggedDays ? fmtMoney(ms.projected) : '—'}</div></div>
       <div class="stat-tile"><div class="stat-label">Cost / 1,000 kcal</div><div class="stat-val num">${ms.costPer1k > 0 ? fmtMoney(ms.costPer1k) : '—'}</div></div>
+      <div class="stat-tile"><div class="stat-label">Cost / 50g Protein</div><div class="stat-val num" style="color:#a78bfa;">${ms.costPer50gPro > 0 ? fmtMoney(ms.costPer50gPro) : '—'}</div></div>
     `;
 
     const svg = document.getElementById('spendSvg');
@@ -3806,24 +4344,103 @@
       g.addEventListener('mouseleave', () => tip.classList.remove('visible'));
     });
 
+    const valMetric = state.ui.spendValMetric || 'protein';
+    const valSrc = state.ui.spendValSrc || 'foods';
+    document.querySelectorAll('[data-val-metric]').forEach(b => b.classList.toggle('active', b.dataset.valMetric === valMetric));
+    document.querySelectorAll('[data-val-src]').forEach(b => b.classList.toggle('active', b.dataset.valSrc === valSrc));
+
+    const rawItems = valSrc === 'foods'
+      ? state.foods.map(f => {
+          const n = calcFoodNutrients(f);
+          const cost = calcFoodCost(f);
+          return { name: f.name, icon: f.icon || '🍽️', cost, cal: n.calories || 0, pro: n.protein || 0 };
+        })
+      : state.ingredients.map(ing => ({
+          name: ing.name, icon: '🧂', cost: getIngCostPerServing(ing), cal: Number(ing.nutrients?.calories) || 0, pro: Number(ing.nutrients?.protein) || 0
+        }));
+
+    const scoredItems = rawItems
+      .filter(it => it.cost > 0 && (valMetric === 'protein' ? it.pro > 0 : it.cal > 0))
+      .map(it => ({
+        ...it,
+        perPro50: it.pro > 0 ? (it.cost / it.pro) * 50 : null,
+        perKcal1k: it.cal > 0 ? (it.cost / it.cal) * 1000 : null,
+        primary: valMetric === 'protein' ? (it.cost / it.pro) * 50 : (it.cost / it.cal) * 1000
+      }))
+      .sort((a, b) => a.primary - b.primary);
+
+    const valListEl = document.getElementById('valueEffList');
+    if (scoredItems.length === 0) {
+      valListEl.innerHTML = `<div style="padding:12px;text-align:center;font-size:12px;color:var(--text-dim);">Add container price &amp; servings to your ${valSrc} to compare ${valMetric === 'protein' ? '$/50g protein' : '$/1,000 kcal'}.</div>`;
+    } else {
+      const maxVal = Math.max(...scoredItems.map(x => x.primary), 0.01);
+      valListEl.innerHTML = scoredItems.slice(0, 12).map((it, idx) => {
+        const pct = Math.max(8, Math.round((it.primary / maxVal) * 100));
+        const ratio = idx / Math.max(1, scoredItems.length - 1);
+        const color = ratio <= 0.35 ? '#10b981' : (ratio <= 0.72 ? '#38bdf8' : '#f59e0b');
+        const secText = valMetric === 'protein'
+          ? (it.perKcal1k ? `${fmtMoney(it.perKcal1k)}/1k kcal` : '')
+          : (it.perPro50 ? `${fmtMoney(it.perPro50)}/50g P` : '');
+        return `
+          <div class="val-bar-row">
+            <div class="val-bar-top">
+              <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.icon)} ${esc(it.name)}</span>
+              <span class="num" style="flex-shrink:0;">
+                <strong style="color:${color};">${fmtMoney(it.primary)}</strong>
+                <span style="color:var(--text-dim);font-size:11px;"> / ${valMetric === 'protein' ? '50g P' : '1k kcal'}${secText ? ' · ' + secText : ''}</span>
+              </span>
+            </div>
+            <div class="val-bar-track"><div class="val-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const shareBar = document.getElementById('spendShareBar');
     const drvEl = document.getElementById('topCostDrivers');
     if (ms.drivers.length === 0 || ms.totalCost <= 0) {
+      shareBar.classList.add('hidden');
       drvEl.innerHTML = `<div style="padding:14px;text-align:center;font-size:12.5px;color:var(--text-dim);">No priced foods logged this month yet. Add container cost &amp; servings on your ingredients to see cost breakdowns.</div>`;
     } else {
-      drvEl.innerHTML = ms.drivers.map(dr => `
+      const palette = ['#10b981', '#38bdf8', '#a78bfa', '#f59e0b', '#fb7185', '#64748b'];
+      shareBar.classList.remove('hidden');
+      shareBar.innerHTML = ms.drivers.filter(d => d.totalCost > 0).slice(0, 6).map((dr, idx) => {
+        const pct = (dr.totalCost / ms.totalCost) * 100;
+        return `<div class="spend-share-seg" style="width:${pct.toFixed(1)}%;background:${palette[idx % palette.length]};" title="${esc(dr.name)}: ${fmtMoney(dr.totalCost)} (${Math.round(pct)}%)"></div>`;
+      }).join('');
+
+      drvEl.innerHTML = ms.drivers.map(dr => {
+        const sharePct = ms.totalCost > 0 ? Math.round((dr.totalCost / ms.totalCost) * 100) : 0;
+        return `
         <div class="spend-row">
           <div style="display:flex;align-items:center;gap:9px;">
             <span style="font-size:18px;">${esc(dr.icon)}</span>
             <div>
               <div style="font-weight:650;">${esc(dr.name)}</div>
-              <div class="num" style="font-size:11px;color:var(--text-dim);">${fmtVal(dr.servings, 2)} serving${dr.servings === 1 ? '' : 's'} × ${fmtMoney(dr.unitCost)}</div>
+              <div class="num" style="font-size:11px;color:var(--text-dim);">${fmtVal(dr.servings, 2)} serving${dr.servings === 1 ? '' : 's'} × ${fmtMoney(dr.unitCost)} · ${sharePct}%</div>
             </div>
           </div>
           <div class="num" style="font-weight:800;color:#fcd34d;">${fmtMoney(dr.totalCost)}</div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
   }
+
+  document.querySelectorAll('[data-val-metric]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.spendValMetric = btn.dataset.valMetric;
+      saveState();
+      renderSpendingTab();
+    });
+  });
+  document.querySelectorAll('[data-val-src]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.spendValSrc = btn.dataset.valSrc;
+      saveState();
+      renderSpendingTab();
+    });
+  });
 
   /* ==================== ADD / EDIT INGREDIENT MODAL ==================== */
   const ingBackdrop = document.getElementById('ingModalBackdrop');
@@ -3846,26 +4463,44 @@
     }).join('');
   }
 
-  function openIngModal(editIngId = null, source = 'builder') {
+  function nextDuplicateName(baseName) {
+    const stripped = baseName.replace(/\s*\(\d+\)$/, '').trim();
+    const existingNames = new Set(state.ingredients.map(i => i.name.trim().toLowerCase()));
+    let n = 2;
+    while (existingNames.has(`${stripped} (${n})`.toLowerCase())) n++;
+    return `${stripped} (${n})`;
+  }
+
+  function openIngModal(editIngId = null, source = 'builder', duplicateFromId = null) {
     const existing = editIngId ? getIngredient(editIngId) : null;
+    const dupSrc = (!existing && duplicateFromId) ? getIngredient(duplicateFromId) : null;
+    const seed = existing || dupSrc;
     ingModalState = {
       editIngId: existing ? existing.id : null,
-      allowedUnits: existing ? [...existing.allowedUnits] : ['g'],
-      unitsPerServing: existing ? { ...existing.unitsPerServing } : { g: 100 },
+      allowedUnits: seed ? [...seed.allowedUnits] : ['g'],
+      unitsPerServing: seed ? { ...seed.unitsPerServing } : { g: 100 },
       source
     };
-    document.getElementById('ingModalTitle').textContent = existing ? 'Edit Ingredient' : 'Add Ingredient';
-    document.getElementById('imName').value = existing ? existing.name : '';
-    document.getElementById('imBaseAmt').value = existing ? existing.baseAmt : 1;
-    imBaseUnitSel.value = existing ? existing.baseUnit : 'g';
-    document.getElementById('imServingsPerCont').value = (existing && existing.servingsPerContainer) ? existing.servingsPerContainer : '';
-    document.getElementById('imContainerCost').value = (existing && existing.containerCost !== null && existing.containerCost !== undefined) ? existing.containerCost : '';
+    document.getElementById('ingModalTitle').textContent = existing ? 'Edit Ingredient' : (dupSrc ? 'Duplicate Ingredient' : 'Add Ingredient');
+    document.getElementById('imName').value = existing ? existing.name : (dupSrc ? nextDuplicateName(dupSrc.name) : '');
+    document.getElementById('imBaseAmt').value = seed ? seed.baseAmt : 1;
+    imBaseUnitSel.value = seed ? seed.baseUnit : 'g';
+    document.getElementById('imServingsPerCont').value = (seed && seed.servingsPerContainer) ? seed.servingsPerContainer : '';
+    document.getElementById('imContainerCost').value = (seed && seed.containerCost !== null && seed.containerCost !== undefined) ? seed.containerCost : '';
     updateIngCostPreview();
 
     document.getElementById('deleteIngBtn').classList.toggle('hidden', !existing);
-    buildNutrientInputs('imGroupMacro', NUTRIENTS, existing ? existing.nutrients : null);
+    document.getElementById('dupIngBtn').classList.toggle('hidden', !existing);
+    document.getElementById('imAlsoFoodRow').classList.toggle('hidden', !!existing);
+    document.getElementById('imAlsoSaveFood').checked = false;
+    buildNutrientInputs('imGroupMacro', NUTRIENTS, seed ? seed.nutrients : null);
     syncBaseUnitIntoAllowed();
     ingBackdrop.classList.add('open');
+    if (dupSrc) {
+      const nameEl = document.getElementById('imName');
+      nameEl.focus();
+      nameEl.select();
+    }
   }
   function closeIngModal() { ingBackdrop.classList.remove('open'); }
 
@@ -3941,7 +4576,18 @@
       if (ingModalState.source === 'builder') {
         builderState.items.push({ id: uid('bi'), ingId: payload.id, amount: payload.baseAmt, unit: payload.baseUnit });
       }
-      toast(`Added "${name}"`);
+      const alsoFood = document.getElementById('imAlsoSaveFood').checked;
+      if (alsoFood) {
+        state.foods.push({
+          id: uid('food'),
+          name: payload.name,
+          icon: '🍽️',
+          items: [{ id: uid('bi'), ingId: payload.id, amount: payload.baseAmt, unit: payload.baseUnit }]
+        });
+        toast(`Added "${name}" + Saved Food`);
+      } else {
+        toast(`Added "${name}"`);
+      }
     }
     saveState();
     closeIngModal();
@@ -3951,6 +4597,9 @@
 
   document.getElementById('deleteIngBtn').addEventListener('click', () => {
     if (ingModalState.editIngId) confirmDeleteIngredient(ingModalState.editIngId);
+  });
+  document.getElementById('dupIngBtn').addEventListener('click', () => {
+    if (ingModalState.editIngId) openIngModal(null, ingModalState.source, ingModalState.editIngId);
   });
 
   /* ==================== FOOD BUILDER MODAL ==================== */
@@ -4100,6 +4749,60 @@
     });
   });
 
+  /* ==================== ONE-OFF QUICK LOG MODAL ==================== */
+  const quickLogBackdrop = document.getElementById('quickLogModalBackdrop');
+  const QUICK_PRIMARY_KEYS = new Set(['calories', 'protein', 'totalCarbs', 'totalFat']);
+  function openQuickLogModal() {
+    document.getElementById('qlName').value = '';
+    document.getElementById('qlIcon').value = '🥡';
+    document.getElementById('qlTime').value = nowTime();
+    document.getElementById('qlCost').value = '';
+    document.getElementById('qlCal').value = '';
+    document.getElementById('qlPro').value = '';
+    document.getElementById('qlCarb').value = '';
+    document.getElementById('qlFat').value = '';
+    document.getElementById('qlExtraNutr').innerHTML = NUTRIENTS
+      .filter(n => !QUICK_PRIMARY_KEYS.has(n.key))
+      .map(n => `<div class="field"><label for="ql_${n.key}">${n.label} (${n.unit})</label><input id="ql_${n.key}" data-ql-nutr="${n.key}" type="number" step="any" min="0" placeholder="0" /></div>`)
+      .join('');
+    quickLogBackdrop.classList.add('open');
+    document.getElementById('qlName').focus();
+  }
+  function closeQuickLogModal() { quickLogBackdrop.classList.remove('open'); }
+  document.getElementById('openQuickLogBtn').addEventListener('click', openQuickLogModal);
+  document.getElementById('closeQuickLogBtn').addEventListener('click', closeQuickLogModal);
+  document.getElementById('cancelQuickLogBtn').addEventListener('click', closeQuickLogModal);
+  quickLogBackdrop.addEventListener('click', ev => { if (ev.target === quickLogBackdrop) closeQuickLogModal(); });
+  document.getElementById('saveQuickLogBtn').addEventListener('click', () => {
+    const name = document.getElementById('qlName').value.trim();
+    if (!name) { toast('Enter a meal name'); document.getElementById('qlName').focus(); return; }
+    const icon = (document.getElementById('qlIcon').value || '').trim() || '🥡';
+    const timestamp = document.getElementById('qlTime').value || nowTime();
+    const cost = Math.max(0, Number(document.getElementById('qlCost').value) || 0);
+    const nutrients = emptyNutrients();
+    nutrients.calories = Math.max(0, Number(document.getElementById('qlCal').value) || 0);
+    nutrients.protein = Math.max(0, Number(document.getElementById('qlPro').value) || 0);
+    nutrients.totalCarbs = Math.max(0, Number(document.getElementById('qlCarb').value) || 0);
+    nutrients.totalFat = Math.max(0, Number(document.getElementById('qlFat').value) || 0);
+    document.querySelectorAll('[data-ql-nutr]').forEach(inp => {
+      const v = Number(inp.value);
+      if (Number.isFinite(v) && v > 0) nutrients[inp.dataset.qlNutr] = v;
+    });
+    state.ui.logSectionOpen = true;
+    ensureDay(currentDate).modules.nutrition.entries.push({
+      id: uid('ent'),
+      foodId: null,
+      isQuick: true,
+      qty: 1,
+      timestamp,
+      snapshot: { name, icon, nutrients, cost }
+    });
+    saveState();
+    closeQuickLogModal();
+    render(false);
+    toast(`Quick-logged "${name}"`);
+  });
+
   /* ==================== TARGETS MODAL ==================== */
   const targetsBackdrop = document.getElementById('targetsModalBackdrop');
   function openTargetsModal() {
@@ -4132,6 +4835,7 @@
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape') return;
     if (confirmBackdrop.classList.contains('open')) closeConfirm();
+    else if (quickLogBackdrop.classList.contains('open')) closeQuickLogModal();
     else if (ingBackdrop.classList.contains('open')) closeIngModal();
     else if (builderBackdrop.classList.contains('open')) closeBuilder();
     else if (targetsBackdrop.classList.contains('open')) closeTargetsModal();

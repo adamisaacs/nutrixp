@@ -1,0 +1,324 @@
+import {
+  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
+} from './constants.js';
+import {
+  store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
+  hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
+  calcFoodNutrients, getNutrientDenom, countBioGoalsMet,
+  evaluateStatus, toast
+} from './store.js';
+
+document.getElementById('xpSearchInput').addEventListener('input', () => {
+  if (store.activeTab === 'xp') renderXpTab(calcDayNutrients(store.currentDate));
+});
+document.getElementById('xpCompactToggle').addEventListener('click', () => {
+  store.state.ui.xpCompact = !store.state.ui.xpCompact;
+  saveState();
+  renderXpTab(calcDayNutrients(store.currentDate));
+});
+
+function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
+  const hdr = document.getElementById(hdrId);
+  const el = document.getElementById(containerId);
+  hdr.classList.toggle('hidden', list.length === 0);
+  hdr.classList.toggle('compact-hdr', compact);
+  el.classList.toggle('hidden', list.length === 0);
+  el.classList.toggle('compact-grid', compact);
+  const countSpan = hdr.querySelector('.count-pill');
+  if (countSpan) countSpan.textContent = String(list.length);
+
+  el.innerHTML = list.map(nu => {
+    const val = totals[nu.key] || 0;
+    const t = store.state.targets[nu.key] || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
+    const st = evaluateStatus(val, t, !!nu.isLimit, hasLogs);
+    const denom = getNutrientDenom(nu, t);
+
+    const rawPct = denom > 0 ? Math.round((val / denom) * 100) : 0;
+    const fillPct = Math.min(100, Math.max(0, (val / denom) * 100));
+
+    const leftText = nu.isLimit
+      ? `${fmtVal(val, nu.dec)}/${fmtVal(denom, nu.dec)}${nu.unit}`
+      : `${fmtVal(val, nu.dec)}/${fmtVal(t.target ?? 0, nu.dec)}${nu.unit}`;
+
+    const isRevHit = store.activeDailyReveal.hit.has(nu.key);
+    const isRevOver = store.activeDailyReveal.over.has(nu.key);
+    const revCls = isRevOver ? ' reveal-over' : isRevHit ? ' reveal-hit' : '';
+    const revTag = isRevOver
+      ? '<span class="reveal-tag over">⚠ OVER</span>'
+      : isRevHit
+        ? '<span class="reveal-tag hit">✨ HIT!</span>'
+        : '';
+
+    const isRedOver = st.cardCls === 'store.state-over';
+    const overAttr = isRedOver ? ` data-over-nutr="${nu.key}" role="button" tabindex="0"` : '';
+    const overCls = isRedOver ? ' over-clickable' : '';
+    const whyPill = isRedOver ? '<span class="over-why-pill">Why?</span>' : '';
+
+    if (compact) {
+      const pctLabel = st.over && (nu.isLimit || (t.max && val > t.max)) ? `>${rawPct}%` : `${rawPct}%`;
+      return `
+        <div class="dbar-compact-row ${st.cardCls}${revCls}${overCls}"${overAttr} title="${nu.label}: ${leftText} (${st.label})${isRedOver ? ' — tap to see top culprits' : ''}">
+          <div class="dc-left">
+            ${st.met ? '<span class="dc-check">✓</span>' : '<span class="dc-dot"></span>'}
+            <span class="dc-name">${nu.label}</span>${revTag}${whyPill}
+          </div>
+          <div class="dc-right num">
+            <span class="dc-val">${leftText}</span>
+            <span class="dc-pct ${st.txtCls}">${pctLabel}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const fullLeft = nu.isLimit
+      ? `${fmtVal(val, nu.dec)} / ${fmtVal(denom, nu.dec)} ${nu.unit}`
+      : `${fmtVal(val, nu.dec)} / ${fmtVal(t.target ?? 0, nu.dec)} ${nu.unit}`;
+
+    const rightText = st.over && (nu.isLimit || (t.max && val > t.max))
+      ? `OVER · ${rawPct}%`
+      : `${rawPct}% ${nu.isLimit ? 'of max' : 'DV'}`;
+
+    let guidance = '';
+    if (nu.isLimit && t.max !== null && t.max !== undefined) {
+      guidance = `Stay below ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
+    } else if (t.max !== null && t.max !== undefined) {
+      guidance = `Target: ${fmtVal(t.target ?? 0, nu.dec)} ${nu.unit} · Don't go above ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
+    } else {
+      guidance = `Target: ${fmtVal(t.target ?? 0, nu.dec)} ${nu.unit}`;
+    }
+
+    return `
+      <div class="dbar-card ${st.cardCls}${revCls}${overCls}"${overAttr}>
+        <div class="dbar-title-row">
+          <span class="dbar-title">
+            ${st.met ? '<span class="xp-check">✓</span>' : ''}
+            ${nu.label}${revTag}${whyPill}
+          </span>
+        </div>
+        <div class="dbar-track ${st.trackCls}">
+          <div class="dbar-fill ${st.fillCls}" style="width:${fillPct}%;"></div>
+          <div class="dbar-labels num">
+            <span>${fullLeft}</span>
+            <span>${rightText}</span>
+          </div>
+        </div>
+        <div class="dbar-meta num">
+          <span>${guidance}</span>
+          <span class="${st.txtCls}">${st.label}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* Over-Limit Culprit Modal */
+export const culpritBackdrop = document.getElementById('culpritModalBackdrop');
+export function closeCulpritModal() { culpritBackdrop.classList.remove('open'); }
+document.getElementById('closeCulpritBtn').addEventListener('click', closeCulpritModal);
+document.getElementById('okCulpritBtn').addEventListener('click', closeCulpritModal);
+culpritBackdrop.addEventListener('click', ev => { if (ev.target === culpritBackdrop) closeCulpritModal(); });
+
+function openCulpritModal(nutrKey) {
+  const nu = NUTRIENT_MAP[nutrKey];
+  if (!nu) return;
+  const entries = getDayEntries(store.currentDate);
+  const totals = calcDayNutrients(store.currentDate);
+  const totalVal = totals[nutrKey] || 0;
+  const t = store.state.targets[nutrKey] || nu;
+  const maxVal = t.max || t.target || 0;
+  const overBy = Math.max(0, totalVal - maxVal);
+
+  document.getElementById('culpritModalTitle').textContent = `Why ${nu.label} Is Over`;
+  document.getElementById('culpritModalSub').textContent = `${fmtVal(totalVal, nu.dec)} / ${fmtVal(maxVal, nu.dec)} ${nu.unit} (+${fmtVal(overBy, nu.dec)} ${nu.unit} over max)`;
+
+  const byFood = {};
+  for (const e of entries) {
+    const qty = normalizeQty(e.qty) || 1;
+    const fn = getEntryNutrients(e);
+    const amt = (Number(fn[nutrKey]) || 0) * qty;
+    if (amt <= 0) continue;
+    const name = e.snapshot?.name || (store.state.foods.find(f => f.id === e.foodId)?.name) || 'Logged Item';
+    const icon = e.snapshot?.icon || (store.state.foods.find(f => f.id === e.foodId)?.icon) || '🍽️';
+    const key = `${icon}|${name}`;
+    if (!byFood[key]) byFood[key] = { name, icon, amt: 0, qty: 0 };
+    byFood[key].amt += amt;
+    byFood[key].qty = normalizeQty(byFood[key].qty + qty);
+  }
+  const top3 = Object.values(byFood).sort((a, b) => b.amt - a.amt).slice(0, 3);
+  const listEl = document.getElementById('culpritList');
+  if (top3.length === 0) {
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--text-muted);padding:8px 0;">No logged foods contributed to this nutrient today.</div>';
+  } else {
+    listEl.innerHTML = top3.map((c, idx) => {
+      const share = totalVal > 0 ? Math.round((c.amt / totalVal) * 100) : 0;
+      return `
+        <div class="culprit-row">
+          <div class="culprit-top">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span style="font-size:12px;font-weight:800;color:#fda4af;">#${idx + 1}</span>
+              <span style="font-size:18px;">${esc(c.icon)}</span>
+              <div style="min-width:0;">
+                <div style="font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
+                <div class="num" style="font-size:11px;color:var(--text-dim);">×${fmtVal(c.qty, 2)} serving${c.qty === 1 ? '' : 's'}</div>
+              </div>
+            </div>
+            <div class="num" style="text-align:right;flex-shrink:0;">
+              <div style="font-size:13px;font-weight:800;color:#fda4af;">+${fmtVal(c.amt, nu.dec)} ${nu.unit}</div>
+              <div style="font-size:10.5px;color:var(--text-muted);">${share}% of today</div>
+            </div>
+          </div>
+          <div class="culprit-bar-track"><div class="culprit-bar-fill" style="width:${Math.min(100, share)}%;"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+  culpritBackdrop.classList.add('open');
+}
+
+/* Dynamic Gap-Filling Recommendations on Daily */
+function renderDailyRecommendations(totals, hasLogs, bioMet) {
+  const card = document.getElementById('dailyRecCard');
+  const listEl = document.getElementById('dailyRecList');
+  if (!card || !listEl) return;
+
+  const calTarget = (store.state.targets.calories && store.state.targets.calories.target) ? Number(store.state.targets.calories.target) : 2500;
+  const calPct = calTarget > 0 ? (totals.calories || 0) / calTarget : 0;
+
+  // Collect unmet scored target nutrients
+  const unmet = [];
+  for (const nu of SCORED_NUTRIENTS) {
+    if (nu.isLimit) continue;
+    const t = store.state.targets[nu.key] || nu;
+    const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
+    if (!st.met && t.target > 0) {
+      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target });
+    }
+  }
+
+  // Hide when most goals are mostly met or no saved foods exist
+  if (
+    store.state.foods.length === 0 ||
+    bioMet >= SCORED_NUTRIENTS.length - 1 ||
+    (unmet.length <= 1 && calPct >= 0.85) ||
+    unmet.length === 0
+  ) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
+  const scored = [];
+  for (const f of store.state.foods) {
+    const fn = calcFoodNutrients(f);
+    // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
+    let safe = true;
+    for (const nu of NUTRIENTS) {
+      const t = store.state.targets[nu.key] || nu;
+      const add = Number(fn[nu.key]) || 0;
+      if (add <= 0) continue;
+      if (t.max !== null && t.max !== undefined && t.max > 0) {
+        if ((totals[nu.key] || 0) + add > t.max) { safe = false; break; }
+      }
+    }
+    if (!safe) continue;
+    if (calTarget > 0 && (totals.calories || 0) + (fn.calories || 0) > calTarget * 1.15) continue;
+
+    let score = 0;
+    const contributions = [];
+    for (const u of unmet) {
+      const add = Number(fn[u.nu.key]) || 0;
+      if (add <= 0) continue;
+      const filled = Math.min(u.gap, add);
+      const frac = filled / u.target;
+      const w = PRIORITY_W[u.nu.key] || 0.9;
+      score += frac * w;
+      if (frac >= 0.08) {
+        contributions.push({ label: u.nu.label.replace('Dietary ', '').replace('Total ', ''), add, unit: u.nu.unit, dec: u.nu.dec, frac });
+      }
+    }
+    if (score >= 0.14 && contributions.length > 0) {
+      contributions.sort((a, b) => b.frac - a.frac);
+      scored.push({ food: f, cals: fn.calories || 0, score, topFills: contributions.slice(0, 2) });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const picks = scored.slice(0, 3);
+  if (picks.length === 0) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  card.classList.remove('hidden');
+  listEl.innerHTML = picks.map(p => {
+    const fillTxt = p.topFills.map(x => `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}`).join(' · ');
+    return `
+      <div class="rec-item">
+        <div class="rec-item-left">
+          <div class="rec-emoji">${esc(p.food.icon || '🍽️')}</div>
+          <div style="min-width:0;">
+            <div class="rec-name">${esc(p.food.name)} <span class="num" style="font-size:10.5px;font-weight:600;color:var(--text-dim);">(${fmtVal(p.cals, 0)} kcal)</span></div>
+            <div class="rec-fills num">${fillTxt}</div>
+          </div>
+        </div>
+        <button type="button" class="rec-log-btn" data-rec-log="${p.food.id}">+ Log</button>
+      </div>
+    `;
+  }).join('');
+  listEl.querySelectorAll('[data-rec-log]').forEach(btn => {
+    btn.addEventListener('click', () => store.logFood(btn.dataset.recLog));
+  });
+}
+
+export function renderXpTab(totals) {
+  const hasLogs = hasDayLogs(store.currentDate);
+  const bioMet = countBioGoalsMet(totals, hasLogs);
+  const totalScored = SCORED_NUTRIENTS.length;
+  const bioPct = totalScored > 0 ? Math.round((bioMet / totalScored) * 100) : 0;
+  document.getElementById('bioScoreText').textContent = `${bioMet} / ${totalScored} Daily Goals Met`;
+  document.getElementById('bioScoreFill').style.width = `${bioPct}%`;
+  document.getElementById('bioScoreCard').classList.toggle('complete', bioMet === totalScored && totalScored > 0);
+
+  renderDailyRecommendations(totals, hasLogs, bioMet);
+
+  const q = (document.getElementById('xpSearchInput').value || '').trim().toLowerCase();
+  const compact = !!store.state.ui.xpCompact;
+  document.getElementById('xpCompactToggle').textContent = compact ? 'Expanded View' : 'Compact View';
+  const match = n => !q || n.label.toLowerCase().includes(q) || n.key.toLowerCase().includes(q);
+
+  renderXpGroup('macrosXpList',     'hdr-macro',      NUTRIENTS.filter(n => n.group === 'macro' && match(n)), totals, compact, hasLogs);
+  renderXpGroup('coreMicrosXpList', 'hdr-core-micro', NUTRIENTS.filter(n => n.group === 'micro' && match(n)), totals, compact, hasLogs);
+
+  document.querySelectorAll('#tab-xp [data-over-nutr]').forEach(el => {
+    el.addEventListener('click', () => openCulpritModal(el.dataset.overNutr));
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openCulpritModal(el.dataset.overNutr); } });
+  });
+}
+
+/* ==================== TARGETS MODAL ==================== */
+export const targetsBackdrop = document.getElementById('targetsModalBackdrop');
+function openTargetsModal() {
+  document.getElementById('targetsRowsContainer').innerHTML = NUTRIENTS.map(nu => {
+    const t = store.state.targets[nu.key] || {};
+    const v = x => (x === null || x === undefined) ? '' : x;
+    const tag = nu.scored ? '' : ' <span style="font-size:10px;color:var(--text-dim);font-weight:500;">(optional)</span>';
+    return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span>${tag}</span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
+  }).join('');
+  targetsBackdrop.classList.add('open');
+}
+export function closeTargetsModal() { targetsBackdrop.classList.remove('open'); }
+document.getElementById('editTargetsBtn').addEventListener('click', openTargetsModal);
+document.getElementById('closeTargetsBtn').addEventListener('click', closeTargetsModal);
+document.getElementById('cancelTargetsBtn').addEventListener('click', closeTargetsModal);
+targetsBackdrop.addEventListener('click', ev => { if (ev.target === targetsBackdrop) closeTargetsModal(); });
+document.getElementById('saveTargetsBtn').addEventListener('click', () => {
+  document.querySelectorAll('#targetsRowsContainer input').forEach(inp => {
+    const k = inp.dataset.tk, f = inp.dataset.tf;
+    if (!store.state.targets[k]) store.state.targets[k] = {};
+    store.state.targets[k][f] = inp.value === '' ? null : Math.max(0, Number(inp.value));
+  });
+  saveState(); closeTargetsModal(); store.render(false); toast('Targets updated');
+});
+document.getElementById('resetTargetsBtn').addEventListener('click', () => {
+  store.state.targets = defaultTargets(); saveState(); openTargetsModal(); store.render(false); toast('Targets reset');
+});

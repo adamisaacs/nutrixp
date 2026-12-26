@@ -1,0 +1,550 @@
+import {
+  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, MEAS_FIELDS
+} from './constants.js';
+import {
+  store, saveState, toDateKey, parseDateKey, shiftDateKey, fmtDateLabel,
+  fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
+  calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
+  getNutrientDenom, countBioGoalsMet, computeWeightEwmaSeries,
+  calcAdaptiveTdee, syncSvgDimensions
+} from './store.js';
+
+
+document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    store.trendsSubTab = btn.dataset.trendsSubtab;
+    renderTrendsTab();
+  });
+});
+
+document.querySelectorAll('[data-trend-range]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    store.state.ui.trendsRange = Number(btn.dataset.trendRange) || 7;
+    saveState();
+    renderTrendsTab();
+  });
+});
+
+document.querySelectorAll('[data-wt-range]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const raw = btn.dataset.wtRange;
+    store.wtChartRange = raw === 'all' ? 'all' : (Number(raw) || 90);
+    renderTrendsTab();
+  });
+});
+
+document.querySelectorAll('[data-recap-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    store.recapMode = btn.dataset.recapMode === 'month' ? 'month' : 'week';
+    renderTrendsTab();
+  });
+});
+
+function populateTrendSelect() {
+  const sel = document.getElementById('trendNutrientSelect');
+  if (sel.options.length > 0) return;
+  [
+    { label: 'Macros & Label Fats/Carbs', key: 'macro' },
+    { label: 'FDA Label Vitamins & Minerals', key: 'micro' }
+  ].forEach(grp => {
+    const og = document.createElement('optgroup');
+    og.label = grp.label;
+    NUTRIENTS.filter(n => n.group === grp.key).forEach(n => {
+      const o = document.createElement('option');
+      o.value = n.key; o.textContent = `${n.label} (${n.unit})`;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+  sel.addEventListener('change', renderTrendsTab);
+}
+
+function renderWeightTrendChart() {
+  const svg = document.getElementById('weightTrendSvg');
+  const shell = document.getElementById('weightChartShell');
+  const statsEl = document.getElementById('wtTrendStats');
+  const emptyEl = document.getElementById('wtTrendEmptyNote');
+  const adPill = document.getElementById('wtTrendAdaptivePill');
+  if (!svg || !shell) return;
+
+  document.querySelectorAll('[data-wt-range]').forEach(btn => {
+    const v = btn.dataset.wtRange === 'all' ? 'all' : Number(btn.dataset.wtRange);
+    btn.classList.toggle('active', v === store.wtChartRange);
+  });
+
+  const ad = calcAdaptiveTdee();
+  adPill.textContent = ad.ready ? `Real TDEE: ${ad.tdee.toLocaleString()} kcal` : 'Real TDEE: collecting data';
+
+  const wtLogs = [...(store.state.weightLogs || [])]
+    .filter(w => Number.isFinite(w.weight) && w.weight > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const { map: ewmaMap, latestTrend } = computeWeightEwmaSeries(wtLogs, 21);
+
+  // Filter to selected long-term window
+  let visible = wtLogs;
+  if (store.wtChartRange !== 'all' && wtLogs.length > 0) {
+    const endRef = wtLogs[wtLogs.length - 1].date > store.currentDate ? wtLogs[wtLogs.length - 1].date : store.currentDate;
+    const startCutoff = shiftDateKey(endRef, -(store.wtChartRange - 1));
+    visible = wtLogs.filter(w => w.date >= startCutoff);
+  }
+
+  const latestWt = wtLogs.length ? wtLogs[wtLogs.length - 1].weight : null;
+  const trendDelta = visible.length >= 2
+    ? (ewmaMap[visible[visible.length - 1].date] - ewmaMap[visible[0].date])
+    : null;
+  const rangeLbl = store.wtChartRange === 'all' ? 'All-Time' : `${store.wtChartRange}D`;
+
+  statsEl.innerHTML = `
+    <div class="stat-tile"><div class="stat-label">21D EWMA Trend</div><div class="stat-val num" style="color:#fbbf24;">${latestTrend ? fmtVal(latestTrend, 1) + ' lb' : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Latest Weigh-In</div><div class="stat-val num">${latestWt ? fmtVal(latestWt, 1) + ' lb' : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">${rangeLbl} Trend Δ</div><div class="stat-val num" style="color:var(--sky);">${trendDelta !== null ? `${trendDelta >= 0 ? '+' : ''}${trendDelta.toFixed(1)} lb` : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Weekly Rate</div><div class="stat-val num" style="color:var(--emerald);">${ad.ready ? `${ad.weeklyRate >= 0 ? '+' : ''}${ad.weeklyRate.toFixed(2)} lb/wk` : 'Locked'}</div></div>
+  `;
+
+  // Body Measurements Summary card
+  renderBodyMeasurementsSummary();
+
+  if (visible.length === 0) {
+    svg.innerHTML = '';
+    emptyEl.textContent = 'No weigh-ins in this range yet. Log your weight on the Profile tab to plot your 21-day EWMA trend and unlock Real Adaptive TDEE.';
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+
+  const { W, H } = syncSvgDimensions(svg, shell, 800, 255);
+  const padL = 48, padR = 18, padT = 18, padB = 30;
+  const innerW = Math.max(100, W - padL - padR);
+  const innerH = Math.max(80, H - padT - padB);
+
+  const vals = visible.flatMap(w => [w.weight, ewmaMap[w.date]]);
+  const minV = Math.floor(Math.min(...vals) - 1);
+  const maxV = Math.ceil(Math.max(...vals) + 1);
+  const spanV = Math.max(2, maxV - minV);
+
+  const startMs = parseDateKey(visible[0].date).getTime();
+  const endMs = parseDateKey(visible[visible.length - 1].date).getTime();
+  const spanMs = Math.max(86400000, endMs - startMs);
+  const xAtMs = ms => visible.length === 1 ? (padL + innerW / 2) : (padL + ((ms - startMs) / spanMs) * innerW);
+  const yAt = v => padT + innerH - ((v - minV) / spanV) * innerH;
+
+  let grid = '';
+  for (let s = 0; s <= 4; s++) {
+    const v = minV + (spanV / 4) * s;
+    const y = yAt(v);
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10.5">${v.toFixed(1)}</text>`;
+  }
+
+  const pts = visible.map(w => {
+    const ms = parseDateKey(w.date).getTime();
+    const x = xAtMs(ms);
+    const yRaw = yAt(w.weight);
+    const ew = ewmaMap[w.date];
+    const yEw = yAt(ew);
+    const short = parseDateKey(w.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return { ...w, x, yRaw, ew, yEw, short };
+  });
+
+  const rawLine = pts.length >= 2 ? `<polyline fill="none" stroke="rgba(56,189,248,0.38)" stroke-width="1.5" stroke-dasharray="3 3" points="${pts.map(p => `${p.x.toFixed(1)},${p.yRaw.toFixed(1)}`).join(' ')}"/>` : '';
+  const ewmaLine = pts.length >= 2 ? `<polyline fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => `${p.x.toFixed(1)},${p.yEw.toFixed(1)}`).join(' ')}"/>` : '';
+
+  const maxTicks = Math.max(2, Math.floor(innerW / 72));
+  const tickStep = Math.max(1, Math.ceil(pts.length / maxTicks));
+  const dots = pts.map((p, i) => {
+    const showLbl = i === 0 || i === pts.length - 1 || (i % tickStep === 0 && (pts.length - 1 - i) >= Math.ceil(tickStep / 2));
+    const lbl = showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="10">${p.short}</text>` : '';
+    return `
+      <g class="wt-pt" data-idx="${i}" style="cursor:pointer;">
+        <circle cx="${p.x.toFixed(1)}" cy="${p.yRaw.toFixed(1)}" r="13" fill="transparent"/>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.yRaw.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#0b0f19" stroke-width="1.5"/>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.yEw.toFixed(1)}" r="3" fill="#fbbf24" stroke="#0b0f19" stroke-width="1.2"/>
+        ${lbl}
+      </g>
+    `;
+  }).join('');
+
+  svg.innerHTML = grid + rawLine + ewmaLine + dots;
+
+  const tip = document.getElementById('weightTooltip');
+  svg.querySelectorAll('.wt-pt').forEach(g => {
+    const show = () => {
+      const p = pts[parseInt(g.dataset.idx, 10)];
+      const cals = hasDayLogs(p.date) ? calcDayNutrients(p.date).calories : 0;
+      tip.innerHTML = `
+        <div style="font-weight:700;">${p.short}</div>
+        <div class="num" style="color:#fcd34d;font-weight:700;">Trend (EWMA): ${fmtVal(p.ew, 1)} lb</div>
+        <div class="num" style="color:#7dd3fc;">Scale: ${fmtVal(p.weight, 1)} lb</div>
+        <div class="num" style="color:var(--text-muted);font-size:10.5px;">Intake: ${cals > 0 ? fmtVal(cals, 0) + ' kcal' : 'No logs'}</div>
+      `;
+      tip.style.left = `${Math.min(Math.max(8, p.x - 78), Math.max(8, W - 186))}px`;
+      tip.style.top = '10px';
+      tip.classList.add('visible');
+    };
+    g.addEventListener('mouseenter', show);
+    g.addEventListener('click', show);
+    g.addEventListener('mouseleave', () => tip.classList.remove('visible'));
+  });
+}
+
+function renderBodyMeasurementsSummary() {
+  const card = document.getElementById('measTrendsCard');
+  const grid = document.getElementById('measSummaryGrid');
+  const whtrPill = document.getElementById('whtrPill');
+  if (!card || !grid) return;
+
+  const allLogs = [...(store.state.weightLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const cards = [];
+  let latestWaist = null;
+
+  for (const m of MEAS_FIELDS) {
+    const series = allLogs.filter(w => Number.isFinite(w[m.key]) && w[m.key] > 0);
+    if (series.length === 0) continue;
+    const first = series[0][m.key];
+    const last = series[series.length - 1][m.key];
+    const delta = series.length >= 2 ? (last - first) : null;
+    if (m.key === 'waist') latestWaist = last;
+    const dStr = delta !== null
+      ? `<span style="color:${m.key === 'waist' ? (delta <= 0 ? '#6ee7b7' : '#fcd34d') : (delta >= 0 ? '#6ee7b7' : '#fda4af')};">${delta >= 0 ? '+' : ''}${delta.toFixed(1)}"</span>`
+      : '<span style="color:var(--text-dim);">First log</span>';
+    cards.push(`
+      <div class="stat-tile">
+        <div class="stat-label">${m.label}</div>
+        <div class="stat-val num">${fmtVal(last, 1)}"</div>
+        <div class="num" style="font-size:11px;margin-top:2px;">${dStr} · ${series.length} log${series.length === 1 ? '' : 's'}</div>
+      </div>
+    `);
+  }
+
+  if (cards.length === 0) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+  grid.innerHTML = cards.join('');
+
+  const totalIn = (Number(store.state.profile.heightFt) || 0) * 12 + (Number(store.state.profile.heightIn) || 0);
+  if (latestWaist && totalIn > 0) {
+    const ratio = latestWaist / totalIn;
+    whtrPill.textContent = `WHtR: ${ratio.toFixed(2)} ${ratio < 0.5 ? '✓ (<0.50)' : '(target <0.50)'}`;
+  } else {
+    whtrPill.textContent = 'Set height + waist for WHtR';
+  }
+}
+
+/* Recaps: Last Completed Week (Sun-Sat) & Last Completed Month */
+function getRecapBounds(mode) {
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  if (mode === 'month') {
+    const y = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
+    const m = today.getMonth() === 0 ? 11 : today.getMonth() - 1;
+    const start = new Date(y, m, 1, 12, 0, 0);
+    const end = new Date(y, m + 1, 0, 12, 0, 0);
+    return {
+      startKey: toDateKey(start),
+      endKey: toDateKey(end),
+      totalDays: end.getDate(),
+      title: 'Last Completed Month',
+      subtitle: start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    };
+  }
+  // Last completed Sun-Sat week
+  const dow = today.getDay(); // 0=Sun..6=Sat
+  const thisSun = new Date(today);
+  thisSun.setDate(today.getDate() - dow);
+  const prevSun = new Date(thisSun);
+  prevSun.setDate(thisSun.getDate() - 7);
+  const prevSat = new Date(thisSun);
+  prevSat.setDate(thisSun.getDate() - 1);
+  const fmt = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return {
+    startKey: toDateKey(prevSun),
+    endKey: toDateKey(prevSat),
+    totalDays: 7,
+    title: 'Last Completed Week',
+    subtitle: `${fmt(prevSun)} – ${fmt(prevSat)}, ${prevSat.getFullYear()} (Sun–Sat)`
+  };
+}
+
+function renderRecapsTab() {
+  document.querySelectorAll('[data-recap-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.recapMode === store.recapMode);
+  });
+  const b = getRecapBounds(store.recapMode);
+  document.getElementById('recapTitle').textContent = b.title;
+  document.getElementById('recapPeriodSub').textContent = b.subtitle;
+
+  const statsEl = document.getElementById('recapStatsGrid');
+  const mvpEl = document.getElementById('recapMvpGrid');
+  const emptyEl = document.getElementById('recapEmptyNote');
+
+  let daysLogged = 0, totalCal = 0, totalPro = 0, totalCost = 0, bioSum = 0;
+  let bestBioDay = null;
+  const loggedCals = [];
+  const foodAgg = {};
+
+  for (let i = 0; i < b.totalDays; i++) {
+    const dk = shiftDateKey(b.startKey, i);
+    const entries = getDayEntries(dk);
+    if (!entries.length) continue;
+    daysLogged++;
+    const dt = calcDayNutrients(dk);
+    const dc = calcDayCost(dk);
+    const bm = countBioGoalsMet(dt, true);
+    totalCal += dt.calories || 0;
+    totalPro += dt.protein || 0;
+    totalCost += dc;
+    bioSum += bm;
+    loggedCals.push({ dk, cal: dt.calories || 0 });
+    if (!bestBioDay || bm > bestBioDay.score) bestBioDay = { dk, score: bm };
+
+    for (const e of entries) {
+      const q = normalizeQty(e.qty) || 1;
+      const fn = getEntryNutrients(e);
+      const fc = getEntryCost(e) * q;
+      const name = e.snapshot?.name || (store.state.foods.find(f => f.id === e.foodId)?.name) || 'Logged Item';
+      const icon = e.snapshot?.icon || (store.state.foods.find(f => f.id === e.foodId)?.icon) || '🍽️';
+      const key = `${icon}|${name}`;
+      if (!foodAgg[key]) foodAgg[key] = { name, icon, cal: 0, pro: 0, cost: 0, servings: 0 };
+      foodAgg[key].cal += (fn.calories || 0) * q;
+      foodAgg[key].pro += (fn.protein || 0) * q;
+      foodAgg[key].cost += fc;
+      foodAgg[key].servings = normalizeQty(foodAgg[key].servings + q);
+    }
+  }
+
+  document.getElementById('recapDaysPill').textContent = `${daysLogged} / ${b.totalDays} days logged`;
+
+  // Weight delta during period
+  const wtInPeriod = [...(store.state.weightLogs || [])]
+    .filter(w => Number.isFinite(w.weight) && w.weight > 0 && w.date >= b.startKey && w.date <= b.endKey)
+    .sort((a, b2) => a.date.localeCompare(b2.date));
+  let wtTrendTxt = '—';
+  if (wtInPeriod.length >= 2) {
+    const d = wtInPeriod[wtInPeriod.length - 1].weight - wtInPeriod[0].weight;
+    wtTrendTxt = `${d >= 0 ? '+' : ''}${d.toFixed(1)} lb`;
+  } else if (wtInPeriod.length === 1) {
+    wtTrendTxt = `${fmtVal(wtInPeriod[0].weight, 1)} lb (1 log)`;
+  }
+
+  if (daysLogged === 0) {
+    statsEl.innerHTML = '';
+    mvpEl.innerHTML = '';
+    emptyEl.textContent = `No food logs recorded for ${b.subtitle} yet. Once a full week or month finishes with logged days, your recap appears here automatically.`;
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+
+  const avgCal = totalCal / daysLogged;
+  const avgPro = totalPro / daysLogged;
+  const avgBio = bioSum / daysLogged;
+
+  // First-half vs Second-half calorie trend
+  let calTrendTxt = '—';
+  let calTrendColor = 'var(--text-muted)';
+  if (loggedCals.length >= 2) {
+    const mid = Math.floor(loggedCals.length / 2);
+    const h1 = loggedCals.slice(0, mid).reduce((a, x) => a + x.cal, 0) / mid;
+    const h2 = loggedCals.slice(mid).reduce((a, x) => a + x.cal, 0) / (loggedCals.length - mid);
+    const diff = Math.round(h2 - h1);
+    if (Math.abs(diff) < 25) {
+      calTrendTxt = 'Steady';
+      calTrendColor = 'var(--sky)';
+    } else {
+      calTrendTxt = `${diff > 0 ? '↑ +' : '↓ '}${diff} kcal/d`;
+      calTrendColor = diff > 0 ? '#6ee7b7' : '#fcd34d';
+    }
+  }
+
+  statsEl.innerHTML = `
+    <div class="stat-tile"><div class="stat-label">Total Calories</div><div class="stat-val num">${fmtVal(totalCal, 0)}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${fmtVal(avgCal, 0)} kcal / logged day</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Protein</div><div class="stat-val num" style="color:var(--sky);">${fmtVal(avgPro, 0)}g/d</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${fmtVal(totalPro, 0)}g total</div></div>
+    <div class="stat-tile"><div class="stat-label">Money Spent</div><div class="stat-val num" style="color:var(--emerald);">${fmtMoney(totalCost)}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${totalCal > 0 && totalCost > 0 ? fmtMoney((totalCost / totalCal) * 1000) + ' / 1k kcal' : 'Add prices to track'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Calorie Trend</div><div class="stat-val num" style="color:${calTrendColor};">${calTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">1st half vs. 2nd half</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${avgBio.toFixed(1)} / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Daily FDA goals met</div></div>
+    <div class="stat-tile"><div class="stat-label">Weight Trend</div><div class="stat-val num" style="color:#fbbf24;">${wtTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${wtInPeriod.length} weigh-in${wtInPeriod.length === 1 ? '' : 's'}</div></div>
+  `;
+
+  const items = Object.values(foodAgg);
+  const topCal = [...items].sort((a, b2) => b2.cal - a.cal)[0];
+  const topPro = [...items].sort((a, b2) => b2.pro - a.pro)[0];
+  const topFreq = [...items].sort((a, b2) => b2.servings - a.servings)[0];
+  const topCost = [...items].filter(x => x.cost > 0).sort((a, b2) => b2.cost - a.cost)[0];
+  const bestValPro = [...items]
+    .filter(x => x.cost > 0 && x.pro >= 10)
+    .sort((a, b2) => (a.cost / a.pro) - (b2.cost / b2.pro))[0];
+
+  const mvps = [];
+  if (topCal) {
+    const pct = totalCal > 0 ? Math.round((topCal.cal / totalCal) * 100) : 0;
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🔥 Most Calories From</div><div class="recap-mvp-main"><span>${esc(topCal.icon)}</span><span>${esc(topCal.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topCal.cal, 0)} kcal (${pct}% of total)</div></div>`);
+  }
+  if (topPro) {
+    const pct = totalPro > 0 ? Math.round((topPro.pro / totalPro) * 100) : 0;
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💪 Most Protein From</div><div class="recap-mvp-main"><span>${esc(topPro.icon)}</span><span>${esc(topPro.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topPro.pro, 0)}g protein (${pct}% of total)</div></div>`);
+  }
+  if (topFreq) {
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🏆 Most Eaten Food</div><div class="recap-mvp-main"><span>${esc(topFreq.icon)}</span><span>${esc(topFreq.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topFreq.servings, 1)} servings logged</div></div>`);
+  }
+  if (topCost) {
+    const pct = totalCost > 0 ? Math.round((topCost.cost / totalCost) * 100) : 0;
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💰 Top Spend Driver</div><div class="recap-mvp-main"><span>${esc(topCost.icon)}</span><span>${esc(topCost.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(topCost.cost)} (${pct}% of spend)</div></div>`);
+  }
+  if (bestValPro) {
+    const per50 = (bestValPro.cost / bestValPro.pro) * 50;
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">⚡ Best Value Protein</div><div class="recap-mvp-main"><span>${esc(bestValPro.icon)}</span><span>${esc(bestValPro.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(per50)} / 50g protein</div></div>`);
+  }
+  if (bestBioDay) {
+    const dStr = parseDateKey(bestBioDay.dk).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🎯 Best Bio Score Day</div><div class="recap-mvp-main"><span>✨</span><span>${dStr}</span></div><div class="recap-mvp-sub num">${bestBioDay.score} / ${SCORED_NUTRIENTS.length} FDA goals hit</div></div>`);
+  }
+  mvpEl.innerHTML = mvps.join('');
+}
+
+export function renderTrendsTab() {
+  document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
+    const on = btn.dataset.trendsSubtab === store.trendsSubTab;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', String(on));
+  });
+  document.getElementById('trendsSubFood').classList.toggle('hidden', store.trendsSubTab !== 'food');
+  document.getElementById('trendsSubWeight').classList.toggle('hidden', store.trendsSubTab !== 'weight');
+  document.getElementById('trendsSubRecaps').classList.toggle('hidden', store.trendsSubTab !== 'recaps');
+
+  if (store.trendsSubTab === 'weight') {
+    renderWeightTrendChart();
+    return;
+  }
+  if (store.trendsSubTab === 'recaps') {
+    renderRecapsTab();
+    return;
+  }
+
+  populateTrendSelect();
+  const range = [7, 14, 30].includes(Number(store.state.ui.trendsRange)) ? Number(store.state.ui.trendsRange) : 7;
+  document.getElementById('trendsHeading').textContent = `${range}-Day Trends`;
+  document.querySelectorAll('[data-trend-range]').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.trendRange) === range);
+  });
+
+  const key = document.getElementById('trendNutrientSelect').value || 'calories';
+  const nu = NUTRIENT_MAP[key] || NUTRIENTS[0];
+  const t = store.state.targets[nu.key] || { target: nu.target, max: nu.max };
+  const denom = getNutrientDenom(nu, t);
+  const maxPct = (t.max && t.max > 0) ? Math.round((t.max / denom) * 100) : null;
+  const pctUnit = nu.isLimit ? 'of max' : 'DV';
+
+  document.getElementById('trendsSubheading').textContent = `Daily intake shown as % ${pctUnit} (ending ${fmtDateLabel(store.currentDate)})`;
+
+  const points = [];
+  let loggedDays = 0;
+  for (let i = range - 1; i >= 0; i--) {
+    const dk = shiftDateKey(store.currentDate, -i);
+    const hasLog = hasDayLogs(dk);
+    if (hasLog) loggedDays++;
+    const val = calcDayNutrients(dk)[nu.key] || 0;
+    const pct = Math.round((val / denom) * 100);
+    const d = parseDateKey(dk);
+    const short = range === 7
+      ? d.toLocaleDateString(undefined, { weekday: 'short' })
+      : `${d.getMonth() + 1}/${d.getDate()}`;
+    points.push({
+      key: dk,
+      short,
+      dateLabel: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      val, pct, hasLog
+    });
+  }
+
+  const activeAvg = loggedDays > 0
+    ? Math.round(points.filter(p => p.hasLog).reduce((a, p) => a + p.pct, 0) / loggedDays)
+    : 0;
+  const peak = points.reduce((m, p) => (p.pct > m.pct ? p : m), points[0]);
+  document.getElementById('trendStats').innerHTML = `
+    <div class="stat-tile"><div class="stat-label">Logged Days</div><div class="stat-val num">${loggedDays} / ${range}</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg % ${pctUnit}</div><div class="stat-val num" style="color:var(--sky);">${loggedDays ? activeAvg + '%' : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">${range}-Day Peak</div><div class="stat-val num" style="color:var(--emerald);">${loggedDays ? peak.pct + '%' : '—'}</div></div>
+  `;
+
+  const noteEl = document.getElementById('trendsEmptyNote');
+  noteEl.classList.toggle('hidden', loggedDays > 1);
+  noteEl.textContent = loggedDays === 0
+    ? `No logged days in this ${range}-day window. Add ingredients, build a food, and tap it on the Foods tab.`
+    : `Only 1 day logged in this ${range}-day window — log more days to see your trend.`;
+
+  const svg = document.getElementById('trendSvg');
+  const shell = document.getElementById('chartShell');
+  const { W, H } = syncSvgDimensions(svg, shell, 800, 290);
+  const padL = 46, padR = 18, padT = 24, padB = 36;
+  const innerW = Math.max(100, W - padL - padR);
+  const innerH = Math.max(80, H - padT - padB);
+  const yMax = Math.ceil(Math.max(120, ...points.map(p => p.pct), maxPct ? maxPct + 10 : 0) / 20) * 20;
+  const xAt = i => padL + (points.length > 1 ? (i / (points.length - 1)) * innerW : innerW / 2);
+  const yAt = pct => padT + innerH - (Math.min(yMax, Math.max(0, pct)) / yMax) * innerH;
+
+  let grid = '';
+  for (let s = 0; s <= 4; s++) {
+    const val = Math.round((yMax / 4) * s), y = yAt(val);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="11">${val}%</text>`;
+  }
+
+  let refs = '';
+  if (!nu.isLimit && t.target > 0) {
+    refs += `<line x1="${padL}" y1="${yAt(100)}" x2="${W - padR}" y2="${yAt(100)}" stroke="#10b981" stroke-width="1.5" stroke-dasharray="6,5" opacity="0.85"/><text x="${W - padR}" y="${yAt(100) - 6}" text-anchor="end" fill="#34d399" font-size="10.5" font-weight="700">100% ${pctUnit}</text>`;
+  }
+  if (maxPct && maxPct <= yMax) {
+    refs += `<line x1="${padL}" y1="${yAt(maxPct)}" x2="${W - padR}" y2="${yAt(maxPct)}" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.85"/><text x="${W - padR}" y="${yAt(maxPct) - 6}" text-anchor="end" fill="#fb7185" font-size="10.5" font-weight="700">${nu.isLimit ? '100% Max' : `Max (${maxPct}%)`}</text>`;
+  }
+
+  const coords = points.map((p, i) => ({ x: xAt(i), y: yAt(p.pct), ...p }));
+  const lineD = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+  const areaD = `${lineD} L ${coords[coords.length - 1].x.toFixed(1)} ${yAt(0).toFixed(1)} L ${coords[0].x.toFixed(1)} ${yAt(0).toFixed(1)} Z`;
+
+  const dotR = range === 30 ? 3.2 : (range === 14 ? 4.2 : 5.2);
+  const slotW = points.length > 1 ? innerW / (points.length - 1) : innerW;
+  const hitR = Math.min(14, Math.max(7, slotW * 0.45));
+
+  const minLabelPx = range === 7 ? 42 : 48;
+  const labelStep = Math.max(1, Math.ceil((points.length * minLabelPx) / innerW));
+  const lastIdx = coords.length - 1;
+  const labelsHtml = coords.map((c, i) => {
+    const isLast = i === lastIdx;
+    const show = isLast || (i % labelStep === 0 && (lastIdx - i) >= Math.max(1, Math.floor(labelStep * 0.6)));
+    if (!show) return '';
+    return `<text x="${c.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="${c.key === store.currentDate ? '#f1f5f9' : '#94a3b8'}" font-size="11" font-weight="${c.key === store.currentDate ? '700' : '500'}">${c.short}</text>`;
+  }).join('');
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/>
+      </linearGradient>
+    </defs>
+    ${grid}${refs}
+    <path d="${areaD}" fill="url(#areaGrad)"/>
+    <path d="${lineD}" fill="none" stroke="#38bdf8" stroke-width="${range === 30 ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>
+    ${coords.map((c, i) => `
+      <g class="chart-pt" data-idx="${i}" style="cursor:pointer;">
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${hitR.toFixed(1)}" fill="transparent"/>
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${dotR}" fill="${!c.hasLog ? '#334155' : (maxPct && c.pct > maxPct ? '#f43f5e' : (!nu.isLimit && c.pct >= 100 ? '#10b981' : '#38bdf8'))}" stroke="#090c12" stroke-width="1.8"/>
+      </g>
+    `).join('')}
+    ${labelsHtml}
+  `;
+
+  const tip = document.getElementById('chartTooltip');
+  svg.querySelectorAll('.chart-pt').forEach(g => {
+    const show = () => {
+      const c = coords[parseInt(g.dataset.idx, 10)];
+      tip.innerHTML = `<div style="font-weight:700;">${c.dateLabel}</div><div class="num" style="color:#7dd3fc;">${fmtVal(c.val, nu.dec)} ${nu.unit} · <strong>${c.pct}% ${pctUnit}</strong></div>`;
+      tip.style.left = `${Math.min(Math.max(8, c.x - 68), Math.max(8, W - 168))}px`;
+      tip.style.top = `${Math.min(Math.max(8, c.y - 58), Math.max(8, H - 54))}px`;
+      tip.classList.add('visible');
+    };
+    g.addEventListener('mouseenter', show);
+    g.addEventListener('click', show);
+    g.addEventListener('mouseleave', () => tip.classList.remove('visible'));
+  });
+}

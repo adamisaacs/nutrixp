@@ -1,0 +1,111 @@
+export const STORAGE_KEY = 'nutrixp_v3_state';
+
+export const ALL_UNITS = ['g', 'oz', 'lb', 'ml', 'fl oz', 'tsp', 'tbsp', 'cup', 'scoop', 'slice', 'piece', 'serving'];
+export const WEIGHT_TO_G = { g: 1, oz: 28.349523, lb: 453.59237 };
+export const VOL_TO_ML   = { ml: 1, tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.5735, cup: 236.588 };
+
+export const NUTRIENTS = [
+  // Macros & Label Fats/Carbs (12) — scored:true counted in the 15-goal FDA Label Score
+  { key:'calories',     label:'Calories',            unit:'kcal', group:'macro', dec:0, min:2000, target:2500, warn:null, max:null, scored:true },
+  { key:'protein',      label:'Protein',             unit:'g',    group:'macro', dec:1, min:50,   target:120,  warn:null, max:null, scored:true },
+  { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro', dec:1, min:45,   target:78,   warn:null, max:null, scored:true },
+  { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro', dec:1, min:null, target:20,   warn:16,   max:20,   isLimit:true, scored:true },
+  { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro', dec:1, min:null, target:0,    warn:1,    max:2,    isLimit:true, scored:true },
+  { key:'monoFat',      label:'Monounsaturated Fat', unit:'g',    group:'macro', dec:1, min:20,   target:30,   warn:null, max:null, scored:false },
+  { key:'polyFat',      label:'Polyunsaturated Fat', unit:'g',    group:'macro', dec:1, min:12,   target:18,   warn:null, max:null, scored:false },
+  { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro', dec:0, min:null, target:300,  warn:240,  max:300,  isLimit:true, scored:true },
+  { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro', dec:1, min:130,  target:275,  warn:null, max:null, scored:true },
+  { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro', dec:1, min:28,   target:32,   warn:null, max:null, scored:true },
+  { key:'totalSugars',  label:'Total Sugars',        unit:'g',    group:'macro', dec:1, min:null, target:50,   warn:75,   max:100,  isLimit:true, scored:true },
+  { key:'addedSugars',  label:'Added Sugars',        unit:'g',    group:'macro', dec:1, min:null, target:50,   warn:38,   max:50,   isLimit:true, scored:true },
+
+  // FDA Mandatory Label Vitamins & Minerals (5)
+  { key:'sodium',       label:'Sodium',              unit:'mg',   group:'micro', dec:0, min:null, target:2300, warn:2000, max:2300, isLimit:true, scored:true },
+  { key:'vitD',         label:'Vitamin D',           unit:'mcg',  group:'micro', dec:1, min:15,   target:20,   warn:75,   max:100,  scored:true },
+  { key:'calcium',      label:'Calcium',             unit:'mg',   group:'micro', dec:0, min:1000, target:1300, warn:2000, max:2500, scored:true },
+  { key:'iron',         label:'Iron',                unit:'mg',   group:'micro', dec:1, min:8,    target:18,   warn:35,   max:45,   scored:true },
+  { key:'potassium',    label:'Potassium',           unit:'mg',   group:'micro', dec:0, min:3400, target:4700, warn:null, max:null, scored:true }
+];
+
+export const NUTRIENT_MAP = Object.fromEntries(NUTRIENTS.map(n => [n.key, n]));
+export const SCORED_NUTRIENTS = NUTRIENTS.filter(n => n.scored);
+
+export const DAY_TIERS = [1, 3, 7, 14, 30, 60, 100, 180, 365];
+export const ACHIEVEMENTS = [
+  { id:'cal-streak',  icon:'🔥', name:'Calorie Streak',    tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit calorie goal ${g} ${g===1?'day':'days'} in a row`,         progress: ctx => ctx.bestStreak },
+  { id:'days-logged', icon:'📅', name:'Showing Up',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Log food on ${g} total ${g===1?'day':'days'}`,                   progress: ctx => ctx.daysLogged },
+  { id:'bio-perfect', icon:'💯', name:'Bio-Perfectionist', tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `Hit all ${SCORED_NUTRIENTS.length}/${SCORED_NUTRIENTS.length} FDA goals on ${g} ${g===1?'day':'days'}`, progress: ctx => ctx.daysPerfectBio },
+  { id:'macro-sniper',icon:'🎯', name:'Macro Sniper',      tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `Hit Cal, Pro, Carbs & Fat on ${g} ${g===1?'day':'days'}`,        progress: ctx => ctx.daysMacroAll },
+  { id:'prot-days',   icon:'💪', name:'Protein Machine',   tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Protein goal on ${g} ${g===1?'day':'days'}`,                 progress: ctx => ctx.daysHit('protein') },
+  { id:'fiber-days',  icon:'🌿', name:'Fiber Flow',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Dietary Fiber goal on ${g} ${g===1?'day':'days'}`,           progress: ctx => ctx.daysHit('fiber') },
+  { id:'pot-days',    icon:'⚡', name:'Electrolyte King',  tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Potassium goal on ${g} ${g===1?'day':'days'}`,               progress: ctx => ctx.daysHit('potassium') },
+  { id:'vitd-days',   icon:'☀️', name:'Sun Chaser',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Vitamin D goal on ${g} ${g===1?'day':'days'}`,               progress: ctx => ctx.daysHit('vitD') },
+  { id:'calc-days',   icon:'🦴', name:'Bone Builder',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Calcium goal on ${g} ${g===1?'day':'days'}`,                 progress: ctx => ctx.daysHit('calcium') },
+  { id:'iron-days',   icon:'🩸', name:'Iron Will',         tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Iron goal on ${g} ${g===1?'day':'days'}`,                    progress: ctx => ctx.daysHit('iron') },
+  { id:'salt-ninja',  icon:'🧂', name:'Salt Ninja',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Stay under Sodium limit on ${g} logged ${g===1?'day':'days'}`,   progress: ctx => ctx.daysHit('sodium') },
+  { id:'sugar-dodge', icon:'🛡️', name:'Sugar Dodger',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Stay under Added Sugars on ${g} logged ${g===1?'day':'days'}`,   progress: ctx => ctx.daysHit('addedSugars') },
+  { id:'frugal-fuel', icon:'💸', name:'Frugal Fuel',       tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `1,500+ kcal under $15 on ${g} ${g===1?'day':'days'}`,            progress: ctx => ctx.daysFrugal },
+  { id:'weigh-ins',   icon:'⚖️', name:'Scale Tracker',     tiers:DAY_TIERS, step:50,  unit:'',   desc: g => `Log ${g} ${g===1?'weigh-in':'weigh-ins'} on Profile`,             progress: ctx => ctx.weighInCount },
+  { id:'log-legend',  icon:'✅', name:'Log Legend',        tiers:[1, 10, 25, 50, 100, 250, 500, 1000], step:500, unit:'', desc: g => `Log ${g.toLocaleString()} total food entries`, progress: ctx => ctx.totalLogEntries },
+  { id:'pantry-arch', icon:'🛒', name:'Pantry Architect',  tiers:[1, 5, 10, 20, 35, 50, 75, 100], step:25, unit:'', desc: g => `Add ${g} ingredients to your library`,            progress: ctx => ctx.ingCount },
+  { id:'menu-master', icon:'🍽️', name:'Menu Master',       tiers:[1, 3, 5, 10, 20, 30, 50], step:25, unit:'', desc: g => `Build ${g} saved go-to foods`,                        progress: ctx => ctx.foodCount },
+  { id:'wildcard',    icon:'🥡', name:'Wildcard Eater',    tiers:[1, 3, 5, 10, 20, 50, 100], step:50, unit:'', desc: g => `Track ${g} one-off Quick Log ${g===1?'meal':'meals'}`, progress: ctx => ctx.quickLogCount }
+];
+
+export function resolveEvergreenTier(val, tiers, step = 50) {
+  let tier = 0;
+  let prevGoal = 0;
+  for (let i = 0; i < tiers.length; i++) {
+    if (val >= tiers[i]) {
+      tier = i + 1;
+      prevGoal = tiers[i];
+    } else {
+      return { tier, prevGoal, nextGoal: tiers[i] };
+    }
+  }
+  const last = tiers[tiers.length - 1];
+  const extra = Math.floor((val - last) / step);
+  tier = tiers.length + extra;
+  prevGoal = last + extra * step;
+  return { tier, prevGoal, nextGoal: prevGoal + step };
+}
+
+export const ICONS = [
+  // Drinks & Smoothies
+  '🥤','🥛','☕','🍵','🧋','🧃','🧊','💧','🍼','🧉','🍶','🍺','🍷','🍸','🍹','🍾',
+  // Fruits & Berries
+  '🍓','🍌','🫐','🍎','🍏','🍐','🍊','🍋','🍉','🍇','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🫒','🥑',
+  // Veggies, Legumes & Nuts
+  '🥗','🥦','🥬','🥒','🌶️','🫑','🌽','🥕','🧄','🧅','🥔','🍠','🍄','🥜','🌰','🫘','🌱','🌿',
+  // Breakfast, Bakery & Grains
+  '🥣','🥯','🍞','🥐','🥖','🫓','🥨','🥞','🧇','🍳','🥚','🥓','🍚','🍙','🍘','🍛','🍝','🍜','🍲','🍥','🥟','🥡','🥠',
+  // Mains, Meat, Seafood & Fast Food
+  '🍗','🍖','🥩','🐟','🐠','🦐','🦞','🦀','🦑','🦪','🍣','🍤','🍔','🍕','🌭','🍟','🌮','🌯','🫔','🥙','🧆','🥪',
+  // Dairy, Sweets, Snacks & Condiments
+  '🧀','🧈','🍦','🍧','🍨','🧁','🍰','🎂','🍮','🥧','🍫','🍬','🍭','🍪','🍩','🍿','🍯','🧂','🥫',
+  // Supplements & Utensils
+  '💊','🧪','🍽️','🥄','🍴','🥢','🫙','🧺'
+];
+
+export const PROFILE_FIELDS = [
+  ['pfHeightFt', 'heightFt', ''],
+  ['pfHeightIn', 'heightIn', ''],
+  ['pfAge', 'age', ''],
+  ['pfSex', 'sex', 'male'],
+  ['pfStartWeight', 'startWeight', ''],
+  ['pfWeight', 'currentWeight', ''],
+  ['pfGoalWeight', 'goalWeight', ''],
+  ['pfActivity', 'activity', '1.55'],
+  ['pfPace', 'pace', '500']
+];
+
+export const MEAS_FIELDS = [
+  { key:'waist', label:'Waist', short:'W', inputId:'wlWaistInput',
+    tip:'<strong>Waist (most important):</strong> Wrap tape level around your belly button (navel), relaxed at the end of a normal exhale, first thing in the morning before eating. Aim for Waist ÷ Height &lt; 0.50.' },
+  { key:'chest', label:'Chest', short:'C', inputId:'wlChestInput',
+    tip:'<strong>Chest:</strong> Wrap tape level across the nipple line and straight across your back, arms relaxed at your sides, normal exhale. Best single upper-body muscle gauge.' },
+  { key:'arm', label:'Arm', short:'A', inputId:'wlArmInput',
+    tip:'<strong>Upper Arm (Bicep):</strong> Measure at the mid-bicep peak on the same arm every time (flexed or relaxed—pick one and stay consistent). Tracks upper-limb lean mass.' },
+  { key:'thigh', label:'Thigh', short:'T', inputId:'wlThighInput',
+    tip:'<strong>Thigh:</strong> Standing relaxed, measure midway between the top of your hip bone and top of your kneecap on the same leg every time. Tracks lower-body muscle.' }
+];

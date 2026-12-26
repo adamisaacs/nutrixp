@@ -1,13 +1,13 @@
 {
-  "name": "NutriXP \u2014 Modular Nutrition Tracker",
+  "name": "NutriXP \u2014 Nutrition Tracker",
   "short_name": "NutriXP",
-  "description": "Offline-first 43-nutrient, ingredient library, and food spending tracker.",
-  "start_url": "./",
+  "description": "Offline-first personal nutrition, macros, and food cost tracker.",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
   "orientation": "portrait-primary",
-  "background_color": "#090c12",
-  "theme_color": "#090c12",
   "icons": [
     {
       "src": "./icon-192.png",

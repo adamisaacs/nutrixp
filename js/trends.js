@@ -661,11 +661,41 @@ function renderTimingTab() {
   const insightsEl = document.getElementById('timingInsights');
 
   if (loggedDays === 0) {
-    statsEl.innerHTML = '';
+    statsEl.innerHTML = `
+      <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">—</div><div style="font-size:10.5px;color:var(--text-dim);">Overnight fast</div></div>
+      <div class="stat-tile"><div class="stat-label">After 6 PM Share</div><div class="stat-val num">—</div><div style="font-size:10.5px;color:var(--text-dim);">of daily calories</div></div>
+    `;
+    const winShell0 = document.getElementById('timingWindowShell');
+    const { W: W1, H: H1 } = syncSvgDimensions(winSvg, winShell0, 800, 250);
+    const padL0 = 54, padR0 = 16, padT0 = 16, padB0 = 26;
+    const innerW0 = Math.max(120, W1 - padL0 - padR0);
+    const xAtM0 = m => padL0 + ((m - 300) / 1140) * innerW0;
+    let g0 = '';
+    [360, 540, 720, 900, 1080, 1260, 1440].forEach(m => {
+      const x = xAtM0(m), hr = m / 60;
+      const lbl = hr === 24 ? '12a' : hr === 12 ? '12p' : hr > 12 ? `${hr - 12}p` : `${hr}a`;
+      g0 += `<line x1="${x.toFixed(1)}" y1="${padT0}" x2="${x.toFixed(1)}" y2="${H1 - padB0}" stroke="#1e293b" stroke-width="1"/><text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="#64748b" font-size="10">${lbl}</text>`;
+    });
+    winSvg.innerHTML = g0;
+
+    const curveShell0 = document.getElementById('timingCurveShell');
+    const { W: W2, H: H2 } = syncSvgDimensions(curveSvg, curveShell0, 800, 200);
+    const pL0 = 44, pR0 = 14, pT0 = 16, pB0 = 26, cW0 = Math.max(120, W2 - pL0 - pR0), cH0 = Math.max(80, H2 - pT0 - pB0);
+    let g2 = '';
+    for (let s = 0; s <= 3; s++) {
+      const y = pT0 + cH0 - (s / 3) * cH0;
+      g2 += `<line x1="${pL0}" y1="${y.toFixed(1)}" x2="${W2 - pR0}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/>`;
+    }
+    for (let i = 0; i < 12; i++) {
+      const hr = i * 2, cx = pL0 + (i + 0.5) * (cW0 / 12);
+      const lbl = hr === 0 ? '12a' : hr === 12 ? '12p' : hr > 12 ? `${hr - 12}p` : `${hr}a`;
+      g2 += `<text x="${cx.toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="#64748b" font-size="9.5">${lbl}</text>`;
+    }
+    curveSvg.innerHTML = g2;
     insightsEl.innerHTML = '';
-    winSvg.innerHTML = '';
-    curveSvg.innerHTML = '';
-    emptyEl.textContent = 'No timestamped food entries in the past 14 days yet. Log foods to see your running eating window, 24-hour intake curve, and protein spacing.';
+    emptyEl.textContent = 'No timestamped food entries in the past 14 days yet. Log foods to populate your eating window, 24-hour curve, and protein spacing.';
     emptyEl.classList.remove('hidden');
     return;
   }

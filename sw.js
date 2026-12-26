@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrixp-pwa-v6';
+const CACHE_NAME = 'nutrixp-pwa-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,11 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(cache => Promise.all(
+        ASSETS.map(url => fetch(new Request(url, { cache: 'reload' })).then(res => res.ok ? cache.put(url, res) : null).catch(() => null))
+      ))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -34,8 +38,11 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const req = new URL(event.request.url).origin === self.location.origin
+    ? new Request(event.request, { cache: 'no-cache' })
+    : event.request;
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then(res => {
         if (res && res.ok) {
           const copy = res.clone();

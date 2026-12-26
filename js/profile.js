@@ -6,7 +6,7 @@ import {
   store, saveState, normalizeImportedData,
   toDateKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients, calcDayCost,
-  isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
+  getEffectiveTarget, getCalorieScaleFactor, isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
   calcMifflin, calcAdaptiveTdee, toast
 } from './store.js';
 
@@ -99,7 +99,7 @@ export function renderProfileDerived(totals) {
     dayTotalsCache[dk] = dt;
     if (countBioGoalsMet(dt, true) === SCORED_NUTRIENTS.length) daysPerfectBio++;
     const macroKeys = ['calories', 'protein', 'totalCarbs', 'totalFat'];
-    if (macroKeys.every(k => isGoalMet(NUTRIENT_MAP[k], dt[k] || 0, store.state.targets[k] || NUTRIENT_MAP[k], true))) {
+    if (macroKeys.every(k => isGoalMet(NUTRIENT_MAP[k], dt[k] || 0, getEffectiveTarget(k), true))) {
       daysMacroAll++;
     }
     const calMet = isGoalMet(NUTRIENT_MAP.calories, dt.calories || 0, store.state.targets.calories || NUTRIENT_MAP.calories, true);
@@ -130,7 +130,7 @@ export function renderProfileDerived(totals) {
     bestStreak,
     daysHit: key => {
       const nu = NUTRIENT_MAP[key];
-      const t = store.state.targets[key] || nu;
+      const t = getEffectiveTarget(key);
       let c = 0;
       for (const dk of Object.keys(dayTotalsCache)) {
         if (isGoalMet(nu, dayTotalsCache[dk][key] || 0, t, true)) c++;
@@ -201,7 +201,8 @@ document.getElementById('useRecGoalBtn').addEventListener('click', () => {
   if (!store.state.targets.calories) store.state.targets.calories = { min: 2000, target: rec, warn: null, max: null };
   store.state.targets.calories.target = rec;
   saveState();
-  toast(`Daily calorie goal set to ${rec.toLocaleString()} kcal`);
+  const sf = getCalorieScaleFactor();
+  toast(`Calorie goal set to ${rec.toLocaleString()} kcal (nutrients scaled ${sf.toFixed(2)}×)`);
   store.render(false);
 });
 
@@ -349,7 +350,8 @@ document.getElementById('useAdaptiveGoalBtn').addEventListener('click', () => {
   store.state.targets.calories.min = Math.max(1200, ad.rec - 300);
   saveState();
   store.render(false);
-  toast(`Calorie goal updated from Real TDEE (${ad.rec.toLocaleString()} kcal)`);
+  const sf = getCalorieScaleFactor();
+  toast(`Real TDEE goal set to ${ad.rec.toLocaleString()} kcal (nutrients scaled ${sf.toFixed(2)}×)`);
 });
 
 /* ==================== BACKUP & RESTORE (JSON) ==================== */

@@ -5,8 +5,8 @@ import {
   store, saveState, toDateKey, parseDateKey, shiftDateKey, fmtDateLabel,
   fmtTime12, fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
-  getNutrientDenom, countBioGoalsMet, computeWeightEwmaSeries,
-  calcAdaptiveTdee, syncSvgDimensions
+  getNutrientDenom, getEffectiveTarget, countBioGoalsMet, computeWeightEwmaSeries,
+  calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcFoodNutrients, syncSvgDimensions
 } from './store.js';
 
 let hmMetric = 'bio';
@@ -435,7 +435,7 @@ function renderHeatmapTab() {
   const startSun = shiftDateKey(endSat, -(weeks * 7 - 1));
 
   const calTarget = (store.state.targets.calories && store.state.targets.calories.target) ? Number(store.state.targets.calories.target) : 2500;
-  const proTarget = (store.state.targets.protein && store.state.targets.protein.target) ? Number(store.state.targets.protein.target) : 120;
+  const proTarget = Number(getEffectiveTarget('protein').target) || 120;
 
   const dayData = {};
   const dowBuckets = Array.from({ length: 7 }, () => ({ count: 0, sum: 0 }));
@@ -870,6 +870,204 @@ function renderTimingTab() {
   `;
 }
 
+
+/* ==================== DEEP SCIENCE ANALYSIS SUB-TAB ==================== */
+function renderAnalysisTab() {
+  // Gather today + 14-day averages for Na, K, Carbs, Fiber
+  const todayTot = calcDayNutrients(store.currentDate);
+  const todayHas = hasDayLogs(store.currentDate);
+
+  let d14Count = 0, na14 = 0, k14 = 0, carb14 = 0, fib14 = 0;
+  for (let i = 0; i < 14; i++) {
+    const dk = shiftDateKey(store.currentDate, -i);
+    if (!hasDayLogs(dk)) continue;
+    const dt = calcDayNutrients(dk);
+    d14Count++;
+    na14 += dt.sodium || 0;
+    k14 += dt.potassium || 0;
+    carb14 += dt.totalCarbs || 0;
+    fib14 += dt.fiber || 0;
+  }
+
+  // ---- 1. SODIUM-TO-POTASSIUM BALANCE ----
+  const tNa = todayTot.sodium || 0, tK = todayTot.potassium || 0;
+  const avgNa = d14Count ? na14 / d14Count : 0;
+  const avgK = d14Count ? k14 / d14Count : 0;
+  const useNa = d14Count ? avgNa : tNa;
+  const useK = d14Count ? avgK : tK;
+  const kToNa = useNa > 0 ? (useK / useNa) : (useK > 0 ? 9.9 : null);
+  const naToK = useK > 0 ? (useNa / useK) : null;
+
+  const nakPill = document.getElementById('anNakPill');
+  const nakBody = document.getElementById('anNakBody');
+  if (!d14Count && !todayHas) {
+    nakPill.textContent = 'No logs yet';
+    nakBody.innerHTML = `<div class="an-badge-box">Log foods with Sodium &amp; Potassium to see your <strong>K:Na</strong> and <strong>Na:K</strong> balance. Clinical target: more Potassium than Sodium (<strong>K:Na &gt; 1.0</strong>, ideally <strong>≥ 1.5</strong>).</div>`;
+  } else {
+    const statusTxt = kToNa === null ? '—' : kToNa >= 1.5 ? 'Optimal (≥1.5)' : kToNa >= 1.0 ? 'Good (>1.0)' : 'Sodium-Heavy';
+    const statusCol = kToNa >= 1.5 ? '#6ee7b7' : kToNa >= 1.0 ? '#7dd3fc' : '#fda4af';
+    nakPill.textContent = kToNa !== null ? `K:Na ${kToNa.toFixed(2)}` : '—';
+    const kShare = (useK + useNa) > 0 ? Math.round((useK / (useK + useNa)) * 100) : 50;
+    const neededK = Math.max(0, Math.round(useNa - useK));
+    const tipTxt = kToNa >= 1.5
+      ? 'Strong cardiovascular electrolyte balance — potassium comfortably outweighs sodium.'
+      : kToNa >= 1.0
+        ? `Solid balance (above 1.0). Adding ~${Math.round(Math.max(0, useNa * 1.5 - useK)).toLocaleString()} mg/day Potassium reaches the ideal 1.5× zone.`
+        : `Sodium currently outweighs Potassium (Na:K ${naToK ? naToK.toFixed(2) : '—'}). Adding ~<strong>${neededK.toLocaleString()} mg/day Potassium</strong> (or trimming sodium) flips you past 1.0.`;
+    nakBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">${d14Count ? '14D Avg K:Na' : 'Today K:Na'}</div><div class="stat-val num" style="color:${statusCol};">${kToNa !== null ? kToNa.toFixed(2) + '×' : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">${statusTxt}</div></div>
+        <div class="stat-tile"><div class="stat-label">${d14Count ? '14D Avg Na:K' : 'Today Na:K'}</div><div class="stat-val num">${naToK !== null ? naToK.toFixed(2) : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">NHANES risk inflection &gt; 1.20</div></div>
+      </div>
+      <div style="margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);" class="num">
+          <span style="color:#6ee7b7;">Potassium ${Math.round(useK).toLocaleString()} mg (${kShare}%)</span>
+          <span style="color:#fda4af;">Sodium ${Math.round(useNa).toLocaleString()} mg (${100 - kShare}%)</span>
+        </div>
+        <div class="an-ratio-track">
+          <div style="width:${kShare}%;background:linear-gradient(90deg,#059669,#34d399);"></div>
+          <div style="width:${100 - kShare}%;background:linear-gradient(90deg,#f43f5e,#fb7185);"></div>
+        </div>
+      </div>
+      <div class="an-badge-box">${tipTxt}</div>
+    `;
+  }
+
+  // ---- 2. HARVARD 10:1 CARB-TO-FIBER QUALITY ----
+  const useCarb = d14Count ? (carb14 / d14Count) : (todayTot.totalCarbs || 0);
+  const useFib = d14Count ? (fib14 / d14Count) : (todayTot.fiber || 0);
+  const cfRatio = useFib > 0 ? (useCarb / useFib) : null;
+
+  const cfPill = document.getElementById('anCfPill');
+  const cfBody = document.getElementById('anCfBody');
+  const carbFoods = (store.state.foods || []).map(f => {
+    const fn = calcFoodNutrients(f);
+    const c = fn.totalCarbs || 0, fb = fn.fiber || 0;
+    return { f, c, fb, ratio: fb > 0 ? c / fb : Infinity };
+  }).filter(x => x.c >= 10);
+  const passFoods = carbFoods.filter(x => x.ratio <= 10).sort((a, b) => a.ratio - b.ratio);
+  const worstFoods = carbFoods.filter(x => x.ratio > 10).sort((a, b) => b.ratio - a.ratio);
+
+  if (!d14Count && !todayHas && carbFoods.length === 0) {
+    cfPill.textContent = 'No logs yet';
+    cfBody.innerHTML = `<div class="an-badge-box">Log foods or add Saved Foods with carbs &amp; fiber to score your diet against the <strong>Harvard ≤ 10:1 Carb:Fiber</strong> whole-grain benchmark.</div>`;
+  } else {
+    const pass = cfRatio !== null && cfRatio <= 10;
+    cfPill.textContent = cfRatio !== null ? `${cfRatio.toFixed(1)} : 1` : '—';
+    const neededFib = Math.max(0, Math.round((useCarb / 10) - useFib));
+    const foodRows = [
+      ...passFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${esc(x.f.icon || '🍽️')} ${esc(x.f.name)}</span><span class="num" style="color:#6ee7b7;font-weight:750;">${x.ratio.toFixed(1)}:1 ✓</span></div>`),
+      ...worstFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${esc(x.f.icon || '🍽️')} ${esc(x.f.name)}</span><span class="num" style="color:#fcd34d;font-weight:750;">${Number.isFinite(x.ratio) ? x.ratio.toFixed(1) + ':1' : 'No fiber'}</span></div>`)
+    ].join('');
+
+    cfBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">${d14Count ? '14D Carb:Fiber' : 'Today Carb:Fiber'}</div><div class="stat-val num" style="color:${pass ? '#6ee7b7' : '#fcd34d'};">${cfRatio !== null ? cfRatio.toFixed(1) + ':1' : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">${pass ? 'Meets ≤10:1 rule ✓' : 'Target ≤10:1'}</div></div>
+        <div class="stat-tile"><div class="stat-label">Saved Foods Passing</div><div class="stat-val num" style="color:var(--sky);">${passFoods.length} / ${carbFoods.length}</div><div style="font-size:10.5px;color:var(--text-dim);">Foods with ≥10g carbs</div></div>
+      </div>
+      <div class="an-badge-box" style="margin-top:8px;">
+        ${pass
+          ? `Your average carbs (${fmtVal(useCarb, 0)}g) to fiber (${fmtVal(useFib, 1)}g) hits Harvard's whole-carb benchmark.`
+          : `At ${fmtVal(useCarb, 0)}g carbs/day, adding ~<strong>${neededFib}g more fiber</strong> brings your overall diet under the 10:1 threshold.`}
+      </div>
+      ${foodRows ? `<div class="an-food-list">${foodRows}</div>` : ''}
+    `;
+  }
+
+  // ---- 3. AUTOMATED RECOMP PATTERN DECODER ----
+  const ad = calcAdaptiveTdee();
+  const navy = calcNavyBodyComp();
+  const recompPill = document.getElementById('anRecompPill');
+  const recompBody = document.getElementById('anRecompBody');
+
+  const wLogs = navy.waistLogs || [];
+  const waistDelta = wLogs.length >= 2 ? (wLogs[wLogs.length - 1].waist - wLogs[0].waist) : null;
+  const wRate = ad.ready ? ad.weeklyRate : null;
+
+  let phase = 'Collecting Data';
+  let phaseCol = 'var(--text-muted)';
+  let phaseDesc = 'Log at least 2 weigh-ins (7+ days apart) and 2 waist measurements to automatically decode whether weight shifts are lean tissue or fat.';
+
+  if (wRate !== null && waistDelta !== null) {
+    const wtUp = wRate >= 0.15;
+    const wtDown = wRate <= -0.15;
+    const wstUp = waistDelta >= 0.3;
+    const wstDown = waistDelta <= -0.3;
+    if (wtUp && !wstUp) {
+      phase = 'Lean Muscle Gain';
+      phaseCol = '#6ee7b7';
+      phaseDesc = `Scale trending <strong>+${wRate.toFixed(2)} lb/wk</strong> while waist stayed flat/down (${waistDelta >= 0 ? '+' : ''}${waistDelta.toFixed(1)}"). Textbook lean gain — keep calories &amp; protein right here.`;
+    } else if (wtUp && wstUp) {
+      phase = 'Surplus Running Hot';
+      phaseCol = '#fcd34d';
+      phaseDesc = `Scale up <strong>+${wRate.toFixed(2)} lb/wk</strong> and waist up <strong>+${waistDelta.toFixed(1)}"</strong>. You may be gaining faster than muscle can synthesize — consider trimming surplus by ~150–200 kcal.`;
+    } else if (!wtUp && !wtDown && wstDown) {
+      phase = 'Body Recomposition';
+      phaseCol = '#7dd3fc';
+      phaseDesc = `Weight holding steady (${wRate >= 0 ? '+' : ''}${wRate.toFixed(2)} lb/wk) while waist dropped <strong>${waistDelta.toFixed(1)}"</strong> — losing fat while adding lean mass.`;
+    } else if (wtDown && wstDown) {
+      phase = 'Clean Fat Loss';
+      phaseCol = '#6ee7b7';
+      phaseDesc = `Scale down <strong>${wRate.toFixed(2)} lb/wk</strong> and waist down <strong>${waistDelta.toFixed(1)}"</strong>. Fat loss is tracking cleanly.`;
+    } else if (wtDown && !wstDown) {
+      phase = 'Watch Lean Mass';
+      phaseCol = '#fda4af';
+      phaseDesc = `Scale trending down (${wRate.toFixed(2)} lb/wk) without waist dropping yet (${waistDelta >= 0 ? '+' : ''}${waistDelta.toFixed(1)}"). Could be water shift — keep protein high and check again in 2 weeks.`;
+    } else {
+      phase = 'Holding Steady';
+      phaseCol = '#7dd3fc';
+      phaseDesc = `Both weight (${wRate >= 0 ? '+' : ''}${wRate.toFixed(2)} lb/wk) and waist (${waistDelta >= 0 ? '+' : ''}${waistDelta.toFixed(1)}") are stable — true maintenance.`;
+    }
+  }
+
+  recompPill.textContent = phase;
+  recompBody.innerHTML = `
+    <div class="an-stat-row">
+      <div class="stat-tile"><div class="stat-label">Waist-to-Height</div><div class="stat-val num" style="color:${navy.whtr && navy.whtr < 0.5 ? '#6ee7b7' : '#fcd34d'};">${navy.whtr ? navy.whtr.toFixed(2) : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">${navy.whtr ? (navy.whtr < 0.5 ? 'Healthy (<0.50 ✓)' : 'Target <0.50') : 'Log height + waist'}</div></div>
+      <div class="stat-tile"><div class="stat-label">Waist Δ / Wt Rate</div><div class="stat-val num" style="font-size:13.5px;">${waistDelta !== null ? `${waistDelta >= 0 ? '+' : ''}${waistDelta.toFixed(1)}"` : '—'} · ${wRate !== null ? `${wRate >= 0 ? '+' : ''}${wRate.toFixed(2)}/wk` : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">${wLogs.length} waist · ${ad.count} weigh-in${ad.count === 1 ? '' : 's'}</div></div>
+    </div>
+    <div class="an-badge-box" style="margin-top:8px;border-color:${phase === 'Collecting Data' ? 'var(--border)' : phaseCol};">
+      <div style="font-weight:800;color:${phaseCol};margin-bottom:3px;">${phase}</div>
+      <div>${phaseDesc}</div>
+    </div>
+  `;
+
+  // ---- 4. U.S. NAVY BODY FAT % & LEAN MASS ANALYSIS ----
+  const navyPill = document.getElementById('anNavyPill');
+  const navyBody = document.getElementById('anNavyBody');
+  const mif = calcMifflin();
+
+  if (!navy.ready) {
+    navyPill.textContent = 'Needs Waist + Neck';
+    const missing = [];
+    if (!navy.heightIn) missing.push('Height (Profile)');
+    if (!navy.waist) missing.push('Waist (Weight Log)');
+    if (!navy.neck) missing.push('Neck (Weight Log)');
+    navyBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">Est. Body Fat %</div><div class="stat-val num">—</div></div>
+        <div class="stat-tile"><div class="stat-label">Lean Body Mass</div><div class="stat-val num">—</div></div>
+      </div>
+      <div class="an-badge-box" style="margin-top:8px;">
+        Still needed: <strong>${missing.join(', ') || 'Waist > Neck'}</strong>. Log Waist &amp; Neck in the Profile Weight Log card to unlock U.S. Navy BF%, FFMI, and Katch-McArdle TDEE.
+      </div>
+    `;
+  } else {
+    navyPill.textContent = `${navy.bfPct.toFixed(1)}% BF`;
+    const tdeeDiff = (navy.katchTdee && mif.tdee) ? (navy.katchTdee - mif.tdee) : null;
+    navyBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">U.S. Navy Body Fat</div><div class="stat-val num" style="color:var(--sky);">${navy.bfPct.toFixed(1)}%</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${navy.fatMassLb ? fmtVal(navy.fatMassLb, 1) + ' lb fat mass' : 'Add weight for lbs'}</div></div>
+        <div class="stat-tile"><div class="stat-label">Lean Body Mass</div><div class="stat-val num" style="color:var(--emerald);">${navy.lbmLb ? fmtVal(navy.lbmLb, 1) + ' lb' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${navy.normFfmi ? 'Norm. FFMI: ' + navy.normFfmi.toFixed(1) : 'Set weight'}</div></div>
+      </div>
+      <div class="an-badge-box" style="margin-top:8px;">
+        <strong>Katch-McArdle Lean-Mass TDEE:</strong> ${navy.katchTdee ? `<strong class="num" style="color:#6ee7b7;">${navy.katchTdee.toLocaleString()} kcal</strong> (BMR ${navy.katchBmr.toLocaleString()} kcal)` : 'Add weight to compute'}${tdeeDiff !== null ? ` — ${tdeeDiff >= 0 ? '+' : ''}${tdeeDiff} kcal vs. Mifflin-St Jeor` : ''}.
+        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Latest inputs: Waist ${fmtVal(navy.waist, 1)}" · Neck ${fmtVal(navy.neck, 1)}" · Height ${Math.floor(navy.heightIn / 12)}'${Math.round(navy.heightIn % 12)}"</div>
+      </div>
+    `;
+  }
+}
+
 export function renderTrendsTab() {
   document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
     const on = btn.dataset.trendsSubtab === store.trendsSubTab;
@@ -880,6 +1078,7 @@ export function renderTrendsTab() {
   document.getElementById('trendsSubWeight').classList.toggle('hidden', store.trendsSubTab !== 'weight');
   document.getElementById('trendsSubHeatmap').classList.toggle('hidden', store.trendsSubTab !== 'heatmap');
   document.getElementById('trendsSubTiming').classList.toggle('hidden', store.trendsSubTab !== 'timing');
+  document.getElementById('trendsSubAnalysis').classList.toggle('hidden', store.trendsSubTab !== 'analysis');
   document.getElementById('trendsSubRecaps').classList.toggle('hidden', store.trendsSubTab !== 'recaps');
 
   if (store.trendsSubTab === 'weight') {
@@ -892,6 +1091,10 @@ export function renderTrendsTab() {
   }
   if (store.trendsSubTab === 'timing') {
     renderTimingTab();
+    return;
+  }
+  if (store.trendsSubTab === 'analysis') {
+    renderAnalysisTab();
     return;
   }
   if (store.trendsSubTab === 'recaps') {
@@ -908,7 +1111,7 @@ export function renderTrendsTab() {
 
   const key = document.getElementById('trendNutrientSelect').value || 'calories';
   const nu = NUTRIENT_MAP[key] || NUTRIENTS[0];
-  const t = store.state.targets[nu.key] || { target: nu.target, max: nu.max };
+  const t = getEffectiveTarget(nu.key);
   const denom = getNutrientDenom(nu, t);
   const maxPct = (t.max && t.max > 0) ? Math.round((t.max / denom) * 100) : null;
   const pctUnit = nu.isLimit ? 'of max' : 'DV';

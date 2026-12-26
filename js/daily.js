@@ -4,7 +4,7 @@ import {
 import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
-  calcFoodNutrients, getNutrientDenom, countBioGoalsMet,
+  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, getCalorieScaleFactor, countBioGoalsMet,
   evaluateStatus, toast
 } from './store.js';
 
@@ -29,7 +29,7 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
 
   el.innerHTML = list.map(nu => {
     const val = totals[nu.key] || 0;
-    const t = store.state.targets[nu.key] || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
+    const t = getEffectiveTarget(nu.key);
     const st = evaluateStatus(val, t, !!nu.isLimit, hasLogs);
     const denom = getNutrientDenom(nu, t);
 
@@ -124,7 +124,7 @@ function openCulpritModal(nutrKey) {
   const entries = getDayEntries(store.currentDate);
   const totals = calcDayNutrients(store.currentDate);
   const totalVal = totals[nutrKey] || 0;
-  const t = store.state.targets[nutrKey] || nu;
+  const t = getEffectiveTarget(nutrKey);
   const maxVal = t.max || t.target || 0;
   const overBy = Math.max(0, totalVal - maxVal);
 
@@ -188,7 +188,7 @@ function renderDailyRecommendations(totals, hasLogs, bioMet) {
   const unmet = [];
   for (const nu of SCORED_NUTRIENTS) {
     if (nu.isLimit) continue;
-    const t = store.state.targets[nu.key] || nu;
+    const t = getEffectiveTarget(nu.key);
     const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
     if (!st.met && t.target > 0) {
       unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target });
@@ -213,7 +213,7 @@ function renderDailyRecommendations(totals, hasLogs, bioMet) {
     // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
     let safe = true;
     for (const nu of NUTRIENTS) {
-      const t = store.state.targets[nu.key] || nu;
+      const t = getEffectiveTarget(nu.key);
       const add = Number(fn[nu.key]) || 0;
       if (add <= 0) continue;
       if (t.max !== null && t.max !== undefined && t.max > 0) {
@@ -278,6 +278,14 @@ export function renderXpTab(totals) {
   document.getElementById('bioScoreText').textContent = `${bioMet} / ${totalScored} Daily Goals Met`;
   document.getElementById('bioScoreFill').style.width = `${bioPct}%`;
   document.getElementById('bioScoreCard').classList.toggle('complete', bioMet === totalScored && totalScored > 0);
+  const scaleBadge = document.getElementById('dailyScaleBadge');
+  if (scaleBadge) {
+    const sf = getCalorieScaleFactor();
+    const calT = Number(store.state.targets?.calories?.target) || 2000;
+    scaleBadge.textContent = store.state.ui?.autoScaleTargets === false
+      ? '(Custom Fixed Targets)'
+      : `(Scaled ${sf.toFixed(2)}× for ${Math.round(calT).toLocaleString()} kcal)`;
+  }
 
   renderDailyRecommendations(totals, hasLogs, bioMet);
 
@@ -297,27 +305,59 @@ export function renderXpTab(totals) {
 
 /* ==================== TARGETS MODAL ==================== */
 export const targetsBackdrop = document.getElementById('targetsModalBackdrop');
-function openTargetsModal() {
+function renderTargetsRows() {
+  const autoScale = store.state.ui?.autoScaleTargets !== false;
+  const sf = getCalorieScaleFactor();
+  const calT = Number(store.state.targets?.calories?.target) || 2000;
+  const chk = document.getElementById('autoScaleTargetsChk');
+  const note = document.getElementById('autoScaleTargetsNote');
+  if (chk) chk.checked = autoScale;
+  if (note) {
+    note.innerHTML = autoScale
+      ? `Auto-scaling all nutrients by <strong>${sf.toFixed(2)}×</strong> (${Math.round(calT).toLocaleString()} kcal ÷ 2,000 kcal FDA baseline)`
+      : 'Auto-scaling off — editing raw fixed targets directly';
+  }
   document.getElementById('targetsRowsContainer').innerHTML = NUTRIENTS.map(nu => {
-    const t = store.state.targets[nu.key] || {};
+    const t = getEffectiveTarget(nu.key);
     const v = x => (x === null || x === undefined) ? '' : x;
     const tag = nu.scored ? '' : ' <span style="font-size:10px;color:var(--text-dim);font-weight:500;">(optional)</span>';
     return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span>${tag}</span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
   }).join('');
+}
+function openTargetsModal() {
+  renderTargetsRows();
   targetsBackdrop.classList.add('open');
 }
 export function closeTargetsModal() { targetsBackdrop.classList.remove('open'); }
+document.getElementById('autoScaleTargetsChk').addEventListener('change', ev => {
+  store.state.ui.autoScaleTargets = !!ev.target.checked;
+  saveState();
+  renderTargetsRows();
+  store.render(false);
+});
 document.getElementById('editTargetsBtn').addEventListener('click', openTargetsModal);
 document.getElementById('closeTargetsBtn').addEventListener('click', closeTargetsModal);
 document.getElementById('cancelTargetsBtn').addEventListener('click', closeTargetsModal);
 targetsBackdrop.addEventListener('click', ev => { if (ev.target === targetsBackdrop) closeTargetsModal(); });
 document.getElementById('saveTargetsBtn').addEventListener('click', () => {
+  const autoScale = store.state.ui?.autoScaleTargets !== false;
+  // First save calories so we know the scale factor
+  const oldScale = getCalorieScaleFactor();
   document.querySelectorAll('#targetsRowsContainer input').forEach(inp => {
     const k = inp.dataset.tk, f = inp.dataset.tf;
     if (!store.state.targets[k]) store.state.targets[k] = {};
-    store.state.targets[k][f] = inp.value === '' ? null : Math.max(0, Number(inp.value));
+    if (inp.value === '') {
+      store.state.targets[k][f] = null;
+    } else {
+      const entered = Math.max(0, Number(inp.value));
+      // Store normalized to 2,000 kcal base when auto-scaling so future calorie updates scale cleanly
+      store.state.targets[k][f] = (autoScale && k !== 'calories' && oldScale > 0)
+        ? Math.round((entered / oldScale) * 100) / 100
+        : entered;
+    }
   });
-  saveState(); closeTargetsModal(); store.render(false); toast('Targets updated');
+  saveState(); closeTargetsModal(); store.render(false);
+  toast(autoScale ? `Targets saved (scaled ${getCalorieScaleFactor().toFixed(2)}×)` : 'Targets updated');
 });
 document.getElementById('resetTargetsBtn').addEventListener('click', () => {
   store.state.targets = defaultTargets(); saveState(); openTargetsModal(); store.render(false); toast('Targets reset');

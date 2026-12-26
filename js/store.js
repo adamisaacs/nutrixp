@@ -244,10 +244,76 @@ export function isGoalMet(nu, val, t, hasLogs = true) {
   const underMax = (t.max === null || t.max === undefined) || val <= t.max;
   return hitGoal && underMax;
 }
+export function getCalorieScaleFactor() {
+  if (store.state?.ui?.autoScaleTargets === false) return 1;
+  const calTarget = Number(store.state?.targets?.calories?.target) || 2000;
+  return Math.max(0.4, Math.min(3.5, calTarget / 2000));
+}
+
+export function getEffectiveTarget(key) {
+  const nu = NUTRIENT_MAP[key];
+  const base = (store.state?.targets && store.state.targets[key]) || (nu ? { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max } : {});
+  if (key === 'calories') return base;
+  const scale = getCalorieScaleFactor();
+  if (Math.abs(scale - 1) < 0.0001) return base;
+  const dec = nu ? nu.dec : 1;
+  const roundVal = v => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    const scaled = n * scale;
+    return dec === 0 ? Math.round(scaled) : Math.round(scaled * 10) / 10;
+  };
+  return {
+    min: roundVal(base.min),
+    target: roundVal(base.target),
+    warn: roundVal(base.warn),
+    max: roundVal(base.max)
+  };
+}
+
+export function calcNavyBodyComp() {
+  const logs = [...(store.state?.weightLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const waistLogs = logs.filter(w => Number.isFinite(w.waist) && w.waist > 0);
+  const neckLogs = logs.filter(w => Number.isFinite(w.neck) && w.neck > 0);
+  const wtLogs = logs.filter(w => Number.isFinite(w.weight) && w.weight > 0);
+
+  const waist = waistLogs.length ? waistLogs[waistLogs.length - 1].waist : null;
+  const neck = neckLogs.length ? neckLogs[neckLogs.length - 1].neck : null;
+  const weightLb = wtLogs.length ? wtLogs[wtLogs.length - 1].weight : (Number(store.state?.profile?.currentWeight) || null);
+  const heightIn = (Number(store.state?.profile?.heightFt) || 0) * 12 + (Number(store.state?.profile?.heightIn) || 0);
+  const whtr = (waist && heightIn > 0) ? (waist / heightIn) : null;
+
+  if (!waist || !neck || heightIn <= 0 || waist <= neck) {
+    return { ready: false, waist, neck, weightLb, heightIn, whtr, waistLogs, neckLogs };
+  }
+
+  // U.S. Navy circumference formula (inches): 86.010*log10(waist - neck) - 70.041*log10(height) + 36.76
+  const rawBf = 86.010 * Math.log10(waist - neck) - 70.041 * Math.log10(heightIn) + 36.76;
+  const bfPct = Math.min(60, Math.max(3, rawBf));
+  const fatMassLb = weightLb ? weightLb * (bfPct / 100) : null;
+  const lbmLb = weightLb ? (weightLb - fatMassLb) : null;
+  const lbmKg = lbmLb ? lbmLb * 0.45359237 : null;
+  const heightM = heightIn * 0.0254;
+  const ffmi = (lbmKg && heightM > 0) ? (lbmKg / (heightM * heightM)) : null;
+  const normFfmi = ffmi !== null ? (ffmi + 6.1 * (1.8 - heightM)) : null;
+
+  // Katch-McArdle BMR = 370 + 21.6 * LBM(kg)
+  const act = Number(store.state?.profile?.activity) || 1.55;
+  const katchBmr = lbmKg ? Math.round(370 + 21.6 * lbmKg) : null;
+  const katchTdee = katchBmr ? Math.round(katchBmr * act) : null;
+
+  return {
+    ready: true, waist, neck, weightLb, heightIn, whtr,
+    bfPct, fatMassLb, lbmLb, lbmKg, ffmi, normFfmi, katchBmr, katchTdee,
+    waistLogs, neckLogs
+  };
+}
+
 export function countBioGoalsMet(totals, hasLogs = true) {
   let met = 0;
   for (const nu of SCORED_NUTRIENTS) {
-    const t = store.state.targets[nu.key] || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
+    const t = getEffectiveTarget(nu.key);
     if (isGoalMet(nu, totals[nu.key] || 0, t, hasLogs)) met++;
   }
   return met;
@@ -336,13 +402,13 @@ export function normalizeImportedData(rawObj) {
             const out = { date: w.date };
             const wt = Number(w.weight);
             if (Number.isFinite(wt) && wt > 0) out.weight = Math.round(wt * 10) / 10;
-            ['waist', 'chest', 'arm', 'thigh'].forEach(k => {
+            ['waist', 'neck'].forEach(k => {
               const v = Number(w[k]);
               if (Number.isFinite(v) && v > 0) out[k] = Math.round(v * 10) / 10;
             });
             return out;
           })
-          .filter(w => w.weight || w.waist || w.chest || w.arm || w.thigh)
+          .filter(w => w.weight || w.waist || w.neck)
           .sort((a, b) => a.date.localeCompare(b.date))
       : [],
     ui: { ...base.ui, ...(p.ui || {}) }
@@ -522,7 +588,7 @@ export function captureDayStatus(dk) {
   const out = {};
   for (const nu of NUTRIENTS) {
     const val = totals[nu.key] || 0;
-    const t = store.state.targets[nu.key] || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
+    const t = getEffectiveTarget(nu.key);
     const st = evaluateStatus(val, t, !!nu.isLimit, hasLogs);
     const isOverMax = (t.max !== null && t.max !== undefined && t.max > 0 && val > t.max);
     out[nu.key] = { met: !!st.met, isOverMax };

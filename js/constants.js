@@ -101,11 +101,7 @@ export const PROFILE_FIELDS = [
 
 export const MEAS_FIELDS = [
   { key:'waist', label:'Waist', short:'W', inputId:'wlWaistInput',
-    tip:'<strong>Waist (most important):</strong> Wrap tape level around your belly button (navel), relaxed at the end of a normal exhale, first thing in the morning before eating. Aim for Waist ÷ Height &lt; 0.50.' },
-  { key:'chest', label:'Chest', short:'C', inputId:'wlChestInput',
-    tip:'<strong>Chest:</strong> Wrap tape level across the nipple line and straight across your back, arms relaxed at your sides, normal exhale. Best single upper-body muscle gauge.' },
-  { key:'arm', label:'Arm', short:'A', inputId:'wlArmInput',
-    tip:'<strong>Upper Arm (Bicep):</strong> Measure at the mid-bicep peak on the same arm every time (flexed or relaxed—pick one and stay consistent). Tracks upper-limb lean mass.' },
-  { key:'thigh', label:'Thigh', short:'T', inputId:'wlThighInput',
-    tip:'<strong>Thigh:</strong> Standing relaxed, measure midway between the top of your hip bone and top of your kneecap on the same leg every time. Tracks lower-body muscle.' }
+    tip:'<strong>Waist (U.S. Navy Standard):</strong> Wrap tape horizontally around your belly button (navel), abdomen relaxed at the end of a normal exhale, morning before eating. Target Waist ÷ Height &lt; 0.50.' },
+  { key:'neck', label:'Neck', short:'N', inputId:'wlNeckInput',
+    tip:'<strong>Neck (U.S. Navy Standard):</strong> Wrap tape just below the larynx (Adam\'s apple), sloping slightly downward to the front. Keep shoulders relaxed and don\'t flare your neck.' }
 ];

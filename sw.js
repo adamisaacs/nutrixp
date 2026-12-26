@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrixp-pwa-v7';
+const CACHE_NAME = 'nutrixp-pwa-v8';
 const ASSETS = [
   './',
   './index.html',

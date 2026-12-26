@@ -33,6 +33,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
+      <button type="button" class="garmin-sync-pill hidden" id="topGarminSyncBtn" title="Sync Garmin Watch">⌚ Sync</button>
       <div class="cal-pill num" id="topCalPill">0 kcal</div>
     </div>
   </header>
@@ -239,13 +240,47 @@
       <div class="ach-grid" id="achGrid"></div>
     </div>
 
-    <div class="ach-card" style="margin-top:14px;">
+    <div class="ach-card settings-card" style="margin-top:14px;">
+      <div class="section-head" style="margin-bottom:10px;">
+        <div class="section-title">Settings</div>
+        <span class="count-pill num" id="garminSyncStatusPill">Garmin not configured</span>
+      </div>
+
+      <div class="settings-subhead">⌚ Garmin Watch Sync (Cloudflare Worker)</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
+        Pulls passive Steps, Total/Active Calories, Overnight HRV, Resting HR &amp; Intensity Minutes on demand. Your PIN is stored locally on this device only (excluded from JSON backups).
+      </div>
+      <div class="settings-garmin-grid">
+        <div class="field" style="grid-column:1 / -1;">
+          <label for="garminWorkerUrlInput">Cloudflare Worker URL</label>
+          <input id="garminWorkerUrlInput" type="url" placeholder="https://nutrixp-garmin-sync.your-subdomain.workers.dev" />
+        </div>
+        <div class="field">
+          <label for="garminPinInput">Sync PIN</label>
+          <input id="garminPinInput" type="password" placeholder="Your SYNC_PIN" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="garminSyncDaysSelect">Sync Window</label>
+          <select id="garminSyncDaysSelect">
+            <option value="14">Last 14 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="60">Last 60 days (backfill)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button type="button" class="btn" id="saveGarminSettingsBtn">Save Worker Settings</button>
+        <button type="button" class="btn btn-primary" id="syncGarminNowBtn">⌚ Sync Garmin Now</button>
+      </div>
+
+      <div class="settings-divider"></div>
+
       <div class="section-head" style="margin-bottom:8px;">
-        <div class="section-title">Backup &amp; Restore Data (JSON)</div>
+        <div class="settings-subhead" style="margin:0;">Backup &amp; Restore Data (JSON)</div>
         <span class="count-pill num" id="backupStatsPill">0 ing · 0 foods</span>
       </div>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
-        Move saved ingredients, foods, logs, targets, and profile between sessions or keep a permanent backup file.
+        Move saved ingredients, foods, logs, Garmin watch history, targets, and profile between sessions or keep a permanent backup file.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <button type="button" class="btn btn-primary" id="exportJsonBtn">Export JSON File</button>
@@ -351,6 +386,8 @@
       </div>
       <div class="bio-score-bar"><div class="bio-score-fill" id="bioScoreFill" style="width:0%;"></div></div>
     </div>
+
+    <div class="garmin-daily-strip hidden" id="dailyGarminStrip"></div>
 
     <div class="rec-card hidden" id="dailyRecCard">
       <div class="rec-head">
@@ -597,6 +634,39 @@
             <span class="count-pill num" id="anNavyPill">—</span>
           </div>
           <div id="anNavyBody"></div>
+        </div>
+
+        <div class="trends-card analysis-card" id="anGarminTdeeCard">
+          <div class="trends-head" style="margin-bottom:8px;">
+            <div>
+              <div style="font-size:14.5px;font-weight:800;">⌚ Garmin Burn vs. Real TDEE Calibration</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Measures your personal watch calorie offset against 42D weight-verified TDEE</div>
+            </div>
+            <span class="count-pill num" id="anGarminTdeePill">—</span>
+          </div>
+          <div id="anGarminTdeeBody"></div>
+        </div>
+
+        <div class="trends-card analysis-card" id="anGarminRecovCard">
+          <div class="trends-head" style="margin-bottom:8px;">
+            <div>
+              <div style="font-size:14.5px;font-weight:800;">⌚ HRV &amp; RHR Recovery vs. Meal Timing</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Overnight HRV vs. Garmin balanced range &amp; late-meal (≥8:30 PM) impact</div>
+            </div>
+            <span class="count-pill num" id="anGarminRecovPill">—</span>
+          </div>
+          <div id="anGarminRecovBody"></div>
+        </div>
+
+        <div class="trends-card analysis-card" id="anGarminNeatCard">
+          <div class="trends-head" style="margin-bottom:8px;">
+            <div>
+              <div style="font-size:14.5px;font-weight:800;">⌚ NEAT Steps &amp; Weekly Intensity Minutes</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">7D vs. 30D step-drop detector &amp; WHO 150-min cardio benchmark (vigorous = 2×)</div>
+            </div>
+            <span class="count-pill num" id="anGarminNeatPill">—</span>
+          </div>
+          <div id="anGarminNeatBody"></div>
         </div>
       </div>
     </div>

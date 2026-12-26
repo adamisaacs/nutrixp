@@ -5,7 +5,7 @@ import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
   calcFoodNutrients, getNutrientDenom, getEffectiveTarget, getCalorieScaleFactor, countBioGoalsMet,
-  evaluateStatus, toast
+  evaluateStatus, getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
 
 document.getElementById('xpSearchInput').addEventListener('input', () => {
@@ -270,6 +270,63 @@ function renderDailyRecommendations(totals, hasLogs, bioMet) {
   });
 }
 
+
+function renderDailyGarminStrip() {
+  const strip = document.getElementById('dailyGarminStrip');
+  if (!strip) return;
+  const g = getDayGarmin(store.currentDate);
+  const hasUrl = !!(store.state?.settings?.garminWorkerUrl);
+  if (!g && !hasUrl) {
+    strip.classList.add('hidden');
+    return;
+  }
+  strip.classList.remove('hidden');
+  if (!g) {
+    strip.innerHTML = `
+      <span style="font-size:12px;color:var(--text-muted);">⌚ No Garmin data for this date yet.</span>
+      <button type="button" class="btn" id="dailyGarminQuickSyncBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Sync Garmin</button>
+    `;
+    const btn = document.getElementById('dailyGarminQuickSyncBtn');
+    if (btn) btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = 'Syncing...';
+      try { const r = await syncGarminData(); toast(`Synced ${r.merged} days from Garmin`); }
+      catch (e) { toast(e.message || 'Garmin sync failed'); }
+      finally { btn.disabled = false; }
+    });
+    return;
+  }
+
+  const cal = calcGarminCalibration();
+  const chips = [];
+  if (Number.isFinite(g.totalCals)) {
+    const calAdj = cal.ready ? ` <span style="color:#6ee7b7;">(adj ${fmtVal(g.totalCals + cal.personalOffset, 0)})</span>` : '';
+    const actTxt = Number.isFinite(g.activeCals) ? ` · ${fmtVal(g.activeCals, 0)} act` : '';
+    chips.push(`<span class="garmin-chip num">🔥 <strong>${fmtVal(g.totalCals, 0)}</strong> kcal${actTxt}${calAdj}</span>`);
+  }
+  if (Number.isFinite(g.steps)) {
+    chips.push(`<span class="garmin-chip num">👟 <strong>${fmtVal(g.steps, 0)}</strong> steps</span>`);
+  }
+  if (Number.isFinite(g.hrvAvg)) {
+    const hrvCol = (g.hrvBalLow && g.hrvAvg < g.hrvBalLow) || g.hrvStatus === 'LOW' ? '#fda4af'
+      : (g.hrvBalLow && g.hrvAvg >= g.hrvBalLow) ? '#6ee7b7' : '#7dd3fc';
+    chips.push(`<span class="garmin-chip num">💓 HRV <strong style="color:${hrvCol};">${g.hrvAvg} ms</strong></span>`);
+  }
+  if (Number.isFinite(g.rhr)) {
+    chips.push(`<span class="garmin-chip num">❤️ RHR <strong>${g.rhr} bpm</strong></span>`);
+  }
+  if (Number.isFinite(g.modMins) || Number.isFinite(g.vigMins)) {
+    const eq = (g.modMins || 0) + (g.vigMins || 0) * 2;
+    chips.push(`<span class="garmin-chip num">⚡ <strong>${eq}m</strong> intensity</span>`);
+  }
+
+  strip.innerHTML = `
+    <div class="garmin-chips-wrap">
+      <span style="font-size:11px;font-weight:800;color:var(--sky);letter-spacing:.04em;text-transform:uppercase;margin-right:2px;">⌚ Garmin</span>
+      ${chips.join('')}
+    </div>
+  `;
+}
+
 export function renderXpTab(totals) {
   const hasLogs = hasDayLogs(store.currentDate);
   const bioMet = countBioGoalsMet(totals, hasLogs);
@@ -287,6 +344,7 @@ export function renderXpTab(totals) {
       : `(Scaled ${sf.toFixed(2)}× for ${Math.round(calT).toLocaleString()} kcal)`;
   }
 
+  renderDailyGarminStrip();
   renderDailyRecommendations(totals, hasLogs, bioMet);
 
   const q = (document.getElementById('xpSearchInput').value || '').trim().toLowerCase();

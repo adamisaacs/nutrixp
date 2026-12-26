@@ -1,6 +1,6 @@
 import {
   store, toDateKey, shiftDateKey, fmtDateLabel, fmtVal,
-  calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm
+  calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm, syncGarminData, toast
 } from './store.js';
 import { syncProfileInputs, renderProfileDerived } from './profile.js';
 import {
@@ -21,6 +21,8 @@ function render(syncInputs = false) {
 
   const totals = calcDayNutrients(store.currentDate);
   document.getElementById('topCalPill').textContent = `${fmtVal(totals.calories, 0)} kcal`;
+  const topSyncBtn = document.getElementById('topGarminSyncBtn');
+  if (topSyncBtn) topSyncBtn.classList.toggle('hidden', !(store.state?.settings?.garminWorkerUrl));
 
   if (store.activeTab === 'profile') {
     if (syncInputs) syncProfileInputs();
@@ -116,6 +118,25 @@ document.addEventListener('keydown', ev => {
   else if (builderBackdrop.classList.contains('open')) closeBuilder();
   else if (targetsBackdrop.classList.contains('open')) closeTargetsModal();
 });
+
+
+// Topbar 1-tap Garmin sync
+const topGarminBtn = document.getElementById('topGarminSyncBtn');
+if (topGarminBtn) {
+  topGarminBtn.addEventListener('click', async () => {
+    topGarminBtn.classList.add('syncing');
+    topGarminBtn.textContent = '⏳ Syncing';
+    try {
+      const res = await syncGarminData();
+      toast(`Synced ${res.merged} day${res.merged === 1 ? '' : 's'} from Garmin`);
+    } catch (err) {
+      toast(err.message || 'Garmin sync failed');
+    } finally {
+      topGarminBtn.classList.remove('syncing');
+      topGarminBtn.textContent = '⌚ Sync';
+    }
+  });
+}
 
 // Initial render
 render(true);

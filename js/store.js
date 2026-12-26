@@ -32,8 +32,22 @@ export function defaultTargets() {
   for (const nu of NUTRIENTS) out[nu.key] = { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
   return out;
 }
+export const GARMIN_PIN_KEY = 'nutrixp_garmin_pin';
 export function defaultProfile() {
   return { heightFt: '', heightIn: '', age: '', sex: 'male', currentWeight: '', startWeight: '', goalWeight: '', activity: '1.55', pace: '500' };
+}
+export function defaultSettings() {
+  return { garminWorkerUrl: '', garminSyncDays: 14, garminLastSync: null };
+}
+export function getGarminPin() {
+  try { return window.localStorage.getItem(GARMIN_PIN_KEY) || ''; } catch (_) { return ''; }
+}
+export function setGarminPin(pin) {
+  try {
+    const clean = String(pin || '').trim();
+    if (clean) window.localStorage.setItem(GARMIN_PIN_KEY, clean);
+    else window.localStorage.removeItem(GARMIN_PIN_KEY);
+  } catch (_) {}
 }
 export function normalizeDay(dayObj, key) {
   const d = (dayObj && typeof dayObj === 'object') ? dayObj : { schemaVersion: 3, date: key, modules: {} };
@@ -52,6 +66,7 @@ export function freshState() {
     profile: defaultProfile(),
     days: {},
     weightLogs: [],
+    settings: defaultSettings(),
     ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true, spendValMetric: 'protein', spendValSrc: 'foods' }
   };
 }
@@ -411,6 +426,7 @@ export function normalizeImportedData(rawObj) {
           .filter(w => w.weight || w.waist || w.neck)
           .sort((a, b) => a.date.localeCompare(b.date))
       : [],
+    settings: { ...base.settings, ...(p.settings || {}) },
     ui: { ...base.ui, ...(p.ui || {}) }
   };
 }
@@ -663,6 +679,155 @@ export function syncSvgDimensions(svg, shell, fallbackW, fallbackH) {
   svg.setAttribute('width', String(W));
   svg.setAttribute('height', String(H));
   return { W, H };
+}
+
+
+// Garmin Watch helpers & analytics
+export function getDayGarmin(dateKey) {
+  const g = store.state?.days?.[dateKey]?.modules?.garmin;
+  return (g && typeof g === 'object') ? g : null;
+}
+
+export function getGarminDayList(maxDays = 60, includeToday = true) {
+  const todayKey = toDateKey(new Date());
+  const out = [];
+  for (let i = maxDays - 1; i >= 0; i--) {
+    const dk = shiftDateKey(todayKey, -i);
+    if (!includeToday && dk >= todayKey) continue;
+    const g = getDayGarmin(dk);
+    if (g) out.push({ date: dk, ...g });
+  }
+  return out;
+}
+
+export function calcGarminCalibration() {
+  const past = getGarminDayList(42, false).filter(d => Number.isFinite(d.totalCals) && d.totalCals > 500);
+  const avgGarminBurn = past.length ? Math.round(past.reduce((a, d) => a + d.totalCals, 0) / past.length) : null;
+  const activeDays = past.filter(d => Number.isFinite(d.activeCals) && d.activeCals >= 0);
+  const avgActiveBurn = activeDays.length ? Math.round(activeDays.reduce((a, d) => a + d.activeCals, 0) / activeDays.length) : null;
+  const ad = calcAdaptiveTdee();
+  const personalOffset = (ad.ready && ad.tdee && avgGarminBurn && past.length >= 3) ? (ad.tdee - avgGarminBurn) : null;
+  return {
+    days: past.length,
+    avgGarminBurn,
+    avgActiveBurn,
+    realTdee: ad.ready ? ad.tdee : null,
+    personalOffset,
+    ready: personalOffset !== null
+  };
+}
+
+export function calcGarminStats() {
+  const todayKey = toDateKey(new Date());
+  const past30 = getGarminDayList(30, false);
+  const past7 = getGarminDayList(7, false);
+  const all30 = getGarminDayList(30, true);
+  const all7 = getGarminDayList(7, true);
+
+  // NEAT Steps (completed past days only so partial today doesn't look like a drop)
+  const st7List = past7.filter(d => Number.isFinite(d.steps) && d.steps > 0);
+  const st30List = past30.filter(d => Number.isFinite(d.steps) && d.steps > 0);
+  const steps7 = st7List.length ? Math.round(st7List.reduce((a, d) => a + d.steps, 0) / st7List.length) : null;
+  const steps30 = st30List.length ? Math.round(st30List.reduce((a, d) => a + d.steps, 0) / st30List.length) : null;
+  const neatDropPct = (steps7 !== null && steps30 && st7List.length >= 3 && st30List.length >= 7)
+    ? Math.round(((steps7 - steps30) / steps30) * 100)
+    : null;
+
+  // Weekly Intensity Minutes (Sun-Sat current week, WHO standard: vigorous counts 2x)
+  const todayD = parseDateKey(todayKey);
+  const sunKey = shiftDateKey(todayKey, -todayD.getDay());
+  let wkMod = 0, wkVig = 0, wkDays = 0;
+  for (let i = 0; i <= todayD.getDay(); i++) {
+    const dk = shiftDateKey(sunKey, i);
+    const g = getDayGarmin(dk);
+    if (g && (Number.isFinite(g.modMins) || Number.isFinite(g.vigMins))) {
+      wkMod += Number(g.modMins) || 0;
+      wkVig += Number(g.vigMins) || 0;
+      wkDays++;
+    }
+  }
+  const wkEqMins = wkMod + wkVig * 2;
+
+  // HRV & RHR (includes today since overnight HRV & morning RHR are already recorded for today)
+  const hrvAll = all30.filter(d => Number.isFinite(d.hrvAvg) && d.hrvAvg > 0);
+  const hrv7List = all7.filter(d => Number.isFinite(d.hrvAvg) && d.hrvAvg > 0);
+  const latestHrv = hrvAll.length ? hrvAll[hrvAll.length - 1] : null;
+  const hrv7 = hrv7List.length ? Math.round(hrv7List.reduce((a, d) => a + d.hrvAvg, 0) / hrv7List.length) : null;
+  const hrv30 = hrvAll.length ? Math.round(hrvAll.reduce((a, d) => a + d.hrvAvg, 0) / hrvAll.length) : null;
+
+  const rhrAll = all30.filter(d => Number.isFinite(d.rhr) && d.rhr > 0);
+  const rhr7List = all7.filter(d => Number.isFinite(d.rhr) && d.rhr > 0);
+  const latestRhr = rhrAll.length ? rhrAll[rhrAll.length - 1] : null;
+  const rhr7 = rhr7List.length ? Math.round(rhr7List.reduce((a, d) => a + d.rhr, 0) / rhr7List.length) : null;
+  const rhr30 = rhrAll.length ? Math.round(rhrAll.reduce((a, d) => a + d.rhr, 0) / rhrAll.length) : null;
+
+  // Late-Meal (previous night last bite >= 8:30 PM) vs. Next-Morning HRV & RHR
+  const earlyHrv = [], lateHrv = [], earlyRhr = [], lateRhr = [];
+  for (const d of all30) {
+    const prevDk = shiftDateKey(d.date, -1);
+    const entries = store.state.days[prevDk]?.modules?.nutrition?.entries || [];
+    if (!entries.length) continue;
+    let maxMin = -1;
+    for (const e of entries) {
+      if (e.time && e.time.includes(':')) {
+        const [hh, mm] = e.time.split(':').map(Number);
+        if (Number.isFinite(hh) && Number.isFinite(mm)) {
+          const mins = hh * 60 + mm;
+          if (mins > maxMin) maxMin = mins;
+        }
+      }
+    }
+    if (maxMin < 0) continue;
+    const isLate = maxMin >= (20 * 60 + 30); // 8:30 PM cutoff
+    if (Number.isFinite(d.hrvAvg) && d.hrvAvg > 0) (isLate ? lateHrv : earlyHrv).push(d.hrvAvg);
+    if (Number.isFinite(d.rhr) && d.rhr > 0) (isLate ? lateRhr : earlyRhr).push(d.rhr);
+  }
+  const mean = arr => arr.length ? Math.round(arr.reduce((a, v) => a + v, 0) / arr.length) : null;
+
+  return {
+    totalSyncedDays: all30.length,
+    steps7, steps30, st7Count: st7List.length, st30Count: st30List.length, neatDropPct,
+    wkMod, wkVig, wkEqMins, wkDays,
+    latestHrv, hrv7, hrv30, hrvCount: hrvAll.length,
+    latestRhr, rhr7, rhr30, rhrCount: rhrAll.length,
+    mealCorr: {
+      earlyHrv: mean(earlyHrv), lateHrv: mean(lateHrv),
+      earlyRhr: mean(earlyRhr), lateRhr: mean(lateRhr),
+      earlyN: earlyHrv.length || earlyRhr.length,
+      lateN: lateHrv.length || lateRhr.length
+    }
+  };
+}
+
+export async function syncGarminData(daysOverride = null) {
+  const url = String(store.state?.settings?.garminWorkerUrl || '').trim().replace(/\/+$/, '');
+  const pin = getGarminPin();
+  if (!url) throw new Error('Enter your Cloudflare Worker URL in Profile → Settings first.');
+  if (!pin) throw new Error('Enter your Sync PIN in Profile → Settings first.');
+
+  const days = Number(daysOverride || store.state?.settings?.garminSyncDays) || 14;
+  const resp = await fetch(`${url}/?days=${days}`, {
+    method: 'GET',
+    headers: { 'X-Sync-Pin': pin }
+  });
+  let data = null;
+  try { data = await resp.json(); } catch (_) {}
+  if (!resp.ok || !data || data.error) {
+    throw new Error((data && data.error) || `Sync failed (HTTP ${resp.status})`);
+  }
+  const incoming = data.days || {};
+  let merged = 0;
+  for (const [dk, g] of Object.entries(incoming)) {
+    if (!g || typeof g !== 'object' || !Object.keys(g).length) continue;
+    const dayObj = ensureDay(dk);
+    dayObj.modules.garmin = { ...(dayObj.modules.garmin || {}), ...g };
+    merged++;
+  }
+  if (!store.state.settings) store.state.settings = defaultSettings();
+  store.state.settings.garminLastSync = data.syncedAt || new Date().toISOString();
+  saveState();
+  store.render(false);
+  return { merged, syncedAt: store.state.settings.garminLastSync };
 }
 
 // Initialize persisted state and currentDate

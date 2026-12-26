@@ -6,7 +6,7 @@ import {
   fmtTime12, fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
   getNutrientDenom, getEffectiveTarget, countBioGoalsMet, computeWeightEwmaSeries,
-  calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcFoodNutrients, syncSvgDimensions
+  calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcFoodNutrients, getDayGarmin, calcGarminCalibration, calcGarminStats, syncSvgDimensions
 } from './store.js';
 
 let hmMetric = 'bio';
@@ -382,6 +382,23 @@ function renderRecapsTab() {
     <div class="stat-tile"><div class="stat-label">Calorie Trend</div><div class="stat-val num" style="color:${calTrendColor};">${calTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">1st half vs. 2nd half</div></div>
     <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${avgBio.toFixed(1)} / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Daily FDA goals met</div></div>
     <div class="stat-tile"><div class="stat-label">Weight Trend</div><div class="stat-val num" style="color:#fbbf24;">${wtTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${wtInPeriod.length} weigh-in${wtInPeriod.length === 1 ? '' : 's'}</div></div>
+    ${(() => {
+      let gCals = 0, gCalN = 0, gSteps = 0, gStepN = 0, gHrv = 0, gHrvN = 0, gRhr = 0, gRhrN = 0, gInt = 0;
+      for (let i = 0; i < b.totalDays; i++) {
+        const g = getDayGarmin(shiftDateKey(b.startKey, i));
+        if (!g) continue;
+        if (Number.isFinite(g.totalCals) && g.totalCals > 500) { gCals += g.totalCals; gCalN++; }
+        if (Number.isFinite(g.steps)) { gSteps += g.steps; gStepN++; }
+        if (Number.isFinite(g.hrvAvg) && g.hrvAvg > 0) { gHrv += g.hrvAvg; gHrvN++; }
+        if (Number.isFinite(g.rhr) && g.rhr > 0) { gRhr += g.rhr; gRhrN++; }
+        gInt += (Number(g.modMins) || 0) + (Number(g.vigMins) || 0) * 2;
+      }
+      if (!gCalN && !gStepN && !gHrvN) return '';
+      return `
+        <div class="stat-tile"><div class="stat-label">⌚ Watch Burn &amp; Steps</div><div class="stat-val num" style="color:var(--sky);">${gCalN ? fmtVal(gCals / gCalN, 0) + ' kcal/d' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${gStepN ? fmtVal(gSteps / gStepN, 0) + ' steps/d' : '—'} · ${gInt}m intensity</div></div>
+        <div class="stat-tile"><div class="stat-label">⌚ Avg HRV &amp; RHR</div><div class="stat-val num" style="color:#6ee7b7;">${gHrvN ? Math.round(gHrv / gHrvN) + ' ms' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">RHR: ${gRhrN ? Math.round(gRhr / gRhrN) + ' bpm' : '—'}</div></div>
+      `;
+    })()}
   `;
 
   const items = Object.values(foodAgg);
@@ -1066,6 +1083,97 @@ function renderAnalysisTab() {
       </div>
     `;
   }
+
+  // ---- 5. GARMIN BURN VS. REAL ADAPTIVE TDEE CALIBRATION ----
+  const cal = calcGarminCalibration();
+  const todayG = getDayGarmin(store.currentDate);
+  const gTdeePill = document.getElementById('anGarminTdeePill');
+  const gTdeeBody = document.getElementById('anGarminTdeeBody');
+  if (!cal.days && !todayG) {
+    gTdeePill.textContent = 'Not synced';
+    gTdeeBody.innerHTML = `<div class="an-badge-box">Configure your Cloudflare Worker in <strong>Profile → Settings</strong> and tap <strong>Sync Garmin</strong> to calibrate Garmin's daily burn against your Real Adaptive TDEE.</div>`;
+  } else {
+    const offTxt = cal.ready
+      ? `${cal.personalOffset >= 0 ? '+' : ''}${cal.personalOffset} kcal/d`
+      : 'Needs Adaptive TDEE';
+    gTdeePill.textContent = cal.ready ? `Offset ${offTxt}` : `${cal.days} full day${cal.days === 1 ? '' : 's'}`;
+    const note = cal.ready
+      ? (Math.abs(cal.personalOffset) < 60
+          ? `Your Garmin watch is remarkably accurate for you (within <strong>${Math.abs(cal.personalOffset)} kcal/day</strong> of your weight-verified TDEE).`
+          : cal.personalOffset < 0
+            ? `Garmin currently <strong>overestimates</strong> your daily burn by ~<strong>${Math.abs(cal.personalOffset)} kcal/day</strong> vs. your real weight-tracked TDEE. Daily calibrated burn adjusts for this automatically.`
+            : `Garmin currently <strong>underestimates</strong> your daily burn by ~<strong>${cal.personalOffset} kcal/day</strong> vs. your real weight-tracked TDEE.`)
+      : `Collected ${cal.days} completed Garmin day${cal.days === 1 ? '' : 's'} (excluding partial today). Once Real Adaptive TDEE unlocks (2+ weigh-ins across 7+ days + 4+ food days), your exact personal watch offset appears here.`;
+    gTdeeBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">Garmin Avg Burn</div><div class="stat-val num" style="color:var(--sky);">${cal.avgGarminBurn ? cal.avgGarminBurn.toLocaleString() + ' kcal' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${cal.avgActiveBurn !== null ? cal.avgActiveBurn.toLocaleString() + ' active/d' : 'Completed days'}</div></div>
+        <div class="stat-tile"><div class="stat-label">Real TDEE / Offset</div><div class="stat-val num" style="color:${cal.ready ? '#6ee7b7' : 'var(--text-muted)'};">${cal.realTdee ? cal.realTdee.toLocaleString() : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${offTxt}</div></div>
+      </div>
+      <div class="an-badge-box" style="margin-top:8px;">${note}</div>
+    `;
+  }
+
+  // ---- 6. HRV & RHR RECOVERY VS. MEAL TIMING ----
+  const gs = calcGarminStats();
+  const gRecPill = document.getElementById('anGarminRecovPill');
+  const gRecBody = document.getElementById('anGarminRecovBody');
+  if (!gs.hrvCount && !gs.rhrCount) {
+    gRecPill.textContent = 'Not synced';
+    gRecBody.innerHTML = `<div class="an-badge-box">Sync your Garmin watch to track overnight <strong>HRV</strong> &amp; <strong>Resting HR</strong> against your personal balanced baseline and test how late-night meals (≥ 8:30 PM) affect recovery.</div>`;
+  } else {
+    const lh = gs.latestHrv;
+    const balLow = lh?.hrvBalLow || null;
+    const balHigh = lh?.hrvBalHigh || null;
+    const hrvLow = (balLow && gs.hrv7 && gs.hrv7 < balLow) || (lh?.hrvStatus === 'LOW');
+    const rhrUp = (gs.rhr7 && gs.rhr30 && (gs.rhr7 - gs.rhr30) >= 3);
+    const statusLabel = (hrvLow && rhrUp) ? 'Recovery Debt' : hrvLow ? 'HRV Below Range' : 'Balanced';
+    const statusCol = (hrvLow && rhrUp) ? '#fda4af' : hrvLow ? '#fcd34d' : '#6ee7b7';
+    gRecPill.textContent = statusLabel;
+
+    let corrHtml = `Log food timestamps alongside synced nights to compare <strong>Early (&lt;8:30 PM)</strong> vs. <strong>Late (≥8:30 PM)</strong> last-meal recovery.`;
+    const mc = gs.mealCorr;
+    if (mc.earlyN >= 2 && mc.lateN >= 2) {
+      const hrvDiff = (mc.lateHrv && mc.earlyHrv) ? (mc.lateHrv - mc.earlyHrv) : null;
+      const rhrDiff = (mc.lateRhr && mc.earlyRhr) ? (mc.lateRhr - mc.earlyRhr) : null;
+      corrHtml = `<strong>Late-Meal Check (≥8:30 PM):</strong> Early nights (${mc.earlyN}d) avg <strong>${mc.earlyHrv ?? '—'} ms</strong> HRV / <strong>${mc.earlyRhr ?? '—'} bpm</strong> RHR vs. Late nights (${mc.lateN}d) avg <strong>${mc.lateHrv ?? '—'} ms</strong> HRV / <strong>${mc.lateRhr ?? '—'} bpm</strong> RHR${hrvDiff !== null ? ` (${hrvDiff >= 0 ? '+' : ''}${hrvDiff} ms HRV${rhrDiff !== null ? `, ${rhrDiff >= 0 ? '+' : ''}${rhrDiff} bpm RHR` : ''})` : ''}.`;
+    } else if (mc.earlyN + mc.lateN > 0) {
+      corrHtml = `Late-meal check collecting data (${mc.earlyN} early night${mc.earlyN === 1 ? '' : 's'}, ${mc.lateN} late night${mc.lateN === 1 ? '' : 's'} — needs ≥2 of each).`;
+    }
+
+    gRecBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">Latest / 7D HRV</div><div class="stat-val num" style="color:${statusCol};">${lh ? lh.hrvAvg + ' ms' : '—'} <span style="font-size:12px;color:var(--text-muted);">(${gs.hrv7 ?? '—'} 7d)</span></div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${balLow && balHigh ? `Balanced: ${balLow}–${balHigh} ms` : (gs.hrv30 ? `30D avg: ${gs.hrv30} ms` : 'Baseline building')}</div></div>
+        <div class="stat-tile"><div class="stat-label">Latest / 30D RHR</div><div class="stat-val num" style="color:${rhrUp ? '#fda4af' : 'var(--sky)'};">${gs.latestRhr ? gs.latestRhr.rhr + ' bpm' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">7D: ${gs.rhr7 ?? '—'} · 30D: ${gs.rhr30 ?? '—'} bpm</div></div>
+      </div>
+      <div class="an-badge-box" style="margin-top:8px;border-color:${hrvLow ? statusCol : 'var(--border)'};">${corrHtml}</div>
+    `;
+  }
+
+  // ---- 7. NEAT STEP-DROP DETECTOR & WEEKLY INTENSITY MINUTES ----
+  const gNeatPill = document.getElementById('anGarminNeatPill');
+  const gNeatBody = document.getElementById('anGarminNeatBody');
+  if (!gs.totalSyncedDays) {
+    gNeatPill.textContent = 'Not synced';
+    gNeatBody.innerHTML = `<div class="an-badge-box">Sync your Garmin watch to monitor 7D vs. 30D walking NEAT (catches unconscious step drops during a cut) and passive weekly Intensity Minutes (150 min WHO target).</div>`;
+  } else {
+    const intPct = Math.min(100, Math.round((gs.wkEqMins / 150) * 100));
+    const dropAlert = gs.neatDropPct !== null && gs.neatDropPct <= -15;
+    gNeatPill.textContent = dropAlert ? `NEAT ${gs.neatDropPct}%` : `${gs.wkEqMins} / 150m`;
+    const neatNote = dropAlert
+      ? `<strong>NEAT Drop Alert:</strong> Your 7D steps (${gs.steps7.toLocaleString()}/d) are down <strong>${Math.abs(gs.neatDropPct)}%</strong> vs. your 30D baseline (${gs.steps30.toLocaleString()}/d). Watch for hidden calorie-burn drift.`
+      : gs.neatDropPct !== null
+        ? `Walking NEAT is ${gs.neatDropPct >= 0 ? `up <strong>+${gs.neatDropPct}%</strong>` : `within <strong>${Math.abs(gs.neatDropPct)}%</strong>`} of your 30D baseline (${gs.steps30.toLocaleString()}/d).`
+        : `Building 30D step baseline (${gs.st30Count} completed day${gs.st30Count === 1 ? '' : 's'} synced so far).`;
+    gNeatBody.innerHTML = `
+      <div class="an-stat-row">
+        <div class="stat-tile"><div class="stat-label">7D vs. 30D Steps</div><div class="stat-val num" style="color:${dropAlert ? '#fcd34d' : 'var(--sky)'};">${gs.steps7 !== null ? gs.steps7.toLocaleString() : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">30D avg: ${gs.steps30 !== null ? gs.steps30.toLocaleString() : '—'}/d</div></div>
+        <div class="stat-tile"><div class="stat-label">Week Intensity Min</div><div class="stat-val num" style="color:${gs.wkEqMins >= 150 ? '#6ee7b7' : 'var(--text)'};">${gs.wkEqMins} / 150</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${gs.wkMod}m mod · ${gs.wkVig}m vig (2×)</div></div>
+      </div>
+      <div class="an-int-bar"><div class="an-int-fill" style="width:${intPct}%;"></div></div>
+      <div class="an-badge-box" style="margin-top:8px;">${neatNote}</div>
+    `;
+  }
+
 }
 
 export function renderTrendsTab() {

@@ -7,7 +7,7 @@ import {
   toDateKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients, calcDayCost,
   getEffectiveTarget, getCalorieScaleFactor, isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcMifflin, calcAdaptiveTdee, toast
+  calcMifflin, calcAdaptiveTdee, defaultSettings, getGarminPin, setGarminPin, syncGarminData, toast
 } from './store.js';
 
 export function syncProfileInputs() {
@@ -16,6 +16,14 @@ export function syncProfileInputs() {
     const el = document.getElementById(elId);
     if (el) el.value = (p[key] !== undefined && p[key] !== null && p[key] !== '') ? p[key] : fallback;
   }
+
+  const st = store.state.settings || defaultSettings();
+  const urlEl = document.getElementById('garminWorkerUrlInput');
+  const pinEl = document.getElementById('garminPinInput');
+  const daysEl = document.getElementById('garminSyncDaysSelect');
+  if (urlEl) urlEl.value = st.garminWorkerUrl || '';
+  if (pinEl) pinEl.value = getGarminPin();
+  if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
 }
 
 export function renderProfileDerived(totals) {
@@ -173,6 +181,18 @@ export function renderProfileDerived(totals) {
   document.getElementById('achCountPill').textContent = `Lv.${totalTiers} Total · ${activeCount}/${ACHIEVEMENTS.length}`;
   const bsp = document.getElementById('backupStatsPill');
   if (bsp) bsp.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
+  const gPill = document.getElementById('garminSyncStatusPill');
+  if (gPill) {
+    const st = store.state.settings || {};
+    if (!st.garminWorkerUrl) {
+      gPill.textContent = 'Garmin not configured';
+    } else if (st.garminLastSync) {
+      const dt = new Date(st.garminLastSync);
+      gPill.textContent = `Synced ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    } else {
+      gPill.textContent = 'Ready to sync';
+    }
+  }
 }
 
 PROFILE_FIELDS.forEach(([elId, key]) => {
@@ -425,6 +445,39 @@ document.getElementById('restorePastedJsonBtn').addEventListener('click', () => 
     toast(`Restored ${store.state.ingredients.length} ingredients & ${store.state.foods.length} foods`);
   } catch (_) {
     toast('Invalid JSON — check what you pasted');
+  }
+});
+
+
+/* ==================== GARMIN WORKER SETTINGS ==================== */
+function saveGarminSettingsFromInputs() {
+  if (!store.state.settings) store.state.settings = defaultSettings();
+  store.state.settings.garminWorkerUrl = (document.getElementById('garminWorkerUrlInput').value || '').trim().replace(/\/+$/, '');
+  store.state.settings.garminSyncDays = Number(document.getElementById('garminSyncDaysSelect').value) || 14;
+  setGarminPin(document.getElementById('garminPinInput').value || '');
+  saveState();
+}
+
+document.getElementById('saveGarminSettingsBtn').addEventListener('click', () => {
+  saveGarminSettingsFromInputs();
+  store.render(false);
+  toast('Garmin Worker settings saved');
+});
+
+document.getElementById('syncGarminNowBtn').addEventListener('click', async () => {
+  saveGarminSettingsFromInputs();
+  const btn = document.getElementById('syncGarminNowBtn');
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Syncing...';
+  try {
+    const res = await syncGarminData();
+    toast(`Synced ${res.merged} day${res.merged === 1 ? '' : 's'} from Garmin`);
+  } catch (err) {
+    toast(err.message || 'Garmin sync failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
   }
 });
 

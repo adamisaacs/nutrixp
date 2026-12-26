@@ -630,13 +630,18 @@
 
   .stamp-del:hover { color: var(--rose); }
 
-  /* Logged Entries panel */
+  /* Collapsible sections (Today's Log & Sorted Foods) */
   .log-section {
-    margin-top: 18px;
+    margin-bottom: 16px;
     background: var(--bg-elev);
-    border: 1px solid var(--border);
+    border: 1px solid rgba(16, 185, 129, 0.25);
     border-radius: var(--r-lg);
-    padding: 14px 16px;
+    padding: 12px 14px;
+  }
+  .log-section.collapsed { padding-bottom: 10px; }
+
+  .foods-db-section {
+    margin-top: 2px;
   }
 
   .section-head {
@@ -647,6 +652,114 @@
     margin-bottom: 10px;
     flex-wrap: wrap;
   }
+  .collapsed > .section-head { margin-bottom: 0; }
+
+  .coll-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 4px 6px 4px 2px;
+    margin: -4px 0 -4px -2px;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    transition: background .15s ease, color .15s ease;
+  }
+  .coll-toggle:hover { background: rgba(148, 163, 184, 0.1); }
+  .coll-caret {
+    width: 14px;
+    height: 14px;
+    color: var(--text-dim);
+    transition: transform .16s ease;
+    flex-shrink: 0;
+  }
+  .collapsed .coll-caret { transform: rotate(-90deg); }
+  .coll-body.hidden { display: none; }
+
+  .log-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .log-summary-pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    padding: 3px 9px;
+    border-radius: var(--r-pill);
+  }
+
+  /* Sort button & dropdown */
+  .sort-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .sort-btn:hover, .sort-btn[aria-expanded="true"] {
+    border-color: var(--border-strong);
+    color: var(--text);
+    background: var(--bg-card);
+  }
+  .sort-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 190px;
+    background: #111827;
+    border: 1px solid var(--border-strong);
+    border-radius: 11px;
+    padding: 5px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sort-menu.hidden { display: none; }
+  .sort-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .sort-opt:hover { background: rgba(148, 163, 184, 0.12); color: var(--text); }
+  .sort-opt.active { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
 
   .section-title {
     font-size: 13.5px;
@@ -2020,17 +2133,49 @@
     </div>
 
     <div id="foodsSubView">
-      <div class="foods-grid" id="foodsGrid"></div>
-
       <div class="log-section hidden" id="todayLogSection">
         <div class="section-head">
-          <div class="section-title">
-            Logged Entries
+          <button type="button" class="coll-toggle" id="todayLogToggle" aria-expanded="true" aria-controls="todayLogBody">
+            <svg class="coll-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            <span id="todayLogTitle">Today's Log</span>
             <span class="count-pill num" id="logCountPill">0</span>
+          </button>
+          <div class="log-head-right">
+            <span class="log-summary-pill num" id="logSummaryPill">0 kcal</span>
+            <button type="button" class="btn" id="clearDayBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Clear Day</button>
           </div>
-          <button class="btn" id="clearDayBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Clear Day</button>
         </div>
-        <div class="log-rows" id="todayLogRows"></div>
+        <div class="coll-body" id="todayLogBody">
+          <div class="log-rows" id="todayLogRows"></div>
+        </div>
+      </div>
+
+      <div class="foods-db-section" id="sortedFoodsSection">
+        <div class="section-head">
+          <button type="button" class="coll-toggle" id="sortedFoodsToggle" aria-expanded="true" aria-controls="sortedFoodsBody">
+            <svg class="coll-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            <span>Sorted Foods</span>
+            <span class="count-pill num" id="sortedFoodsCountPill">0</span>
+          </button>
+          <div class="sort-wrap">
+            <button type="button" class="sort-btn" id="foodSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort foods">
+              <span id="foodSortLabel">A–Z</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+            </button>
+            <div class="sort-menu hidden" id="foodSortMenu" role="menu">
+              <button type="button" class="sort-opt" data-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+              <button type="button" class="sort-opt" data-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
+              <button type="button" class="sort-opt" data-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
+              <button type="button" class="sort-opt" data-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
+              <button type="button" class="sort-opt" data-sort="cost-asc" role="menuitem"><span>Cost (Low → High)</span></button>
+              <button type="button" class="sort-opt" data-sort="cost-desc" role="menuitem"><span>Cost (High → Low)</span></button>
+              <button type="button" class="sort-opt" data-sort="recent" role="menuitem"><span>Recently Added</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="coll-body" id="sortedFoodsBody">
+          <div class="foods-grid" id="foodsGrid"></div>
+        </div>
       </div>
     </div>
 
@@ -2397,7 +2542,7 @@
       targets: defaultTargets(),
       profile: defaultProfile(),
       days: {},
-      ui: { xpCompact: false, trendsRange: 7 }
+      ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true }
     };
   }
   function loadState() {
@@ -3023,6 +3168,73 @@
     });
   }
 
+  const FOOD_SORT_LABELS = {
+    'alpha-asc': 'A–Z',
+    'cal-desc':  'Calories ↓',
+    'cal-asc':   'Calories ↑',
+    'pro-desc':  'Protein ↓',
+    'cost-asc':  'Cost ↑',
+    'cost-desc': 'Cost ↓',
+    'recent':    'Recent'
+  };
+
+  function getSortedFoods() {
+    const mode = state.ui.foodSort || 'alpha-asc';
+    const withMeta = state.foods.map((food, idx) => ({
+      food,
+      idx,
+      n: calcFoodNutrients(food),
+      cost: calcFoodCost(food)
+    }));
+    withMeta.sort((a, b) => {
+      if (mode === 'cal-desc')  return (b.n.calories - a.n.calories) || a.food.name.localeCompare(b.food.name);
+      if (mode === 'cal-asc')   return (a.n.calories - b.n.calories) || a.food.name.localeCompare(b.food.name);
+      if (mode === 'pro-desc')  return (b.n.protein - a.n.protein) || a.food.name.localeCompare(b.food.name);
+      if (mode === 'cost-asc')  return (a.cost - b.cost) || a.food.name.localeCompare(b.food.name);
+      if (mode === 'cost-desc') return (b.cost - a.cost) || a.food.name.localeCompare(b.food.name);
+      if (mode === 'recent')    return b.idx - a.idx;
+      return a.food.name.localeCompare(b.food.name);
+    });
+    return withMeta;
+  }
+
+  function closeFoodSortMenu() {
+    const menu = document.getElementById('foodSortMenu');
+    const btn = document.getElementById('foodSortBtn');
+    if (menu) menu.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  document.getElementById('todayLogToggle').addEventListener('click', () => {
+    state.ui.logSectionOpen = state.ui.logSectionOpen === false ? true : false;
+    saveState();
+    renderFoodsTab();
+  });
+  document.getElementById('sortedFoodsToggle').addEventListener('click', () => {
+    state.ui.foodsSectionOpen = state.ui.foodsSectionOpen === false ? true : false;
+    saveState();
+    renderFoodsTab();
+  });
+  document.getElementById('foodSortBtn').addEventListener('click', ev => {
+    ev.stopPropagation();
+    const menu = document.getElementById('foodSortMenu');
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    ev.currentTarget.setAttribute('aria-expanded', String(!isOpen));
+  });
+  document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
+    opt.addEventListener('click', ev => {
+      ev.stopPropagation();
+      state.ui.foodSort = opt.dataset.sort;
+      saveState();
+      closeFoodSortMenu();
+      renderFoodsTab();
+    });
+  });
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest('.sort-wrap')) closeFoodSortMenu();
+  });
+
   function renderFoodsTab() {
     syncFoodsSubTabUI();
     if (foodsSubTab === 'ingredients') {
@@ -3030,20 +3242,100 @@
       return;
     }
 
-    const grid = document.getElementById('foodsGrid');
     const day = state.days[currentDate];
     const entries = (day && day.modules && day.modules.nutrition && day.modules.nutrition.entries) || [];
 
-    const cardsHtml = state.foods.map(food => {
-      const n = calcFoodNutrients(food);
-      const cost = calcFoodCost(food);
+    // 1. TODAY'S LOG (top collapsible section, shown once >=1 entry exists)
+    const logSection = document.getElementById('todayLogSection');
+    const logOpen = state.ui.logSectionOpen !== false;
+    logSection.classList.toggle('hidden', entries.length === 0);
+    logSection.classList.toggle('collapsed', !logOpen);
+    document.getElementById('todayLogToggle').setAttribute('aria-expanded', String(logOpen));
+    document.getElementById('todayLogBody').classList.toggle('hidden', !logOpen);
+
+    if (entries.length > 0) {
+      const todayKey = toDateKey(new Date());
+      const logLabel = currentDate === todayKey
+        ? "Today's Log"
+        : currentDate === shiftDateKey(todayKey, -1)
+          ? "Yesterday's Log"
+          : `${parseDateKey(currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} Log`;
+      document.getElementById('todayLogTitle').textContent = logLabel;
+      document.getElementById('logCountPill').textContent = String(entries.length);
+
+      let totalKcal = 0, totalCost = 0;
+      const ordered = entries.map((e, idx) => ({ e, idx }))
+        .sort((a, b) => (a.e.timestamp || '').localeCompare(b.e.timestamp || '') || (a.idx - b.idx));
+
+      document.getElementById('todayLogRows').innerHTML = ordered.map(({ e }) => {
+        const disp = getEntryDisplay(e);
+        const q = normalizeQty(e.qty) || 1;
+        const kcal = (Number(getEntryNutrients(e).calories) || 0) * q;
+        const fc = getEntryCost(e) * q;
+        totalKcal += kcal;
+        totalCost += fc;
+        return `
+          <div class="log-row">
+            <div class="log-row-left">
+              <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
+              <span>${esc(disp.icon)}</span>
+              <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <div class="log-qty-wrap">
+                <button type="button" class="log-qty-btn" data-qty-step="-0.25" data-qty-id="${e.id}" title="Decrease 0.25">−</button>
+                <input class="log-qty-input num" type="number" step="0.25" min="0.05" value="${fmtVal(q, 2)}" data-qty-input="${e.id}" aria-label="Quantity" />
+                <button type="button" class="log-qty-btn" data-qty-step="0.25" data-qty-id="${e.id}" title="Increase 0.25">+</button>
+              </div>
+              <span class="num" style="font-weight:700;color:var(--text-muted);">${fmtVal(kcal, 0)} kcal${fc > 0 ? ' · ' + fmtMoney(fc) : ''}</span>
+              <button type="button" class="stamp-del" data-row-del="${e.id}" title="Remove entry" style="font-size:15px;">×</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('logSummaryPill').textContent = `${fmtVal(totalKcal, 0)} kcal${totalCost > 0 ? ' · ' + fmtMoney(totalCost) : ''}`;
+
+      document.querySelectorAll('[data-edit-time]').forEach(inp => inp.addEventListener('change', () => {
+        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === inp.dataset.editTime);
+        if (entry && inp.value) { entry.timestamp = inp.value; saveState(); render(false); }
+      }));
+      document.querySelectorAll('[data-qty-step]').forEach(btn => btn.addEventListener('click', () => {
+        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === btn.dataset.qtyId);
+        if (!entry) return;
+        const next = normalizeQty((normalizeQty(entry.qty) || 1) + Number(btn.dataset.qtyStep));
+        if (next <= 0) removeEntry(entry.id);
+        else { entry.qty = next; saveState(); render(false); }
+      }));
+      document.querySelectorAll('[data-qty-input]').forEach(inp => inp.addEventListener('change', () => {
+        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === inp.dataset.qtyInput);
+        if (!entry) return;
+        const next = normalizeQty(inp.value);
+        if (next <= 0) removeEntry(entry.id);
+        else { entry.qty = next; saveState(); render(false); }
+      }));
+      document.querySelectorAll('[data-row-del]').forEach(btn => btn.addEventListener('click', () => removeEntry(btn.dataset.rowDel)));
+    }
+
+    // 2. SORTED FOODS (collapsible database below Today's Log)
+    const foodsSection = document.getElementById('sortedFoodsSection');
+    const foodsOpen = state.ui.foodsSectionOpen !== false;
+    foodsSection.classList.toggle('collapsed', !foodsOpen);
+    document.getElementById('sortedFoodsToggle').setAttribute('aria-expanded', String(foodsOpen));
+    document.getElementById('sortedFoodsBody').classList.toggle('hidden', !foodsOpen);
+    document.getElementById('sortedFoodsCountPill').textContent = String(state.foods.length);
+
+    const sortMode = state.ui.foodSort || 'alpha-asc';
+    document.getElementById('foodSortLabel').textContent = FOOD_SORT_LABELS[sortMode] || 'A–Z';
+    document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
+      opt.classList.toggle('active', opt.dataset.sort === sortMode);
+    });
+
+    const grid = document.getElementById('foodsGrid');
+    const sortedFoods = getSortedFoods();
+    const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
       const myEntries = entries.filter(e => e.foodId === food.id);
       const count = normalizeQty(myEntries.reduce((a, e) => a + (normalizeQty(e.qty) || 1), 0));
-      const stamps = myEntries.map(e => {
-        const eq = normalizeQty(e.qty) || 1;
-        const qSuffix = eq !== 1 ? ` ×${fmtVal(eq, 2)}` : '';
-        return `<span class="stamp-chip">${fmtTime12(e.timestamp)}${qSuffix}<button type="button" class="stamp-del" data-del-entry="${e.id}" title="Remove">×</button></span>`;
-      }).join('');
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
 
       return `
@@ -3056,11 +3348,9 @@
             </div>
           </div>
 
-          ${myEntries.length ? `<div class="stamps-strip">${stamps}</div>` : ''}
-
           <div class="food-card-bottom">
             <div class="food-log-info">
-              ${count > 0 ? `<span class="qty-badge num">×${fmtVal(count, 2)} today</span>` : '<span>Tap to log</span>'}
+              ${count > 0 ? `<span class="qty-badge num">×${fmtVal(count, 2)} logged</span>` : '<span>Tap to log</span>'}
             </div>
             <div class="food-card-actions">
               ${count > 0 ? `<button type="button" class="icon-btn" data-dec-food="${food.id}" title="Undo last serving">−</button>` : ''}
@@ -3089,64 +3379,13 @@
     });
     grid.querySelectorAll('[data-dec-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); decFood(btn.dataset.decFood); }));
     grid.querySelectorAll('[data-edit-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); openBuilder(btn.dataset.editFood); }));
-    grid.querySelectorAll('[data-del-entry]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); removeEntry(btn.dataset.delEntry); }));
-
-    const logSection = document.getElementById('todayLogSection');
-    logSection.classList.toggle('hidden', entries.length === 0);
-    if (entries.length > 0) {
-      document.getElementById('logCountPill').textContent = String(entries.length);
-      const sorted = [...entries].sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''));
-      document.getElementById('todayLogRows').innerHTML = sorted.map(e => {
-        const disp = getEntryDisplay(e);
-        const q = normalizeQty(e.qty) || 1;
-        const kcal = (Number(getEntryNutrients(e).calories) || 0) * q;
-        const fc = getEntryCost(e) * q;
-        return `
-          <div class="log-row">
-            <div class="log-row-left">
-              <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
-              <span>${esc(disp.icon)}</span>
-              <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-              <div class="log-qty-wrap">
-                <button type="button" class="log-qty-btn" data-qty-step="-0.25" data-qty-id="${e.id}" title="Decrease 0.25">−</button>
-                <input class="log-qty-input num" type="number" step="0.25" min="0.05" value="${fmtVal(q, 2)}" data-qty-input="${e.id}" aria-label="Quantity" />
-                <button type="button" class="log-qty-btn" data-qty-step="0.25" data-qty-id="${e.id}" title="Increase 0.25">+</button>
-              </div>
-              <span class="num" style="font-weight:700;color:var(--text-muted);">${fmtVal(kcal, 0)} kcal${fc > 0 ? ' · ' + fmtMoney(fc) : ''}</span>
-              <button type="button" class="stamp-del" data-row-del="${e.id}" title="Remove entry" style="font-size:15px;">×</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.querySelectorAll('[data-edit-time]').forEach(inp => inp.addEventListener('change', () => {
-        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === inp.dataset.editTime);
-        if (entry && inp.value) { entry.timestamp = inp.value; saveState(); render(false); }
-      }));
-      document.querySelectorAll('[data-qty-step]').forEach(btn => btn.addEventListener('click', () => {
-        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === btn.dataset.qtyId);
-        if (!entry) return;
-        const next = normalizeQty((normalizeQty(entry.qty) || 1) + Number(btn.dataset.qtyStep));
-        if (next <= 0) removeEntry(entry.id);
-        else { entry.qty = next; saveState(); render(false); }
-      }));
-      document.querySelectorAll('[data-qty-input]').forEach(inp => inp.addEventListener('change', () => {
-        const entry = ensureDay(currentDate).modules.nutrition.entries.find(x => x.id === inp.dataset.qtyInput);
-        if (!entry) return;
-        const next = normalizeQty(inp.value);
-        if (next <= 0) removeEntry(entry.id);
-        else { entry.qty = next; saveState(); render(false); }
-      }));
-      document.querySelectorAll('[data-row-del]').forEach(btn => btn.addEventListener('click', () => removeEntry(btn.dataset.rowDel)));
-    }
   }
 
   function logFood(foodId, qty = 1) {
     const f = state.foods.find(x => x.id === foodId);
     if (!f) return;
     const q = normalizeQty(qty) || 1;
+    state.ui.logSectionOpen = true;
     ensureDay(currentDate).modules.nutrition.entries.push({
       id: uid('ent'),
       foodId,

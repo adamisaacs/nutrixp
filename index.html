@@ -4,14 +4,6 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NutriXP — Modular Nutrition Tracker</title>
-<meta name="theme-color" content="#090c12" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="NutriXP" />
-<link rel="manifest" href="./manifest.json" />
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-<link rel="apple-touch-icon" href="./icon-192.png" />
 <style>
   :root {
     --bg: #090c12;
@@ -853,6 +845,45 @@
   .xp-group-title.compact-hdr {
     margin: 11px 2px 5px;
     font-size: 10.5px;
+  }
+  .other-micros-details {
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(15,23,42,0.45);
+    overflow: hidden;
+  }
+  .other-micros-details > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    user-select: none;
+  }
+  .other-micros-details > summary::-webkit-details-marker { display: none; }
+  .other-micros-details > summary:hover { color: var(--text); background: rgba(30,41,59,0.45); }
+  .other-micros-summary-left { display: flex; align-items: center; gap: 8px; }
+  .other-micros-chevron {
+    display: inline-block;
+    font-size: 11px;
+    transition: transform .15s ease;
+    color: var(--text-dim);
+  }
+  .other-micros-details[open] .other-micros-chevron { transform: rotate(90deg); }
+  .other-micros-note {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+  .other-micros-body {
+    padding: 4px 12px 12px;
+    border-top: 1px solid var(--border);
   }
 
   .dbar-compact-row {
@@ -1806,6 +1837,11 @@
     .target-row { grid-template-columns: 1fr repeat(4, 1fr); font-size: 11px; gap: 4px; }
   }
 </style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 </head>
 <body>
 <div class="app">
@@ -1964,7 +2000,7 @@
       <div class="ov-card">
         <div class="ov-label" id="ovIntakeLabel">Today's Intake &amp; Bio Score</div>
         <div class="ov-value num" id="ovTodayCals">0 kcal</div>
-        <div class="ov-sub num" id="ovBioScore">0 / 43 daily goals met</div>
+        <div class="ov-sub num" id="ovBioScore">0 / 15 daily goals met</div>
       </div>
       <div class="ov-card">
         <div class="ov-label">Current Streak</div>
@@ -2048,7 +2084,7 @@
   <!-- TAB 2: DAILY -->
   <section class="tab-panel" id="tab-xp" role="tabpanel">
     <div class="xp-toolbar">
-      <input class="xp-search" id="xpSearchInput" placeholder="Filter 43 nutrients (e.g., vitamin d, sodium, b12, omega)..." aria-label="Filter nutrients" />
+      <input class="xp-search" id="xpSearchInput" placeholder="Filter 40 nutrients (e.g., vitamin d, sodium, fiber, b12)..." aria-label="Filter nutrients" />
       <button class="btn" id="xpCompactToggle" style="height:34px;font-size:12px;">Compact View</button>
       <button class="btn" id="editTargetsBtn" style="height:34px;font-size:12px;">Edit Targets</button>
     </div>
@@ -2057,8 +2093,9 @@
         <div class="bio-score-title">
           <span id="bioScoreEmoji">⚡</span>
           Daily Goals Score
+          <span style="font-size:11px;font-weight:500;color:var(--text-dim);margin-left:4px;">(FDA Label Core)</span>
         </div>
-        <span class="num" style="font-size:13px;font-weight:800;color:#6ee7b7;" id="bioScoreText">0 / 43 Daily Goals Met</span>
+        <span class="num" style="font-size:13px;font-weight:800;color:#6ee7b7;" id="bioScoreText">0 / 15 Daily Goals Met</span>
       </div>
       <div class="bio-score-bar"><div class="bio-score-fill" id="bioScoreFill" style="width:0%;"></div></div>
     </div>
@@ -2066,14 +2103,29 @@
       Slate-blue while progressing · <span style="color:#6ee7b7;">Green</span> at goal · <span style="color:#fcd34d;">Amber</span> near limit · <span style="color:#fda4af;">Red</span> over max
     </div>
 
-    <div class="xp-group-title" id="hdr-macro">Macros &amp; Energy <span class="count-pill num">15</span></div>
+    <div class="xp-group-title" id="hdr-macro">Macros &amp; Label Fats/Carbs <span class="count-pill num">12</span></div>
     <div class="xp-list" id="macrosXpList"></div>
 
-    <div class="xp-group-title" id="hdr-vitamin">Vitamins <span class="count-pill num">14</span></div>
-    <div class="xp-list" id="vitaminsXpList"></div>
+    <div class="xp-group-title" id="hdr-core-micro">FDA Label Vitamins &amp; Minerals <span class="count-pill num">5</span></div>
+    <div class="xp-list" id="coreMicrosXpList"></div>
 
-    <div class="xp-group-title" id="hdr-mineral">Minerals &amp; Electrolytes <span class="count-pill num">14</span></div>
-    <div class="xp-list" id="mineralsXpList"></div>
+    <details class="other-micros-details" id="otherMicrosDetails">
+      <summary>
+        <span class="other-micros-summary-left">
+          <span class="other-micros-chevron">▶</span>
+          <span>Other Vitamins &amp; Minerals</span>
+          <span class="count-pill num" id="otherMicrosCount">23</span>
+        </span>
+        <span class="other-micros-note">Optional · Not in Daily Score</span>
+      </summary>
+      <div class="other-micros-body">
+        <div class="xp-group-title" id="hdr-vitamin">Other Vitamins <span class="count-pill num">13</span></div>
+        <div class="xp-list" id="vitaminsXpList"></div>
+
+        <div class="xp-group-title" id="hdr-mineral">Other Minerals <span class="count-pill num">10</span></div>
+        <div class="xp-list" id="mineralsXpList"></div>
+      </div>
+    </details>
   </section>
 
   <!-- TAB 3: TRENDS -->
@@ -2253,15 +2305,15 @@
     </div>
 
     <details class="nutr-group" open>
-      <summary>Macros, Fats &amp; Carbs (15)</summary>
+      <summary>Nutrition Facts Label (17)</summary>
       <div class="ng-body" id="imGroupMacro"></div>
     </details>
     <details class="nutr-group">
-      <summary>Vitamins (14)</summary>
+      <summary>Other Vitamins (13)</summary>
       <div class="ng-body" id="imGroupVitamin"></div>
     </details>
     <details class="nutr-group">
-      <summary>Minerals &amp; Electrolytes (14)</summary>
+      <summary>Other Minerals (10)</summary>
       <div class="ng-body" id="imGroupMineral"></div>
     </details>
 
@@ -2325,57 +2377,55 @@
   const VOL_TO_ML   = { ml: 1, tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.5735, cup: 236.588 };
 
   const NUTRIENTS = [
-    // Macros & Energy (15)
-    { key:'calories',     label:'Calories',            unit:'kcal', group:'macro',   dec:0, min:2000, target:2500, warn:null, max:null },
-    { key:'protein',      label:'Protein',             unit:'g',    group:'macro',   dec:1, min:50,   target:120,  warn:null, max:null },
-    { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro',   dec:1, min:45,   target:78,   warn:null, max:null },
-    { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro',   dec:1, min:null, target:20,   warn:16,   max:20, isLimit:true },
-    { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro',   dec:1, min:null, target:0,    warn:1,    max:2,  isLimit:true },
-    { key:'monoFat',      label:'Monounsaturated Fat', unit:'g',    group:'macro',   dec:1, min:20,   target:30,   warn:null, max:null },
-    { key:'polyFat',      label:'Polyunsaturated Fat', unit:'g',    group:'macro',   dec:1, min:12,   target:18,   warn:null, max:null },
-    { key:'omega3',       label:'Omega-3',             unit:'g',    group:'macro',   dec:2, min:1.1,  target:1.6,  warn:3.0,  max:5.0 },
-    { key:'omega6',       label:'Omega-6',             unit:'g',    group:'macro',   dec:1, min:12,   target:17,   warn:null, max:null },
-    { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro',   dec:0, min:null, target:300,  warn:240,  max:300, isLimit:true },
-    { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro',   dec:1, min:130,  target:275,  warn:null, max:null },
-    { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro',   dec:1, min:28,   target:32,   warn:null, max:null },
-    { key:'totalSugars',  label:'Total Sugars',        unit:'g',    group:'macro',   dec:1, min:null, target:50,   warn:75,   max:100, isLimit:true },
-    { key:'addedSugars',  label:'Added Sugars',        unit:'g',    group:'macro',   dec:1, min:null, target:50,   warn:38,   max:50,  isLimit:true },
-    { key:'sugarAlcohol', label:'Sugar Alcohols',      unit:'g',    group:'macro',   dec:1, min:null, target:15,   warn:25,   max:40,  isLimit:true },
+    // Macros & Label Fats/Carbs (12) — core:true shown at top; scored:true counted in Daily Goals Score
+    { key:'calories',     label:'Calories',            unit:'kcal', group:'macro',   dec:0, min:2000, target:2500, warn:null, max:null, core:true,  scored:true },
+    { key:'protein',      label:'Protein',             unit:'g',    group:'macro',   dec:1, min:50,   target:120,  warn:null, max:null, core:true,  scored:true },
+    { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro',   dec:1, min:45,   target:78,   warn:null, max:null, core:true,  scored:true },
+    { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro',   dec:1, min:null, target:20,   warn:16,   max:20,   isLimit:true, core:true, scored:true },
+    { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro',   dec:1, min:null, target:0,    warn:1,    max:2,    isLimit:true, core:true, scored:true },
+    { key:'monoFat',      label:'Monounsaturated Fat', unit:'g',    group:'macro',   dec:1, min:20,   target:30,   warn:null, max:null, core:true,  scored:false },
+    { key:'polyFat',      label:'Polyunsaturated Fat', unit:'g',    group:'macro',   dec:1, min:12,   target:18,   warn:null, max:null, core:true,  scored:false },
+    { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro',   dec:0, min:null, target:300,  warn:240,  max:300,  isLimit:true, core:true, scored:true },
+    { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro',   dec:1, min:130,  target:275,  warn:null, max:null, core:true,  scored:true },
+    { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro',   dec:1, min:28,   target:32,   warn:null, max:null, core:true,  scored:true },
+    { key:'totalSugars',  label:'Total Sugars',        unit:'g',    group:'macro',   dec:1, min:null, target:50,   warn:75,   max:100,  isLimit:true, core:true, scored:true },
+    { key:'addedSugars',  label:'Added Sugars',        unit:'g',    group:'macro',   dec:1, min:null, target:50,   warn:38,   max:50,   isLimit:true, core:true, scored:true },
 
-    // Vitamins (14)
-    { key:'vitA',         label:'Vitamin A (RAE)',     unit:'mcg',  group:'vitamin', dec:0, min:900,  target:900,  warn:2200, max:3000 },
-    { key:'vitC',         label:'Vitamin C',           unit:'mg',   group:'vitamin', dec:0, min:90,   target:90,   warn:1500, max:2000 },
-    { key:'vitD',         label:'Vitamin D',           unit:'mcg',  group:'vitamin', dec:1, min:15,   target:20,   warn:75,   max:100 },
-    { key:'vitE',         label:'Vitamin E',           unit:'mg',   group:'vitamin', dec:1, min:15,   target:15,   warn:700,  max:1000 },
-    { key:'vitK',         label:'Vitamin K',           unit:'mcg',  group:'vitamin', dec:0, min:120,  target:120,  warn:null, max:null },
-    { key:'thiamin',      label:'Thiamin (B1)',        unit:'mg',   group:'vitamin', dec:2, min:1.2,  target:1.2,  warn:null, max:null },
-    { key:'riboflavin',   label:'Riboflavin (B2)',     unit:'mg',   group:'vitamin', dec:2, min:1.3,  target:1.3,  warn:null, max:null },
-    { key:'niacin',       label:'Niacin (B3)',         unit:'mg',   group:'vitamin', dec:1, min:16,   target:16,   warn:28,   max:35 },
-    { key:'pantothenic',  label:'Pantothenic Acid (B5)',unit:'mg',  group:'vitamin', dec:1, min:5,    target:5,    warn:null, max:null },
-    { key:'vitB6',        label:'Vitamin B6',          unit:'mg',   group:'vitamin', dec:2, min:1.3,  target:1.7,  warn:75,   max:100 },
-    { key:'biotin',       label:'Biotin (B7)',         unit:'mcg',  group:'vitamin', dec:0, min:30,   target:30,   warn:null, max:null },
-    { key:'folate',       label:'Folate (B9 DFE)',     unit:'mcg',  group:'vitamin', dec:0, min:400,  target:400,  warn:800,  max:1000 },
-    { key:'vitB12',       label:'Vitamin B12',         unit:'mcg',  group:'vitamin', dec:1, min:2.4,  target:2.4,  warn:null, max:null },
-    { key:'choline',      label:'Choline',             unit:'mg',   group:'vitamin', dec:0, min:550,  target:550,  warn:2500, max:3500 },
+    // Vitamins (14) — Vitamin D is FDA mandatory core
+    { key:'vitD',         label:'Vitamin D',           unit:'mcg',  group:'vitamin', dec:1, min:15,   target:20,   warn:75,   max:100,  core:true,  scored:true },
+    { key:'vitA',         label:'Vitamin A (RAE)',     unit:'mcg',  group:'vitamin', dec:0, min:900,  target:900,  warn:2200, max:3000, core:false, scored:false },
+    { key:'vitC',         label:'Vitamin C',           unit:'mg',   group:'vitamin', dec:0, min:90,   target:90,   warn:1500, max:2000, core:false, scored:false },
+    { key:'vitE',         label:'Vitamin E',           unit:'mg',   group:'vitamin', dec:1, min:15,   target:15,   warn:700,  max:1000, core:false, scored:false },
+    { key:'vitK',         label:'Vitamin K',           unit:'mcg',  group:'vitamin', dec:0, min:120,  target:120,  warn:null, max:null, core:false, scored:false },
+    { key:'thiamin',      label:'Thiamin (B1)',        unit:'mg',   group:'vitamin', dec:2, min:1.2,  target:1.2,  warn:null, max:null, core:false, scored:false },
+    { key:'riboflavin',   label:'Riboflavin (B2)',     unit:'mg',   group:'vitamin', dec:2, min:1.3,  target:1.3,  warn:null, max:null, core:false, scored:false },
+    { key:'niacin',       label:'Niacin (B3)',         unit:'mg',   group:'vitamin', dec:1, min:16,   target:16,   warn:28,   max:35,   core:false, scored:false },
+    { key:'pantothenic',  label:'Pantothenic Acid (B5)',unit:'mg',  group:'vitamin', dec:1, min:5,    target:5,    warn:null, max:null, core:false, scored:false },
+    { key:'vitB6',        label:'Vitamin B6',          unit:'mg',   group:'vitamin', dec:2, min:1.3,  target:1.7,  warn:75,   max:100,  core:false, scored:false },
+    { key:'biotin',       label:'Biotin (B7)',         unit:'mcg',  group:'vitamin', dec:0, min:30,   target:30,   warn:null, max:null, core:false, scored:false },
+    { key:'folate',       label:'Folate (B9 DFE)',     unit:'mcg',  group:'vitamin', dec:0, min:400,  target:400,  warn:800,  max:1000, core:false, scored:false },
+    { key:'vitB12',       label:'Vitamin B12',         unit:'mcg',  group:'vitamin', dec:1, min:2.4,  target:2.4,  warn:null, max:null, core:false, scored:false },
+    { key:'choline',      label:'Choline',             unit:'mg',   group:'vitamin', dec:0, min:550,  target:550,  warn:2500, max:3500, core:false, scored:false },
 
-    // Minerals & Electrolytes (14)
-    { key:'calcium',      label:'Calcium',             unit:'mg',   group:'mineral', dec:0, min:1000, target:1300, warn:2000, max:2500 },
-    { key:'iron',         label:'Iron',                unit:'mg',   group:'mineral', dec:1, min:8,    target:18,   warn:35,   max:45 },
-    { key:'potassium',    label:'Potassium',           unit:'mg',   group:'mineral', dec:0, min:3400, target:4700, warn:null, max:null },
-    { key:'sodium',       label:'Sodium',              unit:'mg',   group:'mineral', dec:0, min:null, target:2300, warn:2000, max:2300, isLimit:true },
-    { key:'magnesium',    label:'Magnesium',           unit:'mg',   group:'mineral', dec:0, min:400,  target:420,  warn:null, max:null },
-    { key:'zinc',         label:'Zinc',                unit:'mg',   group:'mineral', dec:1, min:11,   target:11,   warn:30,   max:40 },
-    { key:'phosphorus',   label:'Phosphorus',          unit:'mg',   group:'mineral', dec:0, min:700,  target:1250, warn:3000, max:4000 },
-    { key:'iodine',       label:'Iodine',              unit:'mcg',  group:'mineral', dec:0, min:150,  target:150,  warn:800,  max:1100 },
-    { key:'selenium',     label:'Selenium',            unit:'mcg',  group:'mineral', dec:0, min:55,   target:55,   warn:300,  max:400 },
-    { key:'copper',       label:'Copper',              unit:'mg',   group:'mineral', dec:2, min:0.9,  target:0.9,  warn:7,    max:10 },
-    { key:'manganese',    label:'Manganese',           unit:'mg',   group:'mineral', dec:2, min:2.3,  target:2.3,  warn:8,    max:11 },
-    { key:'chromium',     label:'Chromium',            unit:'mcg',  group:'mineral', dec:0, min:35,   target:35,   warn:null, max:null },
-    { key:'molybdenum',   label:'Molybdenum',          unit:'mcg',  group:'mineral', dec:0, min:45,   target:45,   warn:1500, max:2000 },
-    { key:'chloride',     label:'Chloride',            unit:'mg',   group:'mineral', dec:0, min:2300, target:2300, warn:3200, max:3600 }
+    // Minerals & Electrolytes (14) — Sodium, Calcium, Iron, Potassium are FDA mandatory core
+    { key:'sodium',       label:'Sodium',              unit:'mg',   group:'mineral', dec:0, min:null, target:2300, warn:2000, max:2300, isLimit:true, core:true, scored:true },
+    { key:'calcium',      label:'Calcium',             unit:'mg',   group:'mineral', dec:0, min:1000, target:1300, warn:2000, max:2500, core:true,  scored:true },
+    { key:'iron',         label:'Iron',                unit:'mg',   group:'mineral', dec:1, min:8,    target:18,   warn:35,   max:45,   core:true,  scored:true },
+    { key:'potassium',    label:'Potassium',           unit:'mg',   group:'mineral', dec:0, min:3400, target:4700, warn:null, max:null, core:true,  scored:true },
+    { key:'magnesium',    label:'Magnesium',           unit:'mg',   group:'mineral', dec:0, min:400,  target:420,  warn:null, max:null, core:false, scored:false },
+    { key:'zinc',         label:'Zinc',                unit:'mg',   group:'mineral', dec:1, min:11,   target:11,   warn:30,   max:40,   core:false, scored:false },
+    { key:'phosphorus',   label:'Phosphorus',          unit:'mg',   group:'mineral', dec:0, min:700,  target:1250, warn:3000, max:4000, core:false, scored:false },
+    { key:'iodine',       label:'Iodine',              unit:'mcg',  group:'mineral', dec:0, min:150,  target:150,  warn:800,  max:1100, core:false, scored:false },
+    { key:'selenium',     label:'Selenium',            unit:'mcg',  group:'mineral', dec:0, min:55,   target:55,   warn:300,  max:400,  core:false, scored:false },
+    { key:'copper',       label:'Copper',              unit:'mg',   group:'mineral', dec:2, min:0.9,  target:0.9,  warn:7,    max:10,   core:false, scored:false },
+    { key:'manganese',    label:'Manganese',           unit:'mg',   group:'mineral', dec:2, min:2.3,  target:2.3,  warn:8,    max:11,   core:false, scored:false },
+    { key:'chromium',     label:'Chromium',            unit:'mcg',  group:'mineral', dec:0, min:35,   target:35,   warn:null, max:null, core:false, scored:false },
+    { key:'molybdenum',   label:'Molybdenum',          unit:'mcg',  group:'mineral', dec:0, min:45,   target:45,   warn:1500, max:2000, core:false, scored:false },
+    { key:'chloride',     label:'Chloride',            unit:'mg',   group:'mineral', dec:0, min:2300, target:2300, warn:3200, max:3600, core:false, scored:false }
   ];
 
   const NUTRIENT_MAP = Object.fromEntries(NUTRIENTS.map(n => [n.key, n]));
+  const SCORED_NUTRIENTS = NUTRIENTS.filter(n => n.scored);
 
   const ACHIEVEMENTS = [
     { id:'first-ing',   icon:'🛒', name:'Pantry Started',  desc:'Add your first store ingredient',            goal:1,  progress: ctx => ctx.ingCount },
@@ -2389,7 +2439,7 @@
     { id:'vitd-3',      icon:'☀️', name:'Sun Boosted',     desc:'Hit Vitamin D goal on 3 logged days',        goal:3,  progress: ctx => ctx.daysHit('vitD') },
     { id:'fiber-3',     icon:'🌿', name:'Fiber Flow',      desc:'Hit Dietary Fiber goal on 3 logged days',    goal:3,  progress: ctx => ctx.daysHit('fiber') },
     { id:'iron-3',      icon:'🩸', name:'Iron Strong',     desc:'Hit Iron goal on 3 logged days',             goal:3,  progress: ctx => ctx.daysHit('iron') },
-    { id:'mag-3',       icon:'⚡', name:'Electrolyte Pro', desc:'Hit Magnesium goal on 3 logged days',        goal:3,  progress: ctx => ctx.daysHit('magnesium') }
+    { id:'pot-3',       icon:'⚡', name:'Electrolyte Pro', desc:'Hit Potassium goal on 3 logged days',        goal:3,  progress: ctx => ctx.daysHit('potassium') }
   ];
 
   const ICONS = [
@@ -2630,7 +2680,7 @@
   }
   function countBioGoalsMet(totals, hasLogs = true) {
     let met = 0;
-    for (const nu of NUTRIENTS) {
+    for (const nu of SCORED_NUTRIENTS) {
       const t = state.targets[nu.key] || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max };
       if (isGoalMet(nu, totals[nu.key] || 0, t, hasLogs)) met++;
     }
@@ -2869,7 +2919,7 @@
     const curD = new Date();
     const ms = calcMonthStats(curD.getFullYear(), curD.getMonth());
     document.getElementById('ovTodayCals').textContent = `${fmtVal(totals.calories, 0)} kcal`;
-    document.getElementById('ovBioScore').textContent = `${bioMet} / ${NUTRIENTS.length} daily goals met`;
+    document.getElementById('ovBioScore').textContent = `${bioMet} / ${SCORED_NUTRIENTS.length} daily goals met`;
     document.getElementById('ovStreak').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
     document.getElementById('ovMtdSpend').textContent = fmtMoney(ms.totalCost);
     document.getElementById('ovCostPer1k').textContent = ms.costPer1k > 0 ? `${fmtMoney(ms.costPer1k)} / 1,000 kcal` : 'Add container prices to track';
@@ -3326,18 +3376,35 @@
   function renderXpTab(totals) {
     const hasLogs = hasDayLogs(currentDate);
     const bioMet = countBioGoalsMet(totals, hasLogs);
-    const bioPct = Math.round((bioMet / NUTRIENTS.length) * 100);
-    document.getElementById('bioScoreText').textContent = `${bioMet} / ${NUTRIENTS.length} Daily Goals Met`;
+    const totalScored = SCORED_NUTRIENTS.length;
+    const bioPct = totalScored > 0 ? Math.round((bioMet / totalScored) * 100) : 0;
+    document.getElementById('bioScoreText').textContent = `${bioMet} / ${totalScored} Daily Goals Met`;
     document.getElementById('bioScoreFill').style.width = `${bioPct}%`;
-    document.getElementById('bioScoreCard').classList.toggle('complete', bioMet === NUTRIENTS.length);
+    document.getElementById('bioScoreCard').classList.toggle('complete', bioMet === totalScored && totalScored > 0);
 
     const q = (document.getElementById('xpSearchInput').value || '').trim().toLowerCase();
     const compact = !!state.ui.xpCompact;
     document.getElementById('xpCompactToggle').textContent = compact ? 'Expanded View' : 'Compact View';
     const match = n => !q || n.label.toLowerCase().includes(q) || n.key.toLowerCase().includes(q);
-    renderXpGroup('macrosXpList',   'hdr-macro',   NUTRIENTS.filter(n => n.group === 'macro'   && match(n)), totals, compact, hasLogs);
-    renderXpGroup('vitaminsXpList', 'hdr-vitamin', NUTRIENTS.filter(n => n.group === 'vitamin' && match(n)), totals, compact, hasLogs);
-    renderXpGroup('mineralsXpList', 'hdr-mineral', NUTRIENTS.filter(n => n.group === 'mineral' && match(n)), totals, compact, hasLogs);
+
+    const coreMacros = NUTRIENTS.filter(n => n.core && n.group === 'macro' && match(n));
+    const coreMicros = NUTRIENTS.filter(n => n.core && n.group !== 'macro' && match(n));
+    const otherVits  = NUTRIENTS.filter(n => !n.core && n.group === 'vitamin' && match(n));
+    const otherMins  = NUTRIENTS.filter(n => !n.core && n.group === 'mineral' && match(n));
+
+    renderXpGroup('macrosXpList',     'hdr-macro',      coreMacros, totals, compact, hasLogs);
+    renderXpGroup('coreMicrosXpList', 'hdr-core-micro', coreMicros, totals, compact, hasLogs);
+    renderXpGroup('vitaminsXpList',   'hdr-vitamin',    otherVits,  totals, compact, hasLogs);
+    renderXpGroup('mineralsXpList',   'hdr-mineral',    otherMins,  totals, compact, hasLogs);
+
+    const otherCount = otherVits.length + otherMins.length;
+    const otherDetails = document.getElementById('otherMicrosDetails');
+    const otherCountEl = document.getElementById('otherMicrosCount');
+    if (otherCountEl) otherCountEl.textContent = String(otherCount);
+    if (otherDetails) {
+      otherDetails.classList.toggle('hidden', otherCount === 0);
+      if (q && otherCount > 0) otherDetails.open = true;
+    }
   }
 
   /* ==================== TAB 3: TRENDS (7D / 14D / 30D + RESPONSIVE SVG) ==================== */
@@ -3639,8 +3706,8 @@
   document.getElementById('imServingsPerCont').addEventListener('input', updateIngCostPreview);
   document.getElementById('imContainerCost').addEventListener('input', updateIngCostPreview);
 
-  function buildNutrientInputs(containerId, groupKey, existingValues) {
-    document.getElementById(containerId).innerHTML = NUTRIENTS.filter(n => n.group === groupKey).map(n => {
+  function buildNutrientInputs(containerId, list, existingValues) {
+    document.getElementById(containerId).innerHTML = list.map(n => {
       const val = (existingValues && existingValues[n.key]) ? existingValues[n.key] : '';
       return `<div class="field"><label for="im_${n.key}">${n.label} (${n.unit})</label><input id="im_${n.key}" data-im-nutr="${n.key}" type="number" step="any" min="0" value="${val}" placeholder="0" /></div>`;
     }).join('');
@@ -3663,9 +3730,9 @@
     updateIngCostPreview();
 
     document.getElementById('deleteIngBtn').classList.toggle('hidden', !existing);
-    buildNutrientInputs('imGroupMacro', 'macro', existing ? existing.nutrients : null);
-    buildNutrientInputs('imGroupVitamin', 'vitamin', existing ? existing.nutrients : null);
-    buildNutrientInputs('imGroupMineral', 'mineral', existing ? existing.nutrients : null);
+    buildNutrientInputs('imGroupMacro',   NUTRIENTS.filter(n => n.core), existing ? existing.nutrients : null);
+    buildNutrientInputs('imGroupVitamin', NUTRIENTS.filter(n => !n.core && n.group === 'vitamin'), existing ? existing.nutrients : null);
+    buildNutrientInputs('imGroupMineral', NUTRIENTS.filter(n => !n.core && n.group === 'mineral'), existing ? existing.nutrients : null);
     syncBaseUnitIntoAllowed();
     ingBackdrop.classList.add('open');
   }
@@ -3873,7 +3940,7 @@
     document.getElementById('lpMicros').innerHTML = [
       `Fiber ${fmtVal(n.fiber,1)}g`, `Sugar ${fmtVal(n.totalSugars,1)}g`, `SatFat ${fmtVal(n.satFat,1)}g`,
       `Na ${fmtVal(n.sodium,0)}mg`, `K ${fmtVal(n.potassium,0)}mg`, `Ca ${fmtVal(n.calcium,0)}mg`,
-      `Fe ${fmtVal(n.iron,1)}mg`, `VitD ${fmtVal(n.vitD,1)}mcg`, `Ω3 ${fmtVal(n.omega3,2)}g`
+      `Fe ${fmtVal(n.iron,1)}mg`, `VitD ${fmtVal(n.vitD,1)}mcg`
     ].map(s => `<span>${s}</span>`).join('');
   }
 
@@ -3905,10 +3972,12 @@
   /* ==================== TARGETS MODAL ==================== */
   const targetsBackdrop = document.getElementById('targetsModalBackdrop');
   function openTargetsModal() {
-    document.getElementById('targetsRowsContainer').innerHTML = NUTRIENTS.map(nu => {
+    const ordered = [...NUTRIENTS.filter(n => n.core), ...NUTRIENTS.filter(n => !n.core)];
+    document.getElementById('targetsRowsContainer').innerHTML = ordered.map(nu => {
       const t = state.targets[nu.key] || {};
       const v = x => (x === null || x === undefined) ? '' : x;
-      return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span></span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
+      const tag = nu.scored ? '' : ' <span style="font-size:10px;color:var(--text-dim);font-weight:500;">(optional)</span>';
+      return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span>${tag}</span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
     }).join('');
     targetsBackdrop.classList.add('open');
   }
@@ -4013,13 +4082,12 @@
   });
 
   render(true);
-
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+})();
+  if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
   }
-})();
 </script>
 </body>
 </html>

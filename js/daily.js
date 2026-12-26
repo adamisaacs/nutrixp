@@ -271,6 +271,14 @@ function renderDailyRecommendations(totals, hasLogs, bioMet) {
 }
 
 
+const GARMIN_TIPS = {
+  burn: '<strong>Daily Burn (Watch):</strong> Total calories = resting BMR + active movement from 24/7 heart rate (even unlogged bike hops). Watch burn alone can be off 15–30%, so NutriXP calibrates it against your real 42-day weight-tracked TDEE.',
+  steps: '<strong>Steps (NEAT):</strong> Measures your on-foot daily movement (walking at work, errands). Cycling undercounts steps, so this tracks whether your everyday walking quietly drops during a cut or tired week.',
+  hrv: '<strong>Overnight HRV (ms):</strong> Heart Rate Variability measures how recovered your nervous system is overnight. Higher = more recovered; dipping below your personal balanced range flags fatigue, stress, or late-night eating.',
+  rhr: '<strong>Resting Heart Rate (bpm):</strong> Your baseline overnight heart rate. A steady jump of +3–5 bpm above your normal average alongside low HRV is an early sign of recovery debt, under-fueling, or fighting off illness.',
+  intensity: '<strong>Intensity Minutes:</strong> Passive cardio minutes your watch awards whenever your heart rate stays elevated (vigorous minutes count 2×). Tracks your progress toward the 150 min/week WHO cardiovascular benchmark without logging workouts.'
+};
+
 function renderDailyGarminStrip() {
   const strip = document.getElementById('dailyGarminStrip');
   if (!strip) return;
@@ -281,15 +289,32 @@ function renderDailyGarminStrip() {
     return;
   }
   strip.classList.remove('hidden');
+
+  const prevDetails = strip.querySelector('details');
+  const wasOpen = prevDetails ? prevDetails.open : false;
+
   if (!g) {
     strip.innerHTML = `
-      <span style="font-size:12px;color:var(--text-muted);">⌚ No Garmin data for this date yet.</span>
-      <button type="button" class="btn" id="dailyGarminQuickSyncBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Sync Garmin</button>
+      <details class="garmin-daily-details"${wasOpen ? ' open' : ''}>
+        <summary class="garmin-daily-summary">
+          <span class="garmin-daily-left">
+            <svg class="garmin-daily-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            <span>⌚ Garmin Watch</span>
+          </span>
+          <span class="garmin-daily-preview">No data for this date</span>
+        </summary>
+        <div class="garmin-daily-body">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;">
+            <span style="font-size:12px;color:var(--text-muted);">Tap Sync to pull watch data for this date.</span>
+            <button type="button" class="btn btn-primary" id="dailyGarminQuickSyncBtn" style="height:30px;font-size:11.5px;padding:0 12px;">⌚ Sync Garmin</button>
+          </div>
+        </div>
+      </details>
     `;
     const btn = document.getElementById('dailyGarminQuickSyncBtn');
     if (btn) btn.addEventListener('click', async () => {
       btn.disabled = true; btn.textContent = 'Syncing...';
-      try { const r = await syncGarminData(); toast(`Synced ${r.merged} days from Garmin`); }
+      try { const r = await syncGarminData(); toast(`Synced ${r.merged} day${r.merged === 1 ? '' : 's'} from Garmin`); }
       catch (e) { toast(e.message || 'Garmin sync failed'); }
       finally { btn.disabled = false; }
     });
@@ -297,36 +322,117 @@ function renderDailyGarminStrip() {
   }
 
   const cal = calcGarminCalibration();
-  const chips = [];
+  const previewParts = [];
+  if (Number.isFinite(g.totalCals)) previewParts.push(`${fmtVal(g.totalCals, 0)} kcal`);
+  if (Number.isFinite(g.steps)) previewParts.push(`${fmtVal(g.steps, 0)} steps`);
+  if (Number.isFinite(g.hrvAvg)) previewParts.push(`HRV ${g.hrvAvg}`);
+
+  const boxes = [];
   if (Number.isFinite(g.totalCals)) {
-    const calAdj = cal.ready ? ` <span style="color:#6ee7b7;">(adj ${fmtVal(g.totalCals + cal.personalOffset, 0)})</span>` : '';
-    const actTxt = Number.isFinite(g.activeCals) ? ` · ${fmtVal(g.activeCals, 0)} act` : '';
-    chips.push(`<span class="garmin-chip num">🔥 <strong>${fmtVal(g.totalCals, 0)}</strong> kcal${actTxt}${calAdj}</span>`);
+    const subParts = [];
+    if (Number.isFinite(g.activeCals)) subParts.push(`${fmtVal(g.activeCals, 0)} active`);
+    if (cal.ready) subParts.push(`Calibrated: ${fmtVal(g.totalCals + cal.personalOffset, 0)}`);
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Watch Burn</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="burn" aria-label="Explain Watch Burn">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:var(--sky);">${fmtVal(g.totalCals, 0)} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">kcal</span></div>
+        <div class="garmin-stat-sub num">${subParts.join(' · ') || 'Total daily burn'}</div>
+      </div>
+    `);
   }
   if (Number.isFinite(g.steps)) {
-    chips.push(`<span class="garmin-chip num">👟 <strong>${fmtVal(g.steps, 0)}</strong> steps</span>`);
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Steps (NEAT)</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="steps" aria-label="Explain Steps">?</button>
+        </div>
+        <div class="garmin-stat-val num">${fmtVal(g.steps, 0)}</div>
+        <div class="garmin-stat-sub">On-foot movement</div>
+      </div>
+    `);
   }
   if (Number.isFinite(g.hrvAvg)) {
-    const hrvCol = (g.hrvBalLow && g.hrvAvg < g.hrvBalLow) || g.hrvStatus === 'LOW' ? '#fda4af'
-      : (g.hrvBalLow && g.hrvAvg >= g.hrvBalLow) ? '#6ee7b7' : '#7dd3fc';
-    chips.push(`<span class="garmin-chip num">💓 HRV <strong style="color:${hrvCol};">${g.hrvAvg} ms</strong></span>`);
+    const isLow = (g.hrvBalLow && g.hrvAvg < g.hrvBalLow) || g.hrvStatus === 'LOW';
+    const isGood = g.hrvBalLow && g.hrvAvg >= g.hrvBalLow;
+    const hrvCol = isLow ? '#fda4af' : isGood ? '#6ee7b7' : '#7dd3fc';
+    const rangeTxt = (g.hrvBalLow && g.hrvBalHigh) ? `Balanced: ${g.hrvBalLow}–${g.hrvBalHigh} ms` : (g.hrvStatus || 'Overnight avg');
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Overnight HRV</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="hrv" aria-label="Explain HRV">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:${hrvCol};">${g.hrvAvg} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">ms</span></div>
+        <div class="garmin-stat-sub num">${rangeTxt}</div>
+      </div>
+    `);
   }
   if (Number.isFinite(g.rhr)) {
-    chips.push(`<span class="garmin-chip num">❤️ RHR <strong>${g.rhr} bpm</strong></span>`);
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Resting HR</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="rhr" aria-label="Explain Resting HR">?</button>
+        </div>
+        <div class="garmin-stat-val num">${g.rhr} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">bpm</span></div>
+        <div class="garmin-stat-sub">Baseline recovery HR</div>
+      </div>
+    `);
   }
   if (Number.isFinite(g.modMins) || Number.isFinite(g.vigMins)) {
-    const eq = (g.modMins || 0) + (g.vigMins || 0) * 2;
-    chips.push(`<span class="garmin-chip num">⚡ <strong>${eq}m</strong> intensity</span>`);
+    const mod = g.modMins || 0, vig = g.vigMins || 0;
+    const eq = mod + vig * 2;
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Intensity Min</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="intensity" aria-label="Explain Intensity Minutes">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:#6ee7b7;">${eq} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">eq min</span></div>
+        <div class="garmin-stat-sub num">${mod}m mod · ${vig}m vig (2×)</div>
+      </div>
+    `);
   }
 
   strip.innerHTML = `
-    <div class="garmin-chips-wrap">
-      <span style="font-size:11px;font-weight:800;color:var(--sky);letter-spacing:.04em;text-transform:uppercase;margin-right:2px;">⌚ Garmin</span>
-      ${chips.join('')}
-    </div>
+    <details class="garmin-daily-details"${wasOpen ? ' open' : ''}>
+      <summary class="garmin-daily-summary">
+        <span class="garmin-daily-left">
+          <svg class="garmin-daily-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>⌚ Garmin Watch</span>
+        </span>
+        <span class="garmin-daily-preview num">${previewParts.join(' · ')}</span>
+      </summary>
+      <div class="garmin-daily-body">
+        <div class="garmin-stat-grid">${boxes.join('')}</div>
+        <div class="garmin-tip-banner hidden" id="garminDailyTipBanner"></div>
+      </div>
+    </details>
   `;
-}
 
+  let activeTip = null;
+  const banner = document.getElementById('garminDailyTipBanner');
+  strip.querySelectorAll('[data-garmin-tip]').forEach(btn => {
+    btn.addEventListener('click', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const key = btn.dataset.garminTip;
+      if (activeTip === key) {
+        activeTip = null;
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      } else {
+        activeTip = key;
+        banner.innerHTML = GARMIN_TIPS[key] || '';
+        banner.classList.remove('hidden');
+      }
+    });
+  });
+}
 export function renderXpTab(totals) {
   const hasLogs = hasDayLogs(store.currentDate);
   const bioMet = countBioGoalsMet(totals, hasLogs);

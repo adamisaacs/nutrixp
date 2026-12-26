@@ -1908,38 +1908,108 @@
 }
 
 .garmin-daily-strip {
+  margin-bottom: 12px;
+}
+.garmin-daily-details {
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.garmin-daily-details[open] {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.garmin-daily-summary {
+  list-style: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   padding: 10px 12px;
-  margin-bottom: 12px;
-  border-radius: var(--r-md);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.08), rgba(16, 185, 129, 0.05));
+  cursor: pointer;
+  user-select: none;
 }
-.garmin-chips-wrap {
+.garmin-daily-summary::-webkit-details-marker { display: none; }
+.garmin-daily-left {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
 }
-.garmin-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(9, 12, 18, 0.65);
-  border: 1px solid var(--border);
+.garmin-daily-caret {
+  width: 14px;
+  height: 14px;
+  color: var(--text-dim);
+  transition: transform .18s ease;
+  flex-shrink: 0;
+}
+.garmin-daily-details[open] .garmin-daily-caret {
+  transform: rotate(180deg);
+}
+.garmin-daily-preview {
   font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.garmin-chip strong {
-  color: var(--text);
+.garmin-daily-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.garmin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.garmin-stat-box {
+  background: rgba(9, 12, 18, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.garmin-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.garmin-stat-label {
+  font-size: 10.5px;
   font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
 }
+.garmin-stat-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+.garmin-stat-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+.garmin-tip-banner {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(56, 189, 248, 0.08);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.garmin-tip-banner strong { color: var(--text); }
 .an-int-bar {
   height: 10px;
   border-radius: 999px;

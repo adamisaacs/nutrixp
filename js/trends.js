@@ -3,11 +3,29 @@ import {
 } from './constants.js';
 import {
   store, saveState, toDateKey, parseDateKey, shiftDateKey, fmtDateLabel,
-  fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
+  fmtTime12, fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
   getNutrientDenom, countBioGoalsMet, computeWeightEwmaSeries,
   calcAdaptiveTdee, syncSvgDimensions
 } from './store.js';
+
+let hmMetric = 'bio';
+let hmSelectedDate = null;
+let timingMetric = 'calories';
+
+document.querySelectorAll('[data-hm-metric]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    hmMetric = btn.dataset.hmMetric || 'bio';
+    renderTrendsTab();
+  });
+});
+
+document.querySelectorAll('[data-timing-metric]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    timingMetric = btn.dataset.timingMetric === 'protein' ? 'protein' : 'calories';
+    renderTrendsTab();
+  });
+});
 
 
 document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
@@ -402,6 +420,426 @@ function renderRecapsTab() {
   mvpEl.innerHTML = mvps.join('');
 }
 
+
+/* ==================== HEATMAP (7 DAYS ACROSS, VERTICAL WEEKDAYS) ==================== */
+function renderHeatmapTab() {
+  document.querySelectorAll('[data-hm-metric]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.hmMetric === hmMetric);
+  });
+
+  const todayKey = toDateKey(new Date());
+  const todayObj = parseDateKey(todayKey);
+  const dowToday = todayObj.getDay(); // 0=Sun..6=Sat
+  const endSat = shiftDateKey(todayKey, 6 - dowToday);
+  const weeks = 12;
+  const startSun = shiftDateKey(endSat, -(weeks * 7 - 1));
+
+  const calTarget = (store.state.targets.calories && store.state.targets.calories.target) ? Number(store.state.targets.calories.target) : 2500;
+  const proTarget = (store.state.targets.protein && store.state.targets.protein.target) ? Number(store.state.targets.protein.target) : 120;
+
+  const dayData = {};
+  const dowBuckets = Array.from({ length: 7 }, () => ({ count: 0, sum: 0 }));
+  let loggedCount = 0;
+  let bioSum = 0;
+
+  for (let i = 0; i < weeks * 7; i++) {
+    const dk = shiftDateKey(startSun, i);
+    const future = dk > todayKey;
+    const hasLog = !future && hasDayLogs(dk);
+    let bio = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
+    if (hasLog) {
+      loggedCount++;
+      const dt = calcDayNutrients(dk);
+      cal = dt.calories || 0;
+      pro = dt.protein || 0;
+      cost = calcDayCost(dk);
+      bio = countBioGoalsMet(dt, true);
+      bioSum += bio;
+
+      if (hmMetric === 'bio') {
+        val = bio;
+        const pct = bio / Math.max(1, SCORED_NUTRIENTS.length);
+        cls = pct >= 0.9 ? 'lvl-4' : pct >= 0.7 ? 'lvl-3' : pct >= 0.45 ? 'lvl-2' : 'lvl-1';
+        txt = String(bio);
+      } else if (hmMetric === 'calories') {
+        val = cal;
+        const pct = calTarget > 0 ? cal / calTarget : 0;
+        cls = pct > 1.18 ? 'warn-hi' : pct >= 0.92 ? 'lvl-4' : pct >= 0.75 ? 'lvl-3' : pct >= 0.5 ? 'lvl-2' : 'lvl-1';
+        txt = Math.round(pct * 100) + '%';
+      } else if (hmMetric === 'protein') {
+        val = pro;
+        const pct = proTarget > 0 ? pro / proTarget : 0;
+        cls = pct >= 1.0 ? 'sky-4' : pct >= 0.8 ? 'sky-3' : pct >= 0.55 ? 'sky-2' : 'sky-1';
+        txt = Math.round(pro) + 'g';
+      } else {
+        val = cost;
+        cls = cost >= 28 ? 'over-hi' : cost >= 18 ? 'warn-hi' : cost >= 10 ? 'lvl-3' : cost > 0 ? 'lvl-2' : 'lvl-1';
+        txt = cost > 0 ? '$' + Math.round(cost) : '$0';
+      }
+      const dow = i % 7;
+      dowBuckets[dow].count++;
+      dowBuckets[dow].sum += val;
+    }
+    dayData[dk] = { dk, future, hasLog, bio, cal, pro, cost, val, cls, txt };
+  }
+
+  // Render 12 rows (Sun -> Sat columns)
+  const rowsHtml = [];
+  for (let w = 0; w < weeks; w++) {
+    const wkStart = shiftDateKey(startSun, w * 7);
+    const wkLbl = parseDateKey(wkStart).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    let cells = `<div class="hm-wk-lbl num">${wkLbl}</div>`;
+    for (let d = 0; d < 7; d++) {
+      const dk = shiftDateKey(wkStart, d);
+      const c = dayData[dk];
+      const extra = (c.future ? ' future' : '') + (dk === todayKey ? ' today-ring' : '') + (dk === hmSelectedDate ? ' selected' : '');
+      cells += `<button type="button" class="hm-cell ${c.cls}${extra} num" data-hm-day="${dk}" title="${dk}">${c.hasLog ? c.txt : ''}</button>`;
+    }
+    rowsHtml.push(`<div class="hm-week-row">${cells}</div>`);
+  }
+  document.getElementById('hmGridRows').innerHTML = rowsHtml.join('');
+
+  // Legend
+  const legendEl = document.getElementById('hmLegend');
+  if (hmMetric === 'protein') {
+    legendEl.innerHTML = '<span>Less</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq sky-1"></span><span class="hm-leg-sq sky-2"></span><span class="hm-leg-sq sky-3"></span><span class="hm-leg-sq sky-4"></span><span>Goal Hit</span>';
+  } else if (hmMetric === 'spend') {
+    legendEl.innerHTML = '<span>$0</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span>High $</span>';
+  } else {
+    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Goal Hit</span>';
+  }
+
+  // Click handler for inspecting any day square
+  const detailBar = document.getElementById('hmDetailBar');
+  const showDetail = dk => {
+    const c = dayData[dk];
+    if (!c || c.future) { detailBar.classList.add('hidden'); return; }
+    hmSelectedDate = dk;
+    document.querySelectorAll('.hm-cell').forEach(el => el.classList.toggle('selected', el.dataset.hmDay === dk));
+    const dStr = parseDateKey(dk).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    if (!c.hasLog) {
+      detailBar.innerHTML = `<strong>${dStr}</strong><span style="color:var(--text-dim);">No food entries logged</span>`;
+    } else {
+      detailBar.innerHTML = `
+        <strong>${dStr}</strong>
+        <span class="num" style="color:#6ee7b7;">Bio: ${c.bio}/${SCORED_NUTRIENTS.length}</span>
+        <span class="num">Cal: ${fmtVal(c.cal, 0)} kcal</span>
+        <span class="num" style="color:#7dd3fc;">Pro: ${fmtVal(c.pro, 0)}g</span>
+        <span class="num" style="color:#fcd34d;">Spend: ${fmtMoney(c.cost)}</span>
+      `;
+    }
+    detailBar.classList.remove('hidden');
+  };
+  document.querySelectorAll('[data-hm-day]').forEach(btn => {
+    btn.addEventListener('click', () => showDetail(btn.dataset.hmDay));
+  });
+  if (hmSelectedDate && dayData[hmSelectedDate]) showDetail(hmSelectedDate);
+
+  // Day-of-week averages (Sun..Sat)
+  const DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const avgs = dowBuckets.map((b, i) => ({ name: DOW_NAMES[i], count: b.count, avg: b.count > 0 ? b.sum / b.count : 0 }));
+  const maxAvg = Math.max(1, ...avgs.map(a => a.avg));
+  const withLogs = avgs.filter(a => a.count > 0);
+  const bestDow = withLogs.length ? [...withLogs].sort((a, b) => hmMetric === 'spend' ? a.avg - b.avg : b.avg - a.avg)[0] : null;
+  const worstDow = withLogs.length >= 2 ? [...withLogs].sort((a, b) => hmMetric === 'spend' ? b.avg - a.avg : a.avg - b.avg)[0] : null;
+
+  const fmtDow = v => {
+    if (hmMetric === 'bio') return v.toFixed(1);
+    if (hmMetric === 'calories') return fmtVal(v, 0);
+    if (hmMetric === 'protein') return `${fmtVal(v, 0)}g`;
+    return fmtMoney(v);
+  };
+
+  document.getElementById('hmStatsGrid').innerHTML = `
+    <div class="stat-tile"><div class="stat-label">Logged (12 Wks)</div><div class="stat-val num">${loggedCount} / 84d</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num" style="color:var(--emerald);">${loggedCount ? (bioSum / loggedCount).toFixed(1) : '—'} / ${SCORED_NUTRIENTS.length}</div></div>
+    <div class="stat-tile"><div class="stat-label">Strongest Day</div><div class="stat-val num" style="color:var(--sky);">${bestDow ? `${bestDow.name} (${fmtDow(bestDow.avg)})` : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Weakest Day</div><div class="stat-val num" style="color:#fcd34d;">${worstDow ? `${worstDow.name} (${fmtDow(worstDow.avg)})` : '—'}</div></div>
+  `;
+
+  document.getElementById('hmDowBars').innerHTML = avgs.map(a => {
+    const hPct = a.count > 0 ? Math.max(8, Math.round((a.avg / maxAvg) * 100)) : 0;
+    const barBg = hmMetric === 'protein'
+      ? 'linear-gradient(180deg, #38bdf8, #0284c7)'
+      : hmMetric === 'spend'
+        ? 'linear-gradient(180deg, #fbbf24, #d97706)'
+        : 'linear-gradient(180deg, #34d399, #059669)';
+    return `
+      <div class="dow-col">
+        <div class="dow-bar-val num">${a.count > 0 ? fmtDow(a.avg) : '—'}</div>
+        <div class="dow-bar-track"><div class="dow-bar-fill" style="height:${hPct}%;background:${barBg};"></div></div>
+        <div class="dow-bar-lbl">${a.name}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ==================== MEAL TIMING (14-DAY RUNNING AVERAGE) ==================== */
+function parseTimeToMins(hhmm) {
+  if (!hhmm || !hhmm.includes(':')) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+function fmtMinsTo12(mins) {
+  if (!Number.isFinite(mins)) return '—';
+  const clamped = ((Math.round(mins) % 1440) + 1440) % 1440;
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+function renderTimingTab() {
+  document.querySelectorAll('[data-timing-metric]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.timingMetric === timingMetric);
+  });
+
+  const days = [];
+  const buckets = Array.from({ length: 12 }, (_, idx) => ({ hourStart: idx * 2, calSum: 0, proSum: 0 }));
+  let firstSum = 0, lastSum = 0, windowSum = 0, loggedDays = 0;
+  let morningCal = 0, afternoonCal = 0, eveningCal = 0, lateCal = 0, totalCalAll = 0;
+  let morningPro = 0, afternoonPro = 0, eveningPro = 0, totalProAll = 0;
+  let totalPulses25g = 0;
+
+  for (let i = 13; i >= 0; i--) {
+    const dk = shiftDateKey(store.currentDate, -i);
+    const entries = getDayEntries(dk);
+    const short = parseDateKey(dk).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const timed = [];
+    for (const e of entries) {
+      const mins = parseTimeToMins(e.timestamp);
+      if (mins === null) continue;
+      const q = normalizeQty(e.qty) || 1;
+      const fn = getEntryNutrients(e);
+      const cal = (fn.calories || 0) * q;
+      const pro = (fn.protein || 0) * q;
+      const name = e.snapshot?.name || (store.state.foods.find(f => f.id === e.foodId)?.name) || 'Meal';
+      timed.push({ mins, cal, pro, name, ts: e.timestamp });
+    }
+    timed.sort((a, b) => a.mins - b.mins);
+
+    if (timed.length > 0) {
+      loggedDays++;
+      const firstM = timed[0].mins;
+      const lastM = timed[timed.length - 1].mins;
+      firstSum += firstM;
+      lastSum += lastM;
+      windowSum += Math.max(0, lastM - firstM);
+
+      // Group entries within 60 mins into meal "pulses" to count 25g+ protein pulses
+      const pulses = [];
+      for (const item of timed) {
+        const bIdx = Math.min(11, Math.floor(item.mins / 120));
+        buckets[bIdx].calSum += item.cal;
+        buckets[bIdx].proSum += item.pro;
+        totalCalAll += item.cal;
+        totalProAll += item.pro;
+        if (item.mins < 720) { morningCal += item.cal; morningPro += item.pro; }
+        else if (item.mins < 1080) { afternoonCal += item.cal; afternoonPro += item.pro; }
+        else { eveningCal += item.cal; eveningPro += item.pro; }
+        if (item.mins >= 1200) lateCal += item.cal;
+
+        if (!pulses.length || item.mins - pulses[pulses.length - 1].end > 60) {
+          pulses.push({ start: item.mins, end: item.mins, pro: item.pro });
+        } else {
+          pulses[pulses.length - 1].end = item.mins;
+          pulses[pulses.length - 1].pro += item.pro;
+        }
+      }
+      totalPulses25g += pulses.filter(p => p.pro >= 25).length;
+      days.push({ dk, short, timed, firstM, lastM });
+    } else {
+      days.push({ dk, short, timed: [], firstM: null, lastM: null });
+    }
+  }
+
+  document.getElementById('timingDaysPill').textContent = `${loggedDays} / 14 days`;
+  const emptyEl = document.getElementById('timingEmptyNote');
+  const winSvg = document.getElementById('timingWindowSvg');
+  const curveSvg = document.getElementById('timingCurveSvg');
+  const statsEl = document.getElementById('timingStatsGrid');
+  const insightsEl = document.getElementById('timingInsights');
+
+  if (loggedDays === 0) {
+    statsEl.innerHTML = '';
+    insightsEl.innerHTML = '';
+    winSvg.innerHTML = '';
+    curveSvg.innerHTML = '';
+    emptyEl.textContent = 'No timestamped food entries in the past 14 days yet. Log foods to see your running eating window, 24-hour intake curve, and protein spacing.';
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+
+  const avgFirst = firstSum / loggedDays;
+  const avgLast = lastSum / loggedDays;
+  const avgWinHrs = (windowSum / loggedDays) / 60;
+  const overnightFastHrs = Math.max(0, 24 - avgWinHrs);
+  const evePct = totalCalAll > 0 ? Math.round((eveningCal / totalCalAll) * 100) : 0;
+  const avgPulses = totalPulses25g / loggedDays;
+
+  statsEl.innerHTML = `
+    <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">${fmtMinsTo12(avgFirst)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">${fmtMinsTo12(avgLast)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">${avgWinHrs.toFixed(1)} hrs</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">~${overnightFastHrs.toFixed(1)}h overnight fast</div></div>
+    <div class="stat-tile"><div class="stat-label">After 6 PM Share</div><div class="stat-val num" style="color:${evePct > 50 ? '#fcd34d' : 'var(--text)'};">${evePct}%</div><div style="font-size:10.5px;color:var(--text-dim);">of daily calories</div></div>
+  `;
+
+  // Chart 1: 14-Day Eating Window Timeline (5 AM = 300m to 12 AM = 1440m)
+  const winShell = document.getElementById('timingWindowShell');
+  const { W: W1, H: H1 } = syncSvgDimensions(winSvg, winShell, 800, 250);
+  const padL = 54, padR = 16, padT = 16, padB = 26;
+  const innerW = Math.max(120, W1 - padL - padR);
+  const innerH = Math.max(100, H1 - padT - padB);
+  const minM = 300, maxM = 1440;
+  const xAtM = m => padL + (Math.min(maxM, Math.max(minM, m)) - minM) / (maxM - minM) * innerW;
+  const rowH = innerH / 14;
+
+  let grid1 = '';
+  [360, 540, 720, 900, 1080, 1260, 1440].forEach(m => {
+    const x = xAtM(m);
+    const hr = m / 60;
+    const lbl = hr === 24 ? '12a' : hr === 12 ? '12p' : hr > 12 ? `${hr - 12}p` : `${hr}a`;
+    grid1 += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H1 - padB}" stroke="#1e293b" stroke-width="1"/>
+      <text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="#64748b" font-size="10">${lbl}</text>`;
+  });
+
+  const avgFirstX = xAtM(avgFirst);
+  const avgLastX = xAtM(avgLast);
+  const avgLines = `
+    <line x1="${avgFirstX.toFixed(1)}" y1="${padT}" x2="${avgFirstX.toFixed(1)}" y2="${H1 - padB}" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <line x1="${avgLastX.toFixed(1)}" y1="${padT}" x2="${avgLastX.toFixed(1)}" y2="${H1 - padB}" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="4 3"/>
+  `;
+
+  const rowsSvg = days.map((d, idx) => {
+    const cy = padT + idx * rowH + rowH / 2;
+    const showLbl = idx % 2 === 0 || idx === 13;
+    const lbl = showLbl ? `<text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9.5">${d.short}</text>` : '';
+    if (!d.timed.length) return lbl;
+    const x1 = xAtM(d.firstM);
+    const x2 = Math.max(x1 + 3, xAtM(d.lastM));
+    const dots = d.timed.map(item => {
+      const r = Math.min(5.5, Math.max(2.4, Math.sqrt(Math.max(10, item.cal) / 55)));
+      return `<circle cx="${xAtM(item.mins).toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#34d399" stroke="#090c12" stroke-width="1"/>`;
+    }).join('');
+    return `
+      <g class="tm-row" data-tm-idx="${idx}" style="cursor:pointer;">
+        ${lbl}
+        <rect x="${padL}" y="${(cy - rowH / 2).toFixed(1)}" width="${innerW}" height="${rowH.toFixed(1)}" fill="transparent"/>
+        <line x1="${x1.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="rgba(16,185,129,0.55)" stroke-width="4" stroke-linecap="round"/>
+        ${dots}
+      </g>
+    `;
+  }).join('');
+
+  winSvg.innerHTML = grid1 + avgLines + rowsSvg;
+  const winTip = document.getElementById('timingWindowTooltip');
+  winSvg.querySelectorAll('.tm-row').forEach(g => {
+    const show = () => {
+      const d = days[parseInt(g.dataset.tmIdx, 10)];
+      const hrs = ((d.lastM - d.firstM) / 60).toFixed(1);
+      winTip.innerHTML = `
+        <div style="font-weight:700;">${d.short} (${d.timed.length} entries)</div>
+        <div class="num" style="color:#7dd3fc;">First: ${fmtMinsTo12(d.firstM)}</div>
+        <div class="num" style="color:#fcd34d;">Last: ${fmtMinsTo12(d.lastM)}</div>
+        <div class="num" style="color:#6ee7b7;">Window: ${hrs} hrs</div>
+      `;
+      winTip.style.left = `${Math.min(Math.max(8, xAtM((d.firstM + d.lastM) / 2) - 70), Math.max(8, W1 - 170))}px`;
+      winTip.style.top = '8px';
+      winTip.classList.add('visible');
+    };
+    g.addEventListener('mouseenter', show);
+    g.addEventListener('click', show);
+    g.addEventListener('mouseleave', () => winTip.classList.remove('visible'));
+  });
+
+  // Chart 2: 14-Day Avg Intake by 2-Hour Block
+  const isPro = timingMetric === 'protein';
+  document.getElementById('timingCurveTitle').textContent = `14-Day Avg ${isPro ? 'Protein (g)' : 'Calories (kcal)'} by Time of Day`;
+  const curveShell = document.getElementById('timingCurveShell');
+  const { W: W2, H: H2 } = syncSvgDimensions(curveSvg, curveShell, 800, 200);
+  const pL = 44, pR = 14, pT = 16, pB = 26;
+  const cW = Math.max(120, W2 - pL - pR);
+  const cH = Math.max(80, H2 - pT - pB);
+
+  const bAvgs = buckets.map(b => ({
+    hr: b.hourStart,
+    val: (isPro ? b.proSum : b.calSum) / loggedDays
+  }));
+  const maxB = Math.max(10, ...bAvgs.map(b => b.val));
+  const colW = cW / 12;
+
+  let grid2 = '';
+  for (let s = 0; s <= 3; s++) {
+    const v = (maxB / 3) * s;
+    const y = pT + cH - (v / maxB) * cH;
+    grid2 += `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W2 - pR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/>
+      <text x="${pL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10">${Math.round(v)}</text>`;
+  }
+
+  const bars2 = bAvgs.map((b, i) => {
+    const x = pL + i * colW + 3;
+    const bw = Math.max(8, colW - 6);
+    const bh = (b.val / maxB) * cH;
+    const y = pT + cH - bh;
+    const lbl = b.hr === 0 ? '12a' : b.hr === 12 ? '12p' : b.hr > 12 ? `${b.hr - 12}p` : `${b.hr}a`;
+    const fill = isPro ? '#38bdf8' : '#10b981';
+    return `
+      <g class="tm-bar" data-b-idx="${i}" style="cursor:pointer;">
+        <rect x="${x.toFixed(1)}" y="${pT}" width="${bw.toFixed(1)}" height="${cH}" fill="transparent"/>
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" rx="4" fill="${fill}" fill-opacity="${b.val > 0 ? '0.82' : '0.12'}"/>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="#64748b" font-size="9.5">${lbl}</text>
+      </g>
+    `;
+  }).join('');
+
+  curveSvg.innerHTML = grid2 + bars2;
+  const cTip = document.getElementById('timingCurveTooltip');
+  curveSvg.querySelectorAll('.tm-bar').forEach(g => {
+    const show = () => {
+      const b = bAvgs[parseInt(g.dataset.bIdx, 10)];
+      const h1 = fmtMinsTo12(b.hr * 60).replace(':00 ', '');
+      const h2 = fmtMinsTo12(((b.hr + 2) % 24) * 60).replace(':00 ', '');
+      cTip.innerHTML = `<div style="font-weight:700;">${h1} – ${h2}</div><div class="num" style="color:${isPro ? '#7dd3fc' : '#6ee7b7'};font-weight:700;">Avg ${fmtVal(b.val, isPro ? 1 : 0)} ${isPro ? 'g protein' : 'kcal'}</div>`;
+      const cx = pL + (parseInt(g.dataset.bIdx, 10) + 0.5) * colW;
+      cTip.style.left = `${Math.min(Math.max(8, cx - 64), Math.max(8, W2 - 150))}px`;
+      cTip.style.top = '8px';
+      cTip.classList.add('visible');
+    };
+    g.addEventListener('mouseenter', show);
+    g.addEventListener('click', show);
+    g.addEventListener('mouseleave', () => cTip.classList.remove('visible'));
+  });
+
+  // Practical Insights explaining what the timing data actually shows
+  const mPct = totalCalAll > 0 ? Math.round((morningCal / totalCalAll) * 100) : 0;
+  const aPct = totalCalAll > 0 ? Math.round((afternoonCal / totalCalAll) * 100) : 0;
+  const latePct = totalCalAll > 0 ? Math.round((lateCal / totalCalAll) * 100) : 0;
+
+  const pulseNote = avgPulses >= 3
+    ? `Averaging <strong>${avgPulses.toFixed(1)} solid protein pulses/day</strong> (≥25g each) — great spacing for muscle recovery.`
+    : `Averaging <strong>${avgPulses.toFixed(1)} protein pulses/day</strong> (≥25g each). Adding one earlier 25–35g meal helps spread muscle protein synthesis instead of cramming it late.`;
+
+  const sleepNote = avgLast >= 1290 || latePct >= 25
+    ? `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% of cals after 8 PM) — pulling dinner 60 min earlier often improves overnight recovery.`
+    : `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% after 8 PM) — solid pre-sleep digestion buffer.`;
+
+  insightsEl.innerHTML = `
+    <div class="timing-insight-card">
+      <div class="timing-insight-title">Protein Spacing</div>
+      <div class="timing-insight-body">${pulseNote}</div>
+    </div>
+    <div class="timing-insight-card">
+      <div class="timing-insight-title">Morning / Midday / Evening</div>
+      <div class="timing-insight-body">Calories split <strong>${mPct}%</strong> morning · <strong>${aPct}%</strong> afternoon · <strong>${evePct}%</strong> evening (6 PM+).</div>
+    </div>
+    <div class="timing-insight-card">
+      <div class="timing-insight-title">Sleep &amp; Cutoff Buffer</div>
+      <div class="timing-insight-body">${sleepNote}</div>
+    </div>
+  `;
+}
+
 export function renderTrendsTab() {
   document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
     const on = btn.dataset.trendsSubtab === store.trendsSubTab;
@@ -410,10 +848,20 @@ export function renderTrendsTab() {
   });
   document.getElementById('trendsSubFood').classList.toggle('hidden', store.trendsSubTab !== 'food');
   document.getElementById('trendsSubWeight').classList.toggle('hidden', store.trendsSubTab !== 'weight');
+  document.getElementById('trendsSubHeatmap').classList.toggle('hidden', store.trendsSubTab !== 'heatmap');
+  document.getElementById('trendsSubTiming').classList.toggle('hidden', store.trendsSubTab !== 'timing');
   document.getElementById('trendsSubRecaps').classList.toggle('hidden', store.trendsSubTab !== 'recaps');
 
   if (store.trendsSubTab === 'weight') {
     renderWeightTrendChart();
+    return;
+  }
+  if (store.trendsSubTab === 'heatmap') {
+    renderHeatmapTab();
+    return;
+  }
+  if (store.trendsSubTab === 'timing') {
+    renderTimingTab();
     return;
   }
   if (store.trendsSubTab === 'recaps') {

@@ -387,9 +387,11 @@
 
   <!-- TAB 3: TRENDS (3 Sub-Tabs: Food Trends · Weight & Body · Recaps) -->
   <section class="tab-panel" id="tab-trends" role="tabpanel">
-    <div class="subtab-bar" role="tablist" aria-label="Trends views">
-      <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-trends-subtab="food">Food Trends</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="weight">Weight &amp; Body</button>
+    <div class="subtab-bar subtab-scroll" role="tablist" aria-label="Trends views">
+      <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-trends-subtab="food">Food</button>
+      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="weight">Weight</button>
+      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="heatmap">Heatmap</button>
+      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="timing">Timing</button>
       <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="recaps">Recaps</button>
     </div>
 
@@ -479,6 +481,87 @@
         <div class="trends-stats" id="recapStatsGrid"></div>
         <div class="recap-mvp-grid" id="recapMvpGrid"></div>
         <div class="trends-empty-note hidden" id="recapEmptyNote"></div>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 3D: CONSISTENCY HEATMAP (7 DAYS ACROSS, VERTICAL WEEKDAYS) -->
+    <div id="trendsSubHeatmap" class="hidden">
+      <div class="trends-card">
+        <div class="trends-head">
+          <div>
+            <div style="font-size:15px;font-weight:800;">12-Week Consistency Heatmap</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">7 days across (Sun–Sat) so weekday vs. weekend patterns pop out vertically</div>
+          </div>
+          <div class="trends-controls">
+            <div class="seg-group" role="group" aria-label="Heatmap metric">
+              <button type="button" class="seg-btn active" data-hm-metric="bio">Bio Score</button>
+              <button type="button" class="seg-btn" data-hm-metric="calories">Calories</button>
+              <button type="button" class="seg-btn" data-hm-metric="protein">Protein</button>
+              <button type="button" class="seg-btn" data-hm-metric="spend">Spend</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="trends-stats" id="hmStatsGrid"></div>
+
+        <div class="hm-wrap">
+          <div class="hm-dow-head">
+            <span></span>
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div class="hm-rows" id="hmGridRows"></div>
+          <div class="hm-legend" id="hmLegend"></div>
+          <div class="hm-detail-bar hidden" id="hmDetailBar"></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:8px;">Day-of-Week Averages (Logged Days)</div>
+          <div class="dow-bars" id="hmDowBars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-TAB 3E: MEAL TIMING (14-DAY RUNNING AVERAGE) -->
+    <div id="trendsSubTiming" class="hidden">
+      <div class="trends-card">
+        <div class="trends-head">
+          <div>
+            <div style="font-size:15px;font-weight:800;">Meal Timing &amp; Eating Window (14-Day Running Avg)</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Built from your entry timestamps — shows circadian consistency, protein spacing &amp; late-night drift</div>
+          </div>
+          <div class="trends-controls">
+            <div class="seg-group" role="group" aria-label="Timing metric">
+              <button type="button" class="seg-btn active" data-timing-metric="calories">Calories</button>
+              <button type="button" class="seg-btn" data-timing-metric="protein">Protein</button>
+            </div>
+            <span class="count-pill num" id="timingDaysPill">0 / 14 days</span>
+          </div>
+        </div>
+
+        <div class="trends-stats" id="timingStatsGrid"></div>
+
+        <div style="margin-top:12px;">
+          <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:6px;">
+            14-Day Eating Windows <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted);">(dashed lines = 14d avg first &amp; last bite)</span>
+          </div>
+          <div class="chart-shell" id="timingWindowShell" style="height:250px;">
+            <svg id="timingWindowSvg"></svg>
+            <div class="chart-tooltip" id="timingWindowTooltip"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:6px;" id="timingCurveTitle">
+            14-Day Avg Intake by Time of Day
+          </div>
+          <div class="chart-shell" id="timingCurveShell" style="height:200px;">
+            <svg id="timingCurveSvg"></svg>
+            <div class="chart-tooltip" id="timingCurveTooltip"></div>
+          </div>
+        </div>
+
+        <div class="timing-insights" id="timingInsights"></div>
+        <div class="trends-empty-note hidden" id="timingEmptyNote"></div>
       </div>
     </div>
   </section>

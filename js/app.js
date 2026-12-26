@@ -98,7 +98,7 @@ function handleChartResize() {
 }
 if (typeof ResizeObserver !== 'undefined') {
   const chartRO = new ResizeObserver(handleChartResize);
-  ['chartShell', 'weightChartShell', 'spendChartShell'].forEach(id => {
+  ['chartShell', 'weightChartShell', 'timingWindowShell', 'timingCurveShell', 'spendChartShell'].forEach(id => {
     const el = document.getElementById(id);
     if (el) chartRO.observe(el);
   });

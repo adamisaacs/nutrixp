@@ -51,6 +51,11 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
           Foods
         </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="pantry">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          Pantry
+          <span class="pantry-nav-badge num hidden" id="pantryTabBadge"></span>
+        </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
           Daily
@@ -306,6 +311,49 @@
         <button type="button" class="btn btn-primary" id="ingLibAddBtn" style="height:34px;font-size:12px;">+ Add Ingredient</button>
       </div>
       <div class="inglib-grid" id="ingLibGrid"></div>
+    </div>
+  </section>
+
+
+  <!-- TAB: PANTRY & SHOPPING LIST -->
+  <section class="tab-panel" id="tab-pantry" role="tabpanel">
+    <div class="subtab-bar" role="tablist" aria-label="Pantry view">
+      <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-pantry-subtab="stock">
+        In Stock <span class="count-pill num" id="pantryStockCountPill">0</span>
+      </button>
+      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-pantry-subtab="shop">
+        Shopping List <span class="count-pill num" id="pantryShopCountPill">0</span>
+      </button>
+    </div>
+
+    <div id="pantryStockView">
+      <div class="pantry-toolbar">
+        <input class="xp-search" id="pantrySearchInput" placeholder="Search pantry ingredients..." aria-label="Search pantry ingredients" />
+        <div class="pantry-filter-group">
+          <button type="button" class="pantry-filter-btn active" data-pantry-filter="all">All</button>
+          <button type="button" class="pantry-filter-btn" data-pantry-filter="low" id="pantryLowFilterBtn">Low (0)</button>
+        </div>
+      </div>
+      <div class="pantry-grid" id="pantryStockGrid"></div>
+    </div>
+
+    <div id="pantryShopView" class="hidden">
+      <div class="shop-summary-bar">
+        <div>
+          <div class="shop-summary-label">Estimated Trip Total</div>
+          <div class="shop-summary-sub num" id="shopEstCountText">0 items</div>
+        </div>
+        <div class="shop-summary-total num" id="shopEstTotalPill">$0.00</div>
+      </div>
+
+      <form class="shop-add-form" id="addCustomShopForm">
+        <input class="shop-add-name" id="customShopName" type="text" placeholder="Add one-off item (paper towels, soap...)" aria-label="Custom shopping item name" required />
+        <input class="shop-add-qty num" id="customShopQty" type="number" min="1" step="1" value="1" aria-label="Quantity" title="Quantity" />
+        <input class="shop-add-price num" id="customShopPrice" type="number" min="0" step="0.01" placeholder="$" aria-label="Estimated price" title="Estimated price" />
+        <button type="submit" class="btn btn-primary" style="height:34px;font-size:12px;padding:0 12px;flex-shrink:0;">+ Add</button>
+      </form>
+
+      <div class="shop-list" id="pantryShopList"></div>
     </div>
   </section>
 
@@ -676,7 +724,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card" >
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.5.0</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.6.0</span></div>
         <span class="count-pill num" id="garminSyncStatusPill">Garmin not configured</span>
       </div>
 

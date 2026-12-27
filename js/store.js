@@ -10,6 +10,7 @@ export const store = {
   currentDate: null,
   activeTab: 'profile',
   foodsSubTab: 'foods',
+  pantrySubTab: 'stock',
   trendsSubTab: 'food',
   wtChartRange: 90,
   recapMode: 'week',
@@ -66,8 +67,9 @@ export function freshState() {
     profile: defaultProfile(),
     days: {},
     weightLogs: [],
+    shoppingList: [],
     settings: defaultSettings(),
-    ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true, spendValMetric: 'protein', spendValSrc: 'foods' }
+    ui: { xpCompact: false, trendsRange: 7, foodSort: 'alpha-asc', logSectionOpen: true, foodsSectionOpen: true, pantrySubTab: 'stock', spendValMetric: 'protein', spendValSrc: 'foods' }
   };
 }
 export function loadState() {
@@ -395,7 +397,13 @@ export function normalizeImportedData(rawObj) {
   const mergedIngredients = incomingIngs.map(ing => ({
     ...ing,
     servingsPerContainer: ing.servingsPerContainer ?? null,
-    containerCost: ing.containerCost ?? null
+    containerCost: ing.containerCost ?? null,
+    pantryServings: Number.isFinite(Number(ing.pantryServings))
+      ? Math.max(0, Math.round(Number(ing.pantryServings) * 100) / 100)
+      : 0,
+    pantryLowThreshold: Number.isFinite(Number(ing.pantryLowThreshold))
+      ? Math.max(0, Math.round(Number(ing.pantryLowThreshold) * 100) / 100)
+      : 2
   }));
   const normalizedDays = {};
   if (p.days && typeof p.days === 'object') {
@@ -425,6 +433,22 @@ export function normalizeImportedData(rawObj) {
           })
           .filter(w => w.weight || w.waist || w.neck)
           .sort((a, b) => a.date.localeCompare(b.date))
+      : [],
+    shoppingList: Array.isArray(p.shoppingList)
+      ? p.shoppingList
+          .filter(x => x && typeof x === 'object' && (x.type === 'ing' || x.type === 'custom'))
+          .map(x => ({
+            id: x.id || uid('shop'),
+            type: x.type,
+            ingId: x.ingId || null,
+            name: x.name || '',
+            containers: Math.max(1, Math.round(Number(x.containers) || 1)),
+            estPrice: (x.estPrice !== null && x.estPrice !== undefined && Number.isFinite(Number(x.estPrice)))
+              ? Math.max(0, Math.round(Number(x.estPrice) * 100) / 100)
+              : null,
+            autoAdded: !!x.autoAdded,
+            addedAt: x.addedAt || new Date().toISOString()
+          }))
       : [],
     settings: { ...base.settings, ...(p.settings || {}) },
     ui: { ...base.ui, ...(p.ui || {}) }
@@ -585,18 +609,41 @@ let confirmCb = null;
 
 // Toast & Confirm
 export const confirmBackdrop = document.getElementById('confirmModalBackdrop');
-export function toast(msg) {
+export function toast(msg, opts = null) {
   const w = document.getElementById('toastWrap');
+  if (!w) return;
   const el = document.createElement('div');
   el.className = 'toast';
-  el.textContent = msg;
-  w.appendChild(el);
-  setTimeout(() => {
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
     el.style.transition = 'opacity .22s ease, transform .22s ease';
     el.style.opacity = '0';
     el.style.transform = 'translateY(6px)';
-    setTimeout(() => el.remove(), 230);
-  }, 1850);
+    setTimeout(() => { if (el.remove) el.remove(); }, 230);
+  };
+  if (opts && opts.undoLabel && typeof opts.onUndo === 'function') {
+    el.classList.add('toast-with-action');
+    const txt = document.createElement('span');
+    txt.textContent = msg;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-undo-btn';
+    btn.textContent = opts.undoLabel;
+    btn.addEventListener('click', () => {
+      dismiss();
+      opts.onUndo();
+    });
+    el.appendChild(txt);
+    el.appendChild(btn);
+    w.appendChild(el);
+    setTimeout(dismiss, 4500);
+  } else {
+    el.textContent = msg;
+    w.appendChild(el);
+    setTimeout(dismiss, 1850);
+  }
 }
 export function openConfirm(title, msg, cb) {
   document.getElementById('confirmTitle').textContent = title;
@@ -844,3 +891,81 @@ export async function syncGarminData(daysOverride = null) {
 // Initialize persisted state and currentDate
 store.state = loadState();
 store.currentDate = toDateKey(new Date());
+
+
+// ==================== PANTRY & SHOPPING LIST ENGINE (v0.6.0) ====================
+function roundPantry(n) {
+  return Math.max(0, Math.round((Number(n) || 0) * 100) / 100);
+}
+
+export function syncLowStockToShoppingList(ingId) {
+  const ing = getIngredient(ingId);
+  if (!ing) return false;
+  const srv = Number(ing.pantryServings) || 0;
+  const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
+  if (srv > thresh) return false;
+  if (!Array.isArray(store.state.shoppingList)) store.state.shoppingList = [];
+  if (store.state.shoppingList.some(x => x.type === 'ing' && x.ingId === ing.id)) return false;
+  store.state.shoppingList.push({
+    id: uid('shop'),
+    type: 'ing',
+    ingId: ing.id,
+    containers: 1,
+    autoAdded: true,
+    addedAt: new Date().toISOString()
+  });
+  return true;
+}
+
+export function adjustIngredientPantry(ingId, deltaServings, autoSync = true) {
+  const ing = getIngredient(ingId);
+  if (!ing) return;
+  const cur = Number(ing.pantryServings) || 0;
+  ing.pantryServings = roundPantry(cur + (Number(deltaServings) || 0));
+  if (autoSync) syncLowStockToShoppingList(ing.id);
+}
+
+// qtyDelta > 0 consumes from pantry; qtyDelta < 0 refunds back to pantry
+export function applyEntryPantryDelta(entry, qtyDelta) {
+  if (!entry || !entry.foodId || !Number.isFinite(qtyDelta) || qtyDelta === 0) return;
+  const food = store.state.foods.find(f => f.id === entry.foodId);
+  if (!food || !Array.isArray(food.items)) return;
+  for (const it of food.items) {
+    const ing = getIngredient(it.ingId);
+    if (!ing) continue;
+    const srv = calcItemServings(ing, it.amount, it.unit) * qtyDelta;
+    if (srv !== 0) {
+      adjustIngredientPantry(ing.id, -srv, qtyDelta > 0);
+    }
+  }
+}
+
+export function restockIngredient(ingId, containers = 1, newContainerCost = null) {
+  const ing = getIngredient(ingId);
+  if (!ing) return 0;
+  const qty = Math.max(1, Math.round(Number(containers) || 1));
+  const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 1;
+  const addSrv = roundPantry(qty * spc);
+  ing.pantryServings = roundPantry((Number(ing.pantryServings) || 0) + addSrv);
+  if (newContainerCost !== null && Number.isFinite(Number(newContainerCost)) && Number(newContainerCost) >= 0) {
+    ing.containerCost = Math.round(Number(newContainerCost) * 100) / 100;
+  }
+  return addSrv;
+}
+
+export function getFoodPantryStatus(food) {
+  if (!food || !Array.isArray(food.items) || food.items.length === 0) {
+    return { inStock: false, hasItems: false, missing: [] };
+  }
+  const missing = [];
+  for (const it of food.items) {
+    const ing = getIngredient(it.ingId);
+    if (!ing) continue;
+    const need = calcItemServings(ing, it.amount, it.unit);
+    const have = Number(ing.pantryServings) || 0;
+    if (have + 1e-6 < need || have <= 0) {
+      if (!missing.includes(ing.name)) missing.push(ing.name);
+    }
+  }
+  return { inStock: missing.length === 0, hasItems: true, missing };
+}

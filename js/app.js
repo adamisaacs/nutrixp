@@ -15,6 +15,7 @@ import { renderTrendsTab } from './trends.js';
 import { renderSpendingTab } from './spending.js';
 import { renderAchievementsTab } from './achievements.js';
 import { syncSettingsInputs, renderSettingsStatus } from './settings.js';
+import { renderPantryTab, updatePantryTabBadge } from './pantry.js';
 
 function render(syncInputs = false) {
   const today = toDateKey(new Date());
@@ -25,6 +26,7 @@ function render(syncInputs = false) {
   document.getElementById('topCalPill').textContent = `${fmtVal(totals.calories, 0)} kcal`;
   const topSyncBtn = document.getElementById('topGarminSyncBtn');
   if (topSyncBtn) topSyncBtn.classList.toggle('hidden', !(store.state?.settings?.garminWorkerUrl));
+  updatePantryTabBadge();
 
   if (store.activeTab === 'profile') {
     if (syncInputs) syncProfileInputs();
@@ -36,6 +38,8 @@ function render(syncInputs = false) {
     renderSettingsStatus();
   } else if (store.activeTab === 'foods') {
     renderFoodsTab();
+  } else if (store.activeTab === 'pantry') {
+    renderPantryTab();
   } else if (store.activeTab === 'xp') {
     renderXpTab(totals);
   } else if (store.activeTab === 'trends') {
@@ -48,7 +52,7 @@ function render(syncInputs = false) {
 store.render = render;
 
 // 7-Tab switching + < > side arrows + horizontal swipe
-const TAB_ORDER = ['profile', 'foods', 'xp', 'trends', 'spending', 'achievements', 'settings'];
+const TAB_ORDER = ['profile', 'foods', 'pantry', 'xp', 'trends', 'spending', 'achievements', 'settings'];
 
 function updateTabArrows() {
   const idx = TAB_ORDER.indexOf(store.activeTab);

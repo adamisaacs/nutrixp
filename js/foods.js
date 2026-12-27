@@ -8,6 +8,7 @@ import {
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
   createEntrySnapshot, getEntryDisplay, getEntryNutrients, getEntryCost,
   hasDayLogs, calcDayNutrients, getEffectiveTarget, evaluateStatus, countBioGoalsMet,
+  applyEntryPantryDelta, getFoodPantryStatus,
   toast, openConfirm, captureDayStatus, diffDailyFlair
 } from './store.js';
 
@@ -274,17 +275,21 @@ function getRecommendedFoods(entries) {
     }
     if (score >= 0.14 && contributions.length > 0) {
       contributions.sort((a, b) => b.frac - a.frac);
+      const pantry = getFoodPantryStatus(f);
       scored.push({
         food: f,
         n: fn,
         cost: calcFoodCost(f),
         score,
+        inStock: pantry.inStock,
+        missing: pantry.missing,
         topFills: contributions.slice(0, 2)
       });
     }
   }
 
-  scored.sort((a, b) => b.score - a.score);
+  // Prioritize meals you currently have all ingredients for, then highest gap-fill score
+  scored.sort((a, b) => (Number(b.inStock) - Number(a.inStock)) || (b.score - a.score));
   return {
     picks: scored,
     reason: scored.length ? 'ok' : (skippedEaten > 0 ? 'all-eaten' : 'no-match')
@@ -361,17 +366,31 @@ export function renderFoodsTab() {
       const entry = ensureDay(store.currentDate).modules.nutrition.entries.find(x => x.id === btn.dataset.qtyId);
       if (!entry) return;
       const before = captureDayStatus(store.currentDate);
-      const next = normalizeQty((normalizeQty(entry.qty) || 1) + Number(btn.dataset.qtyStep));
+      const prevQty = normalizeQty(entry.qty) || 1;
+      const next = normalizeQty(prevQty + Number(btn.dataset.qtyStep));
       if (next <= 0) removeEntry(entry.id);
-      else { entry.qty = next; saveState(); diffDailyFlair(before, store.currentDate); store.render(false); }
+      else {
+        entry.qty = next;
+        applyEntryPantryDelta(entry, next - prevQty);
+        saveState();
+        diffDailyFlair(before, store.currentDate);
+        store.render(false);
+      }
     }));
     document.querySelectorAll('[data-qty-input]').forEach(inp => inp.addEventListener('change', () => {
       const entry = ensureDay(store.currentDate).modules.nutrition.entries.find(x => x.id === inp.dataset.qtyInput);
       if (!entry) return;
       const before = captureDayStatus(store.currentDate);
+      const prevQty = normalizeQty(entry.qty) || 1;
       const next = normalizeQty(inp.value);
       if (next <= 0) removeEntry(entry.id);
-      else { entry.qty = next; saveState(); diffDailyFlair(before, store.currentDate); store.render(false); }
+      else {
+        entry.qty = next;
+        applyEntryPantryDelta(entry, next - prevQty);
+        saveState();
+        diffDailyFlair(before, store.currentDate);
+        store.render(false);
+      }
     }));
     document.querySelectorAll('[data-row-del]').forEach(btn => btn.addEventListener('click', () => removeEntry(btn.dataset.rowDel)));
   }
@@ -418,11 +437,14 @@ export function renderFoodsTab() {
       return;
     }
 
-    grid.innerHTML = picks.map(({ food, n, cost, topFills }) => {
+    grid.innerHTML = picks.map(({ food, n, cost, topFills, inStock, missing }) => {
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
       const fillTxt = topFills.map(x => `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}`).join(' · ');
+      const stockTag = inStock
+        ? '<span class="food-stock-ok">✓ In pantry</span>'
+        : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
       return `
-        <div class="food-card rec-pick-card" data-log-food="${food.id}" role="button" tabindex="0">
+        <div class="food-card rec-pick-card${inStock ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
           <div class="food-card-top">
             <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
             <div class="food-card-meta">
@@ -432,7 +454,7 @@ export function renderFoodsTab() {
           </div>
           <div class="food-rec-fills num">★ ${fillTxt}</div>
           <div class="food-card-bottom">
-            <div class="food-log-info"><span>Tap to log</span></div>
+            <div class="food-log-info">${stockTag}</div>
             <div class="food-card-actions">
               <button type="button" class="icon-btn" data-edit-food="${food.id}" title="Edit food">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -462,7 +484,13 @@ export function renderFoodsTab() {
 
           <div class="food-card-bottom">
             <div class="food-log-info">
-              ${count > 0 ? `<span class="qty-badge num">×${fmtVal(count, 2)} logged</span>` : '<span>Tap to log</span>'}
+              ${(() => {
+                if (count > 0) return `<span class="qty-badge num">×${fmtVal(count, 2)} logged</span>`;
+                const ps = getFoodPantryStatus(food);
+                if (ps.hasItems && ps.inStock) return '<span class="food-stock-ok">✓ In pantry</span>';
+                if (ps.hasItems && ps.missing.length) return `<span class="food-stock-miss">Low/out</span>`;
+                return '<span>Tap to log</span>';
+              })()}
             </div>
             <div class="food-card-actions">
               ${count > 0 ? `<button type="button" class="icon-btn" data-dec-food="${food.id}" title="Undo last serving">−</button>` : ''}
@@ -500,13 +528,15 @@ export function logFood(foodId, qty = 1) {
   const before = captureDayStatus(store.currentDate);
   const q = normalizeQty(qty) || 1;
   store.state.ui.logSectionOpen = true;
-  ensureDay(store.currentDate).modules.nutrition.entries.push({
+  const newEntry = {
     id: uid('ent'),
     foodId,
     qty: q,
     timestamp: nowTime(),
     snapshot: createEntrySnapshot(f)
-  });
+  };
+  ensureDay(store.currentDate).modules.nutrition.entries.push(newEntry);
+  applyEntryPantryDelta(newEntry, q);
   saveState();
   diffDailyFlair(before, store.currentDate);
   store.render(false);
@@ -514,18 +544,30 @@ export function logFood(foodId, qty = 1) {
 }
 export function decFood(foodId) {
   const list = ensureDay(store.currentDate).modules.nutrition.entries;
-  for (let i = list.length - 1; i >= 0; i--) { if (list[i].foodId === foodId) { list.splice(i, 1); break; } }
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].foodId === foodId) {
+      const removed = list.splice(i, 1)[0];
+      applyEntryPantryDelta(removed, -(normalizeQty(removed.qty) || 1));
+      break;
+    }
+  }
   saveState(); store.render(false);
 }
 export function removeEntry(entryId) {
   const day = ensureDay(store.currentDate);
+  const target = day.modules.nutrition.entries.find(e => e.id === entryId);
+  if (target) applyEntryPantryDelta(target, -(normalizeQty(target.qty) || 1));
   day.modules.nutrition.entries = day.modules.nutrition.entries.filter(e => e.id !== entryId);
   saveState(); store.render(false);
 }
 document.getElementById('clearDayBtn').addEventListener('click', () => {
-  openConfirm('Clear Logged Entries?', 'Removes all logged food entries for ' + fmtDateLabel(store.currentDate) + '.', () => {
-    ensureDay(store.currentDate).modules.nutrition.entries = [];
-    saveState(); store.render(false); toast('Day cleared');
+  openConfirm('Clear Logged Entries?', 'Removes all logged food entries for ' + fmtDateLabel(store.currentDate) + ' and refunds their ingredients to Pantry.', () => {
+    const day = ensureDay(store.currentDate);
+    for (const e of (day.modules.nutrition.entries || [])) {
+      applyEntryPantryDelta(e, -(normalizeQty(e.qty) || 1));
+    }
+    day.modules.nutrition.entries = [];
+    saveState(); store.render(false); toast('Day cleared & pantry refunded');
   });
 });
 

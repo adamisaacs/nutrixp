@@ -186,10 +186,13 @@ export function renderXpTab(totals) {
   const scaleBadge = document.getElementById('dailyScaleBadge');
   if (scaleBadge) {
     const sf = getCalorieScaleFactor();
-    const calT = Number(store.state.targets?.calories?.target) || 2000;
+    const dyn = calcRollingCalorieBudget();
+    const deltaTxt = dyn.enabled
+      ? (dyn.appliedDelta === 0 ? '7d on pace' : `${dyn.appliedDelta > 0 ? '+' : ''}${dyn.appliedDelta} rolling`)
+      : 'fixed';
     scaleBadge.textContent = store.state.ui?.autoScaleTargets === false
-      ? '(Custom Fixed Targets)'
-      : `(Scaled ${sf.toFixed(2)}× for ${Math.round(calT).toLocaleString()} kcal)`;
+      ? `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt})`
+      : `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt} · ${sf.toFixed(2)}×)`;
   }
 
 
@@ -211,18 +214,34 @@ export function renderXpTab(totals) {
 export const targetsBackdrop = document.getElementById('targetsModalBackdrop');
 function renderTargetsRows() {
   const autoScale = store.state.ui?.autoScaleTargets !== false;
+  const dyn = calcRollingCalorieBudget();
   const sf = getCalorieScaleFactor();
-  const calT = Number(store.state.targets?.calories?.target) || 2000;
   const chk = document.getElementById('autoScaleTargetsChk');
   const note = document.getElementById('autoScaleTargetsNote');
   if (chk) chk.checked = autoScale;
   if (note) {
     note.innerHTML = autoScale
-      ? `Auto-scaling all nutrients by <strong>${sf.toFixed(2)}×</strong> (${Math.round(calT).toLocaleString()} kcal ÷ 2,000 kcal FDA baseline)`
+      ? `Auto-scaling nutrients by <strong>${sf.toFixed(2)}×</strong> (${Math.round(dyn.effectiveTarget).toLocaleString()} kcal ÷ 2,000 kcal FDA baseline)`
       : 'Auto-scaling off — editing raw fixed targets directly';
   }
+  const dynChk = document.getElementById('dynamicCaloriesChk');
+  const dynNote = document.getElementById('dynamicCaloriesNote');
+  if (dynChk) dynChk.checked = dyn.enabled;
+  if (dynNote) {
+    if (!dyn.enabled) {
+      dynNote.innerHTML = '7-day rolling calorie budget off — using static daily calorie target';
+    } else if (dyn.loggedDays === 0 && dyn.appliedDelta === 0) {
+      dynNote.innerHTML = `7-day rolling budget active — base <strong>${Math.round(dyn.baseTarget).toLocaleString()} kcal</strong> (smooths under/over eating ±300 kcal)`;
+    } else {
+      const sign = dyn.appliedDelta > 0 ? '+' : '';
+      const bankSign = dyn.rawBank > 0 ? '+' : '';
+      dynNote.innerHTML = `7-day rolling budget: <strong>${Math.round(dyn.baseTarget).toLocaleString()}</strong> ${sign}${dyn.appliedDelta} = <strong>${Math.round(dyn.effectiveTarget).toLocaleString()} kcal</strong> today (bank ${bankSign}${dyn.rawBank} kcal)`;
+    }
+  }
   document.getElementById('targetsRowsContainer').innerHTML = NUTRIENTS.map(nu => {
-    const t = getEffectiveTarget(nu.key);
+    const t = nu.key === 'calories'
+      ? ((store.state.targets && store.state.targets.calories) || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max })
+      : getEffectiveTarget(nu.key);
     const v = x => (x === null || x === undefined) ? '' : x;
     const tag = nu.scored ? '' : ' <span style="font-size:10px;color:var(--text-dim);font-weight:500;">(optional)</span>';
     return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span>${tag}</span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
@@ -239,6 +258,15 @@ document.getElementById('autoScaleTargetsChk').addEventListener('change', ev => 
   renderTargetsRows();
   store.render(false);
 });
+const dynCalChk = document.getElementById('dynamicCaloriesChk');
+if (dynCalChk) {
+  dynCalChk.addEventListener('change', ev => {
+    store.state.ui.dynamicCalories = !!ev.target.checked;
+    saveState();
+    renderTargetsRows();
+    store.render(false);
+  });
+}
 document.getElementById('editTargetsBtn').addEventListener('click', openTargetsModal);
 document.getElementById('closeTargetsBtn').addEventListener('click', closeTargetsModal);
 document.getElementById('cancelTargetsBtn').addEventListener('click', closeTargetsModal);

@@ -261,17 +261,110 @@ export function isGoalMet(nu, val, t, hasLogs = true) {
   const underMax = (t.max === null || t.max === undefined) || val <= t.max;
   return hitGoal && underMax;
 }
-export function getCalorieScaleFactor() {
-  if (store.state?.ui?.autoScaleTargets === false) return 1;
-  const calTarget = Number(store.state?.targets?.calories?.target) || 2000;
-  return Math.max(0.4, Math.min(3.5, calTarget / 2000));
+export function calcRollingCalorieBudget(dateKey = null) {
+  const dkNow = dateKey || store.currentDate || toDateKey(new Date());
+  const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 2000, target: 2500, warn: null, max: null };
+  const baseTarget = Math.max(1200, Number(calBaseObj.target) || 2000);
+  const baseMin = (calBaseObj.min !== null && calBaseObj.min !== undefined && calBaseObj.min !== '') ? Number(calBaseObj.min) : null;
+  const enabled = store.state?.ui?.dynamicCalories !== false;
+
+  if (!enabled) {
+    return {
+      enabled: false,
+      baseTarget,
+      effectiveTarget: baseTarget,
+      effectiveMin: baseMin,
+      appliedDelta: 0,
+      rawBank: 0,
+      loggedDays: 0,
+      watchDaysUsed: 0
+    };
+  }
+
+  // Optional 14-day Garmin active burn baseline + TDEE calibration ratio
+  const activeVals = [];
+  for (let i = 1; i <= 14; i++) {
+    const g = getDayGarmin(shiftDateKey(dkNow, -i));
+    if (g && Number.isFinite(Number(g.activeCals)) && Number(g.activeCals) > 0) {
+      activeVals.push(Number(g.activeCals));
+    }
+  }
+  const hasWatchBaseline = activeVals.length >= 3;
+  const avgActive = hasWatchBaseline ? (activeVals.reduce((a, b) => a + b, 0) / activeVals.length) : 0;
+  let calRatio = 1;
+  if (hasWatchBaseline) {
+    const cal = calcGarminCalibration();
+    if (cal && Number.isFinite(cal.ratio) && cal.ratio > 0) {
+      calRatio = Math.max(0.7, Math.min(1.15, cal.ratio));
+    }
+  }
+
+  // Sum budget variance across the previous 6 logged days (unlogged days skipped)
+  let rawBank = 0;
+  let loggedDays = 0;
+  let watchDaysUsed = 0;
+  for (let i = 1; i <= 6; i++) {
+    const dk = shiftDateKey(dkNow, -i);
+    if (!hasDayLogs(dk)) continue;
+    const eaten = calcDayNutrients(dk).calories || 0;
+    let watchOffset = 0;
+    if (hasWatchBaseline) {
+      const g = getDayGarmin(dk);
+      if (g && Number.isFinite(Number(g.activeCals)) && Number(g.activeCals) > 0) {
+        watchOffset = (Number(g.activeCals) - avgActive) * calRatio;
+        watchDaysUsed++;
+      }
+    }
+    rawBank += (baseTarget + watchOffset) - eaten;
+    loggedDays++;
+  }
+
+  // Same-day positive Garmin exertion bonus if already synced above baseline
+  if (hasWatchBaseline) {
+    const gToday = getDayGarmin(dkNow);
+    if (gToday && Number.isFinite(Number(gToday.activeCals)) && Number(gToday.activeCals) > avgActive) {
+      rawBank += (Number(gToday.activeCals) - avgActive) * calRatio;
+      watchDaysUsed++;
+    }
+  }
+
+  // Smooth over 3 days and cap daily swing to ±300 kcal
+  const smoothed = Math.round(rawBank / 3);
+  const appliedDelta = Math.max(-300, Math.min(300, smoothed));
+  const effectiveTarget = Math.max(1200, Math.round(baseTarget + appliedDelta));
+  const effectiveMin = baseMin !== null ? Math.max(1000, Math.round(baseMin + appliedDelta)) : null;
+
+  return {
+    enabled: true,
+    baseTarget,
+    effectiveTarget,
+    effectiveMin,
+    appliedDelta,
+    rawBank: Math.round(rawBank),
+    loggedDays,
+    watchDaysUsed
+  };
 }
 
-export function getEffectiveTarget(key) {
+export function getCalorieScaleFactor(dateKey = null) {
+  if (store.state?.ui?.autoScaleTargets === false) return 1;
+  const dyn = calcRollingCalorieBudget(dateKey);
+  return Math.max(0.4, Math.min(3.5, dyn.effectiveTarget / 2000));
+}
+
+export function getEffectiveTarget(key, dateKey = null) {
   const nu = NUTRIENT_MAP[key];
   const base = (store.state?.targets && store.state.targets[key]) || (nu ? { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max } : {});
-  if (key === 'calories') return base;
-  const scale = getCalorieScaleFactor();
+  if (key === 'calories') {
+    const dyn = calcRollingCalorieBudget(dateKey);
+    if (!dyn.enabled || dyn.appliedDelta === 0) return base;
+    return {
+      ...base,
+      min: dyn.effectiveMin,
+      target: dyn.effectiveTarget
+    };
+  }
+  const scale = getCalorieScaleFactor(dateKey);
   if (Math.abs(scale - 1) < 0.0001) return base;
   const dec = nu ? nu.dec : 1;
   const roundVal = v => {

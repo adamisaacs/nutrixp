@@ -724,7 +724,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card" >
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.6.2</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.7.0</span></div>
         <span class="count-pill num" id="garminSyncStatusPill">Garmin not configured</span>
       </div>
 
@@ -991,6 +991,10 @@
     <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">
       Customize your daily <strong>Min</strong>, <strong>Target (100%)</strong>, <strong>Warn</strong>, and <strong>Max (UL)</strong> thresholds. Leave blank for no limit.
     </div>
+    <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-sm);background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);margin-bottom:8px;cursor:pointer;font-size:12px;">
+      <input type="checkbox" id="dynamicCaloriesChk" checked style="width:16px;height:16px;accent-color:#34d399;" />
+      <span id="dynamicCaloriesNote">7-day rolling dynamic calorie budget (smooths under/over eating ±300 kcal)</span>
+    </label>
     <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-sm);background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);margin-bottom:10px;cursor:pointer;font-size:12px;">
       <input type="checkbox" id="autoScaleTargetsChk" checked style="width:16px;height:16px;accent-color:var(--sky);" />
       <span id="autoScaleTargetsNote">Auto-scale all nutrients proportionally to your Calorie Goal (vs. 2,000 kcal FDA baseline)</span>

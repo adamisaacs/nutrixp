@@ -7,7 +7,7 @@ import {
   toDateKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients, calcDayCost,
   getEffectiveTarget, getCalorieScaleFactor, isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcMifflin, calcAdaptiveTdee, defaultSettings, getGarminPin, setGarminPin, syncGarminData, toast
+  calcMifflin, calcAdaptiveTdee, defaultSettings, getGarminPin, setGarminPin, getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
 
 export function syncProfileInputs() {
@@ -26,8 +26,149 @@ export function syncProfileInputs() {
   if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
 }
 
+
+const GARMIN_TIPS = {
+  burn: '<strong>Daily Burn (Watch):</strong> Total calories = resting BMR + active movement from 24/7 heart rate (even unlogged bike hops). Watch burn alone can be off 15–30%, so NutriXP calibrates it against your real 42-day weight-tracked TDEE.',
+  steps: '<strong>Steps (NEAT):</strong> Measures your on-foot daily movement (walking at work, errands). Cycling undercounts steps, so this tracks whether your everyday walking quietly drops during a cut or tired week.',
+  hrv: '<strong>Overnight HRV (ms):</strong> Heart Rate Variability measures how recovered your nervous system is overnight. Higher = more recovered; dipping below your personal balanced range flags fatigue, stress, or late-night eating.',
+  rhr: '<strong>Resting Heart Rate (bpm):</strong> Your baseline overnight heart rate. A steady jump of +3–5 bpm above your normal average alongside low HRV is an early sign of recovery debt, under-fueling, or fighting off illness.',
+  intensity: '<strong>Intensity Minutes:</strong> Passive cardio minutes your watch awards whenever your heart rate stays elevated (vigorous minutes count 2×). Tracks your progress toward the 150 min/week WHO cardiovascular benchmark without logging workouts.'
+};
+
+function renderProfileGarminCard() {
+  const card = document.getElementById('profileGarminCard');
+  if (!card) return;
+  const g = getDayGarmin(store.currentDate);
+  const hasUrl = !!(store.state?.settings?.garminWorkerUrl);
+  if (!g && !hasUrl) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+
+  const isToday = store.currentDate === toDateKey(new Date());
+  const dateLbl = isToday ? 'Today' : parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+  if (!g) {
+    card.innerHTML = `
+      <div class="section-head" style="margin-bottom:6px;">
+        <div class="section-title">⌚ Garmin Watch · ${dateLbl}</div>
+        <button type="button" class="btn btn-primary" id="profileGarminQuickSyncBtn" style="height:28px;font-size:11.5px;padding:0 11px;">Sync Now</button>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);">No watch data synced for this date yet. Tap Sync Now to pull from Garmin.</div>
+    `;
+    const btn = document.getElementById('profileGarminQuickSyncBtn');
+    if (btn) btn.addEventListener('click', async () => {
+      btn.disabled = true; btn.textContent = 'Syncing...';
+      try { const r = await syncGarminData(); toast(`Synced ${r.merged} day${r.merged === 1 ? '' : 's'} from Garmin`); }
+      catch (e) { toast(e.message || 'Garmin sync failed'); }
+      finally { btn.disabled = false; }
+    });
+    return;
+  }
+
+  const cal = calcGarminCalibration();
+  const boxes = [];
+  if (Number.isFinite(g.totalCals)) {
+    const subParts = [];
+    if (Number.isFinite(g.activeCals)) subParts.push(`${fmtVal(g.activeCals, 0)} active`);
+    if (cal.ready) subParts.push(`Adj: ${fmtVal(g.totalCals + cal.personalOffset, 0)}`);
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Watch Burn</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="burn" aria-label="Explain Watch Burn">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:var(--sky);">${fmtVal(g.totalCals, 0)} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">kcal</span></div>
+        <div class="garmin-stat-sub num">${subParts.join(' · ') || 'Total daily burn'}</div>
+      </div>
+    `);
+  }
+  if (Number.isFinite(g.steps)) {
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Steps (NEAT)</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="steps" aria-label="Explain Steps">?</button>
+        </div>
+        <div class="garmin-stat-val num">${fmtVal(g.steps, 0)}</div>
+        <div class="garmin-stat-sub">On-foot movement</div>
+      </div>
+    `);
+  }
+  if (Number.isFinite(g.hrvAvg)) {
+    const isLow = (g.hrvBalLow && g.hrvAvg < g.hrvBalLow) || g.hrvStatus === 'LOW';
+    const isGood = g.hrvBalLow && g.hrvAvg >= g.hrvBalLow;
+    const hrvCol = isLow ? '#fda4af' : isGood ? '#6ee7b7' : '#7dd3fc';
+    const rangeTxt = (g.hrvBalLow && g.hrvBalHigh) ? `Balanced: ${g.hrvBalLow}–${g.hrvBalHigh} ms` : (g.hrvStatus || 'Overnight avg');
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Overnight HRV</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="hrv" aria-label="Explain HRV">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:${hrvCol};">${g.hrvAvg} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">ms</span></div>
+        <div class="garmin-stat-sub num">${rangeTxt}</div>
+      </div>
+    `);
+  }
+  if (Number.isFinite(g.rhr)) {
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Resting HR</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="rhr" aria-label="Explain Resting HR">?</button>
+        </div>
+        <div class="garmin-stat-val num">${g.rhr} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">bpm</span></div>
+        <div class="garmin-stat-sub">Baseline recovery HR</div>
+      </div>
+    `);
+  }
+  if (Number.isFinite(g.modMins) || Number.isFinite(g.vigMins)) {
+    const mod = g.modMins || 0, vig = g.vigMins || 0;
+    const eq = mod + vig * 2;
+    boxes.push(`
+      <div class="garmin-stat-box">
+        <div class="garmin-stat-head">
+          <span class="garmin-stat-label">Intensity Min</span>
+          <button type="button" class="info-tip-btn" data-garmin-tip="intensity" aria-label="Explain Intensity Minutes">?</button>
+        </div>
+        <div class="garmin-stat-val num" style="color:#6ee7b7;">${eq} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">eq min</span></div>
+        <div class="garmin-stat-sub num">${mod}m mod · ${vig}m vig (2×)</div>
+      </div>
+    `);
+  }
+
+  card.innerHTML = `
+    <div class="section-head" style="margin-bottom:2px;">
+      <div class="section-title">⌚ Garmin Watch · ${dateLbl}</div>
+      <span style="font-size:11px;color:var(--sky);">Tap ? to explain</span>
+    </div>
+    <div class="garmin-stat-grid">${boxes.join('')}</div>
+    <div class="garmin-tip-banner hidden" id="profileGarminTipBanner"></div>
+  `;
+
+  let activeTip = null;
+  const banner = document.getElementById('profileGarminTipBanner');
+  card.querySelectorAll('[data-garmin-tip]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.garminTip;
+      if (activeTip === key) {
+        activeTip = null;
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      } else {
+        activeTip = key;
+        banner.innerHTML = GARMIN_TIPS[key] || '';
+        banner.classList.remove('hidden');
+      }
+    });
+  });
+}
+
 export function renderProfileDerived(totals) {
   const p = store.state.profile;
+  renderProfileGarminCard();
   const { tdee, rec } = calcMifflin();
   document.getElementById('pfTdeeVal').textContent = tdee ? `${tdee.toLocaleString()} kcal` : '— kcal';
   document.getElementById('pfRecVal').textContent = rec ? `${rec.toLocaleString()} kcal` : '— kcal';

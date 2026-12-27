@@ -24,7 +24,7 @@ function render(syncInputs = false) {
   const topSyncBtn = document.getElementById('topGarminSyncBtn');
   if (topSyncBtn) topSyncBtn.classList.toggle('hidden', !(store.state?.settings?.garminWorkerUrl));
 
-  if (store.activeTab === 'profile') {
+  if (store.activeTab === 'profile' || store.activeTab === 'achievements' || store.activeTab === 'settings') {
     if (syncInputs) syncProfileInputs();
     renderProfileDerived(totals);
   } else if (store.activeTab === 'foods') {
@@ -40,35 +40,102 @@ function render(syncInputs = false) {
 
 store.render = render;
 
-// Tab switching
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    store.activeTab = btn.dataset.tab;
-    document.querySelectorAll('.tab-btn').forEach(b => {
-      const on = b.dataset.tab === store.activeTab;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${store.activeTab}`));
-    if (
-      store.activeTab === 'xp' &&
-      store.pendingDailyFlair.date === store.currentDate &&
-      (store.pendingDailyFlair.hit.size || store.pendingDailyFlair.over.size)
-    ) {
-      store.activeDailyReveal = {
-        hit: new Set(store.pendingDailyFlair.hit),
-        over: new Set(store.pendingDailyFlair.over)
-      };
-      store.pendingDailyFlair = { date: null, hit: new Set(), over: new Set() };
-      updateDailyTabFlair();
-      if (store.revealClearTimer) clearTimeout(store.revealClearTimer);
-      store.revealClearTimer = setTimeout(() => {
-        store.activeDailyReveal = { hit: new Set(), over: new Set() };
-      }, 4200);
-    }
-    render(true);
+// 7-Tab switching + < > side arrows + horizontal swipe
+const TAB_ORDER = ['profile', 'foods', 'xp', 'trends', 'spending', 'achievements', 'settings'];
+
+function updateTabArrows() {
+  const idx = TAB_ORDER.indexOf(store.activeTab);
+  const prevBtn = document.getElementById('tabNavPrevBtn');
+  const nextBtn = document.getElementById('tabNavNextBtn');
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx < 0 || idx >= TAB_ORDER.length - 1;
+}
+
+function switchTab(tabName) {
+  if (!TAB_ORDER.includes(tabName)) return;
+  store.activeTab = tabName;
+  let activeBtn = null;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const on = b.dataset.tab === store.activeTab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+    if (on) activeBtn = b;
   });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${store.activeTab}`));
+  if (activeBtn && activeBtn.scrollIntoView) {
+    activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+  updateTabArrows();
+
+  if (
+    store.activeTab === 'xp' &&
+    store.pendingDailyFlair.date === store.currentDate &&
+    (store.pendingDailyFlair.hit.size || store.pendingDailyFlair.over.size)
+  ) {
+    store.activeDailyReveal = {
+      hit: new Set(store.pendingDailyFlair.hit),
+      over: new Set(store.pendingDailyFlair.over)
+    };
+    store.pendingDailyFlair = { date: null, hit: new Set(), over: new Set() };
+    updateDailyTabFlair();
+    if (store.revealClearTimer) clearTimeout(store.revealClearTimer);
+    store.revealClearTimer = setTimeout(() => {
+      store.activeDailyReveal = { hit: new Set(), over: new Set() };
+    }, 4200);
+  }
+  render(true);
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
+
+const tabPrevBtn = document.getElementById('tabNavPrevBtn');
+const tabNextBtn = document.getElementById('tabNavNextBtn');
+if (tabPrevBtn) {
+  tabPrevBtn.addEventListener('click', () => {
+    const i = TAB_ORDER.indexOf(store.activeTab);
+    if (i > 0) switchTab(TAB_ORDER[i - 1]);
+  });
+}
+if (tabNextBtn) {
+  tabNextBtn.addEventListener('click', () => {
+    const i = TAB_ORDER.indexOf(store.activeTab);
+    if (i >= 0 && i < TAB_ORDER.length - 1) switchTab(TAB_ORDER[i + 1]);
+  });
+}
+
+// Swipe left/right between screens (ignores horizontally scrollable bars, charts, inputs, and open modals)
+let swipeStartX = 0, swipeStartY = 0, swipeEligible = false;
+const appRoot = document.querySelector('.app');
+if (appRoot) {
+  appRoot.addEventListener('touchstart', ev => {
+    if (ev.touches.length !== 1) { swipeEligible = false; return; }
+    const tgt = ev.target;
+    if (
+      document.querySelector('.modal-backdrop.open') ||
+      tgt.closest('.tabs, .subtab-scroll, .chart-shell, .hm-grid-wrap, input, textarea, select, button')
+    ) {
+      swipeEligible = false;
+      return;
+    }
+    swipeStartX = ev.touches[0].clientX;
+    swipeStartY = ev.touches[0].clientY;
+    swipeEligible = true;
+  }, { passive: true });
+
+  appRoot.addEventListener('touchend', ev => {
+    if (!swipeEligible || !ev.changedTouches.length) return;
+    swipeEligible = false;
+    const dx = ev.changedTouches[0].clientX - swipeStartX;
+    const dy = ev.changedTouches[0].clientY - swipeStartY;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const i = TAB_ORDER.indexOf(store.activeTab);
+    if (dx < 0 && i >= 0 && i < TAB_ORDER.length - 1) switchTab(TAB_ORDER[i + 1]);
+    else if (dx > 0 && i > 0) switchTab(TAB_ORDER[i - 1]);
+  }, { passive: true });
+}
+updateTabArrows();
 
 // Date nav
 document.getElementById('prevDayBtn').addEventListener('click', () => {

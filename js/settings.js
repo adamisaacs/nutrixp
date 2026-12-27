@@ -1,3 +1,4 @@
+import { APP_VERSION } from './constants.js';
 import {
   store, saveState, normalizeImportedData, toDateKey,
   defaultSettings, getGarminPin, setGarminPin, syncGarminData, toast
@@ -14,6 +15,8 @@ export function syncSettingsInputs() {
 }
 
 export function renderSettingsStatus() {
+  const vp = document.getElementById('appVersionPill');
+  if (vp) vp.textContent = `v${APP_VERSION}`;
   const bsp = document.getElementById('backupStatsPill');
   if (bsp) bsp.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
 

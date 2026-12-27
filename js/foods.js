@@ -1,5 +1,5 @@
 import {
-  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, ICONS
+  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS
 } from './constants.js';
 import {
   store, saveState, ensureDay, toDateKey, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
@@ -7,6 +7,7 @@ import {
   defaultUnitsPerServing, getIngredient, getIngCostPerServing,
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
   createEntrySnapshot, getEntryDisplay, getEntryNutrients, getEntryCost,
+  hasDayLogs, calcDayNutrients, getEffectiveTarget, evaluateStatus, countBioGoalsMet,
   toast, openConfirm, captureDayStatus, diffDailyFlair
 } from './store.js';
 
@@ -188,6 +189,7 @@ document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
   opt.addEventListener('click', ev => {
     ev.stopPropagation();
     store.state.ui.foodSort = opt.dataset.sort;
+    store.state.ui.foodRecOnly = false;
     saveState();
     closeFoodSortMenu();
     renderFoodsTab();
@@ -196,6 +198,99 @@ document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
 document.addEventListener('click', ev => {
   if (!ev.target.closest('.sort-wrap')) closeFoodSortMenu();
 });
+
+const foodRecToggleBtn = document.getElementById('foodRecToggleBtn');
+if (foodRecToggleBtn) {
+  foodRecToggleBtn.addEventListener('click', () => {
+    store.state.ui.foodRecOnly = !store.state.ui.foodRecOnly;
+    saveState();
+    renderFoodsTab();
+  });
+}
+
+function getRecommendedFoods(entries) {
+  const totals = calcDayNutrients(store.currentDate);
+  const hasLogs = hasDayLogs(store.currentDate);
+  const bioMet = countBioGoalsMet(totals, hasLogs);
+  const calTarget = (store.state.targets.calories && store.state.targets.calories.target)
+    ? Number(store.state.targets.calories.target) : 2500;
+
+  // Exclude any saved food already eaten today
+  const eatenFoodIds = new Set(entries.map(e => e.foodId).filter(Boolean));
+
+  // Collect unmet scored target nutrients
+  const unmet = [];
+  for (const nu of SCORED_NUTRIENTS) {
+    if (nu.isLimit) continue;
+    const t = getEffectiveTarget(nu.key);
+    const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
+    if (!st.met && t.target > 0) {
+      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target });
+    }
+  }
+
+  if (store.state.foods.length === 0) {
+    return { picks: [], reason: 'no-foods' };
+  }
+  if (bioMet >= SCORED_NUTRIENTS.length || unmet.length === 0) {
+    return { picks: [], reason: 'goals-met' };
+  }
+
+  const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
+  const scored = [];
+  let skippedEaten = 0;
+
+  for (const f of store.state.foods) {
+    if (eatenFoodIds.has(f.id)) { skippedEaten++; continue; }
+    const fn = calcFoodNutrients(f);
+    // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
+    let safe = true;
+    for (const nu of NUTRIENTS) {
+      const t = getEffectiveTarget(nu.key);
+      const add = Number(fn[nu.key]) || 0;
+      if (add <= 0) continue;
+      if (t.max !== null && t.max !== undefined && t.max > 0) {
+        if ((totals[nu.key] || 0) + add > t.max) { safe = false; break; }
+      }
+    }
+    if (!safe) continue;
+    if (calTarget > 0 && (totals.calories || 0) + (fn.calories || 0) > calTarget * 1.15) continue;
+
+    let score = 0;
+    const contributions = [];
+    for (const u of unmet) {
+      const add = Number(fn[u.nu.key]) || 0;
+      if (add <= 0) continue;
+      const filled = Math.min(u.gap, add);
+      const frac = filled / u.target;
+      const w = PRIORITY_W[u.nu.key] || 0.9;
+      score += frac * w;
+      if (frac >= 0.08) {
+        contributions.push({
+          label: u.nu.label.replace('Dietary ', '').replace('Total ', ''),
+          add, unit: u.nu.unit, dec: u.nu.dec, frac
+        });
+      }
+    }
+    if (score >= 0.14 && contributions.length > 0) {
+      contributions.sort((a, b) => b.frac - a.frac);
+      scored.push({
+        food: f,
+        n: fn,
+        cost: calcFoodCost(f),
+        score,
+        topFills: contributions.slice(0, 2)
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return {
+    picks: scored,
+    reason: scored.length ? 'ok' : (skippedEaten > 0 ? 'all-eaten' : 'no-match')
+  };
+}
+
 
 export function renderFoodsTab() {
   syncFoodsSubTabUI();
@@ -244,14 +339,13 @@ export function renderFoodsTab() {
             <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
             ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <div class="log-qty-wrap">
               <button type="button" class="log-qty-btn" data-qty-step="-0.25" data-qty-id="${e.id}" title="Decrease 0.25">−</button>
               <input class="log-qty-input num" type="number" step="0.25" min="0.05" value="${fmtVal(q, 2)}" data-qty-input="${e.id}" aria-label="Quantity" />
               <button type="button" class="log-qty-btn" data-qty-step="0.25" data-qty-id="${e.id}" title="Increase 0.25">+</button>
             </div>
-            <span class="num" style="font-weight:700;color:var(--text-muted);">${fmtVal(kcal, 0)} kcal${fc > 0 ? ' · ' + fmtMoney(fc) : ''}</span>
-            <button type="button" class="stamp-del" data-row-del="${e.id}" title="Remove entry" style="font-size:15px;">×</button>
+            <button type="button" class="stamp-del" data-row-del="${e.id}" title="Remove entry" style="font-size:15px;padding:0 2px;">×</button>
           </div>
         </div>
       `;
@@ -288,55 +382,109 @@ export function renderFoodsTab() {
   foodsSection.classList.toggle('collapsed', !foodsOpen);
   document.getElementById('sortedFoodsToggle').setAttribute('aria-expanded', String(foodsOpen));
   document.getElementById('sortedFoodsBody').classList.toggle('hidden', !foodsOpen);
-  document.getElementById('sortedFoodsCountPill').textContent = String(store.state.foods.length);
-
+  const recOnly = !!store.state.ui.foodRecOnly;
+  const recBtn = document.getElementById('foodRecToggleBtn');
+  if (recBtn) {
+    recBtn.classList.toggle('active', recOnly);
+    recBtn.setAttribute('aria-pressed', String(recOnly));
+  }
   const sortMode = store.state.ui.foodSort || 'alpha-asc';
   document.getElementById('foodSortLabel').textContent = FOOD_SORT_LABELS[sortMode] || 'A–Z';
   document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.sort === sortMode);
+    opt.classList.toggle('active', !recOnly && opt.dataset.sort === sortMode);
   });
 
   const grid = document.getElementById('foodsGrid');
-  const sortedFoods = getSortedFoods();
-  const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
-    const myEntries = entries.filter(e => e.foodId === food.id);
-    const count = normalizeQty(myEntries.reduce((a, e) => a + (normalizeQty(e.qty) || 1), 0));
-    const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
+  if (recOnly) {
+    const { picks, reason } = getRecommendedFoods(entries);
+    document.getElementById('sortedFoodsCountPill').textContent = String(picks.length);
+    if (picks.length === 0) {
+      const msg = reason === 'goals-met'
+        ? 'All daily nutrient goals are met — nothing left to fill today!'
+        : reason === 'all-eaten'
+          ? 'No other uneaten saved foods match your remaining gaps without exceeding limits.'
+          : reason === 'no-foods'
+            ? 'Add a few saved foods first so NutriXP can recommend gap-fillers.'
+            : 'No saved foods fit your remaining daily targets without exceeding a limit.';
+      grid.innerHTML = `
+        <div class="rec-empty-card">
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;">★ Recommended Meals</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">${msg}</div>
+          <button type="button" class="btn" id="showAllFoodsBtn" style="height:30px;font-size:12px;padding:0 12px;">Show All Foods</button>
+        </div>
+      `;
+      const showAll = document.getElementById('showAllFoodsBtn');
+      if (showAll) showAll.addEventListener('click', () => { store.state.ui.foodRecOnly = false; saveState(); renderFoodsTab(); });
+      return;
+    }
 
-    return `
-      <div class="food-card${count > 0 ? ' logged' : ''}" data-log-food="${food.id}" role="button" tabindex="0">
-        <div class="food-card-top">
-          <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
-          <div class="food-card-meta">
-            <div class="food-card-name">${esc(food.name)}</div>
-            <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
+    grid.innerHTML = picks.map(({ food, n, cost, topFills }) => {
+      const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
+      const fillTxt = topFills.map(x => `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}`).join(' · ');
+      return `
+        <div class="food-card rec-pick-card" data-log-food="${food.id}" role="button" tabindex="0">
+          <div class="food-card-top">
+            <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
+            <div class="food-card-meta">
+              <div class="food-card-name">${esc(food.name)}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
+            </div>
+          </div>
+          <div class="food-rec-fills num">★ ${fillTxt}</div>
+          <div class="food-card-bottom">
+            <div class="food-log-info"><span>Tap to log</span></div>
+            <div class="food-card-actions">
+              <button type="button" class="icon-btn" data-edit-food="${food.id}" title="Edit food">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
+      `;
+    }).join('');
+  } else {
+    document.getElementById('sortedFoodsCountPill').textContent = String(store.state.foods.length);
+    const sortedFoods = getSortedFoods();
+    const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
+      const myEntries = entries.filter(e => e.foodId === food.id);
+      const count = normalizeQty(myEntries.reduce((a, e) => a + (normalizeQty(e.qty) || 1), 0));
+      const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
 
-        <div class="food-card-bottom">
-          <div class="food-log-info">
-            ${count > 0 ? `<span class="qty-badge num">×${fmtVal(count, 2)} logged</span>` : '<span>Tap to log</span>'}
+      return `
+        <div class="food-card${count > 0 ? ' logged' : ''}" data-log-food="${food.id}" role="button" tabindex="0">
+          <div class="food-card-top">
+            <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
+            <div class="food-card-meta">
+              <div class="food-card-name">${esc(food.name)}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
+            </div>
           </div>
-          <div class="food-card-actions">
-            ${count > 0 ? `<button type="button" class="icon-btn" data-dec-food="${food.id}" title="Undo last serving">−</button>` : ''}
-            <button type="button" class="icon-btn" data-edit-food="${food.id}" title="Edit food">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            </button>
+
+          <div class="food-card-bottom">
+            <div class="food-log-info">
+              ${count > 0 ? `<span class="qty-badge num">×${fmtVal(count, 2)} logged</span>` : '<span>Tap to log</span>'}
+            </div>
+            <div class="food-card-actions">
+              ${count > 0 ? `<button type="button" class="icon-btn" data-dec-food="${food.id}" title="Undo last serving">−</button>` : ''}
+              <button type="button" class="icon-btn" data-edit-food="${food.id}" title="Edit food">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      `;
+    }).join('');
+
+    const addCardHtml = `
+      <button type="button" class="add-food-card" id="openBuilderBtn">
+        <div class="add-food-plus">+</div>
+        <div class="add-food-label">Add New Food</div>
+      </button>
     `;
-  }).join('');
 
-  const addCardHtml = `
-    <button type="button" class="add-food-card" id="openBuilderBtn">
-      <div class="add-food-plus">+</div>
-      <div class="add-food-label">Add New Food</div>
-    </button>
-  `;
-
-  grid.innerHTML = cardsHtml + addCardHtml;
-  document.getElementById('openBuilderBtn').addEventListener('click', () => openBuilder(null));
+    grid.innerHTML = cardsHtml + addCardHtml;
+    document.getElementById('openBuilderBtn').addEventListener('click', () => openBuilder(null));
+  }
 
   grid.querySelectorAll('[data-log-food]').forEach(card => {
     card.addEventListener('click', ev => { if (!ev.target.closest('button')) logFood(card.dataset.logFood); });

@@ -175,105 +175,6 @@ function openCulpritModal(nutrKey) {
   culpritBackdrop.classList.add('open');
 }
 
-/* Dynamic Gap-Filling Recommendations on Daily */
-function renderDailyRecommendations(totals, hasLogs, bioMet) {
-  const card = document.getElementById('dailyRecCard');
-  const listEl = document.getElementById('dailyRecList');
-  if (!card || !listEl) return;
-
-  const calTarget = (store.state.targets.calories && store.state.targets.calories.target) ? Number(store.state.targets.calories.target) : 2500;
-  const calPct = calTarget > 0 ? (totals.calories || 0) / calTarget : 0;
-
-  // Collect unmet scored target nutrients
-  const unmet = [];
-  for (const nu of SCORED_NUTRIENTS) {
-    if (nu.isLimit) continue;
-    const t = getEffectiveTarget(nu.key);
-    const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
-    if (!st.met && t.target > 0) {
-      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target });
-    }
-  }
-
-  // Hide when most goals are mostly met or no saved foods exist
-  if (
-    store.state.foods.length === 0 ||
-    bioMet >= SCORED_NUTRIENTS.length - 1 ||
-    (unmet.length <= 1 && calPct >= 0.85) ||
-    unmet.length === 0
-  ) {
-    card.classList.add('hidden');
-    return;
-  }
-
-  const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
-  const scored = [];
-  for (const f of store.state.foods) {
-    const fn = calcFoodNutrients(f);
-    // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
-    let safe = true;
-    for (const nu of NUTRIENTS) {
-      const t = getEffectiveTarget(nu.key);
-      const add = Number(fn[nu.key]) || 0;
-      if (add <= 0) continue;
-      if (t.max !== null && t.max !== undefined && t.max > 0) {
-        if ((totals[nu.key] || 0) + add > t.max) { safe = false; break; }
-      }
-    }
-    if (!safe) continue;
-    if (calTarget > 0 && (totals.calories || 0) + (fn.calories || 0) > calTarget * 1.15) continue;
-
-    let score = 0;
-    const contributions = [];
-    for (const u of unmet) {
-      const add = Number(fn[u.nu.key]) || 0;
-      if (add <= 0) continue;
-      const filled = Math.min(u.gap, add);
-      const frac = filled / u.target;
-      const w = PRIORITY_W[u.nu.key] || 0.9;
-      score += frac * w;
-      if (frac >= 0.08) {
-        contributions.push({ label: u.nu.label.replace('Dietary ', '').replace('Total ', ''), add, unit: u.nu.unit, dec: u.nu.dec, frac });
-      }
-    }
-    if (score >= 0.14 && contributions.length > 0) {
-      contributions.sort((a, b) => b.frac - a.frac);
-      scored.push({ food: f, cals: fn.calories || 0, score, topFills: contributions.slice(0, 2) });
-    }
-  }
-
-  scored.sort((a, b) => b.score - a.score);
-  const picks = scored.slice(0, 3);
-  if (picks.length === 0) {
-    card.classList.add('hidden');
-    return;
-  }
-
-  card.classList.remove('hidden');
-  const recPill = document.getElementById('dailyRecCountPill');
-  if (recPill) recPill.textContent = `${picks.length} pick${picks.length === 1 ? '' : 's'}`;
-  listEl.innerHTML = picks.map(p => {
-    const fillTxt = p.topFills.map(x => `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}`).join(' · ');
-    return `
-      <div class="rec-item">
-        <div class="rec-item-left">
-          <div class="rec-emoji">${esc(p.food.icon || '🍽️')}</div>
-          <div style="min-width:0;">
-            <div class="rec-name">${esc(p.food.name)} <span class="num" style="font-size:10.5px;font-weight:600;color:var(--text-dim);">(${fmtVal(p.cals, 0)} kcal)</span></div>
-            <div class="rec-fills num">${fillTxt}</div>
-          </div>
-        </div>
-        <button type="button" class="rec-log-btn" data-rec-log="${p.food.id}">+ Log</button>
-      </div>
-    `;
-  }).join('');
-  listEl.querySelectorAll('[data-rec-log]').forEach(btn => {
-    btn.addEventListener('click', () => store.logFood(btn.dataset.recLog));
-  });
-}
-
-
-
 export function renderXpTab(totals) {
   const hasLogs = hasDayLogs(store.currentDate);
   const bioMet = countBioGoalsMet(totals, hasLogs);
@@ -291,7 +192,6 @@ export function renderXpTab(totals) {
       : `(Scaled ${sf.toFixed(2)}× for ${Math.round(calT).toLocaleString()} kcal)`;
   }
 
-  renderDailyRecommendations(totals, hasLogs, bioMet);
 
   const q = (document.getElementById('xpSearchInput').value || '').trim().toLowerCase();
   const compact = !!store.state.ui.xpCompact;

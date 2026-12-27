@@ -493,3 +493,5 @@ button, input, select, textarea {
 }
 
 .icon-btn:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border-strong); }
+
+.food-svg-icon { display: inline-block; vertical-align: -0.18em; object-fit: contain; flex-shrink: 0; }

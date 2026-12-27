@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.8.2';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';
@@ -89,8 +89,22 @@ export const ICONS = [
   '🍗','🍖','🥩','🐟','🐠','🦐','🦞','🦀','🦑','🦪','🍣','🍤','🍔','🍕','🌭','🍟','🌮','🌯','🫔','🥙','🧆','🥪',
   // Dairy, Sweets, Snacks & Condiments
   '🧀','🧈','🍦','🍧','🍨','🧁','🍰','🎂','🍮','🥧','🍫','🍬','🍭','🍪','🍩','🍿','🍯','🧂','🥫',
-  // Supplements & Utensils
-  '💊','🧪','🍽️','🥄','🍴','🥢','🫙','🧺'
+  // Supplements, Pantry & Utensils
+  '💊','🧪','🍽️','🥄','🍴','🥢','🫙','🧺','🫘','🫛','🫚','🧂','🧊','🥣','🫕','🥘','🍲','🫔','🥙','🧆','🫓','🥐','🥯','🥖','🥨','🧇','🥞','🧈','🍯','🥫'
+];
+
+// Open-source Iconify packs (MIT / Apache 2.0 / CC-BY) for hundreds of food icons
+export const ICONIFY_FOOD_PREFIXES = 'fluent-emoji,noto,openmoji,twemoji,mdi,game-icons,tabler,lucide';
+export const ICON_PACKS = [
+  { id: 'emoji',     label: 'Emoji',     query: null },
+  { id: 'meals',     label: 'Meals',     query: 'food meal bowl burger pizza taco pasta' },
+  { id: 'fruit',     label: 'Fruit',     query: 'fruit apple berry banana orange melon' },
+  { id: 'veggies',   label: 'Veggies',   query: 'vegetable salad carrot broccoli corn mushroom' },
+  { id: 'protein',   label: 'Protein',   query: 'meat steak chicken fish egg shrimp' },
+  { id: 'drinks',    label: 'Drinks',    query: 'coffee tea drink juice milk smoothie bottle' },
+  { id: 'breakfast', label: 'Breakfast', query: 'breakfast bread pancake waffle cereal toast' },
+  { id: 'snacks',    label: 'Snacks',    query: 'cheese nut cookie cake chocolate snack' },
+  { id: 'kitchen',   label: 'Kitchen',   query: 'pot pan blender spice honey jar bowl' }
 ];
 
 export const PROFILE_FIELDS = [

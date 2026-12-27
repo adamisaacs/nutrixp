@@ -157,6 +157,21 @@ export function fmtMoney(n) {
 export function esc(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
+export function renderIcon(icon, size = 20) {
+  const raw = String(icon || '🍽️').trim();
+  if (raw.startsWith('svg:')) {
+    const parts = raw.slice(4).split(':');
+    if (parts.length === 2) {
+      const prefix = parts[0].replace(/[^a-z0-9-]/gi, '');
+      const name = parts[1].replace(/[^a-z0-9-]/gi, '');
+      if (prefix && name) {
+        const s = Math.max(12, Math.min(48, Number(size) || 20));
+        return `<img class="food-svg-icon" src="https://api.iconify.design/${prefix}/${name}.svg?color=%23e2e8f0" alt="" width="${s}" height="${s}" loading="lazy" />`;
+      }
+    }
+  }
+  return esc(raw || '🍽️');
+}
 export function normalizeQty(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return 0;

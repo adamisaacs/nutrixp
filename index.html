@@ -724,7 +724,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.8.1</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.8.2</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -788,28 +788,7 @@
         </div>
       </div>
 
-      <div class="settings-divider"></div>
 
-      <div class="section-head" style="margin-bottom:8px;">
-        <div class="settings-subhead" style="margin:0;">Local Backup &amp; Restore (JSON)</div>
-        <span class="count-pill num" id="backupStatsPill">0 ing · 0 foods</span>
-      </div>
-      <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
-        Export or restore a local JSON snapshot of your ingredients, foods, logs, Garmin watch history, targets, and profile.
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button type="button" class="btn btn-primary" id="exportJsonBtn">Export JSON File</button>
-        <button type="button" class="btn" id="copyJsonBtn">Copy JSON</button>
-        <button type="button" class="btn" id="importJsonFileBtn">Import JSON File</button>
-        <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
-      </div>
-      <div class="field" style="margin-bottom:8px;">
-        <label for="pasteJsonArea">Or Paste Exported / DevTools JSON Here</label>
-        <textarea id="pasteJsonArea" rows="4" placeholder='Paste JSON here (e.g. from copy(localStorage.getItem("nutrixp_v3_state")))' style="width:100%;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg-input);color:var(--text);padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;resize:vertical;outline:none;"></textarea>
-      </div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button type="button" class="btn" id="restorePastedJsonBtn" style="border-color:rgba(56,189,248,0.45);color:#7dd3fc;">Restore Pasted JSON</button>
-      </div>
     </div>
   </section>
 
@@ -834,6 +813,10 @@
       </div>
     </div>
 
+    <div class="icon-picker-tools">
+      <input id="iconSearchInput" class="icon-search-input" type="search" placeholder="Search 200,000+ open-source food icons (e.g. salmon, oats, taco, coffee)..." />
+      <div class="icon-pack-pills" id="builderIconPacks"></div>
+    </div>
     <div class="icon-picker" id="iconPicker"></div>
 
     <div class="sub-label">
@@ -966,9 +949,14 @@
         <input id="qlName" placeholder="e.g., Chipotle Bowl, Restaurant Tacos, Coffee" />
       </div>
       <div class="field" style="width:74px;">
-        <label for="qlIcon">Icon</label>
-        <input id="qlIcon" value="🥡" style="text-align:center;font-size:18px;" maxlength="4" />
+        <label>Icon</label>
+        <div id="qlIconDisplay" style="height:38px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg-input);display:grid;place-items:center;font-size:20px;">🥡</div>
+        <input id="qlIcon" type="hidden" value="🥡" />
       </div>
+    </div>
+    <div class="icon-picker-tools">
+      <input id="qlIconSearchInput" class="icon-search-input" type="search" placeholder="Search open-source icons..." />
+      <div class="icon-pack-pills" id="qlIconPacks"></div>
     </div>
     <div class="icon-picker mini" id="qlIconPicker"></div>
     <div class="form-row">

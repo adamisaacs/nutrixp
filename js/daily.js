@@ -156,7 +156,7 @@ function openCulpritModal(nutrKey) {
           <div class="culprit-top">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span style="font-size:12px;font-weight:800;color:#fda4af;">#${idx + 1}</span>
-              <span style="font-size:18px;">${esc(c.icon)}</span>
+              <span style="font-size:18px;display:inline-flex;align-items:center;">${renderIcon(c.icon, 18)}</span>
               <div style="min-width:0;">
                 <div style="font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
                 <div class="num" style="font-size:11px;color:var(--text-dim);">×${fmtVal(c.qty, 2)} serving${c.qty === 1 ? '' : 's'}</div>

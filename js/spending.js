@@ -1,5 +1,5 @@
 import {
-  store, saveState, parseDateKey, fmtVal, fmtMoney, esc,
+  store, saveState, parseDateKey, fmtVal, fmtMoney, esc, renderIcon,
   calcFoodNutrients, calcFoodCost, getIngCostPerServing,
   calcMonthStats, syncSvgDimensions
 } from './store.js';
@@ -126,7 +126,7 @@ export function renderSpendingTab() {
       return `
         <div class="val-bar-row">
           <div class="val-bar-top">
-            <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.icon)} ${esc(it.name)}</span>
+            <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${renderIcon(it.icon, 16)} ${esc(it.name)}</span>
             <span class="num" style="flex-shrink:0;">
               <strong style="color:${color};">${fmtMoney(it.primary)}</strong>
               <span style="color:var(--text-dim);font-size:11px;"> / ${valMetric === 'protein' ? '50g P' : '1k kcal'}${secText ? ' · ' + secText : ''}</span>
@@ -156,7 +156,7 @@ export function renderSpendingTab() {
       return `
       <div class="spend-row">
         <div style="display:flex;align-items:center;gap:9px;">
-          <span style="font-size:18px;">${esc(dr.icon)}</span>
+          <span style="font-size:18px;display:inline-flex;align-items:center;">${renderIcon(dr.icon, 18)}</span>
           <div>
             <div style="font-weight:650;">${esc(dr.name)}</div>
             <div class="num" style="font-size:11px;color:var(--text-dim);">${fmtVal(dr.servings, 2)} serving${dr.servings === 1 ? '' : 's'} × ${fmtMoney(dr.unitCost)} · ${sharePct}%</div>

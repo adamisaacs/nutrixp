@@ -1,6 +1,6 @@
 import { APP_VERSION, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER } from './constants.js';
 import {
-  store, saveState, normalizeImportedData, toDateKey, getLogicalTodayKey,
+  store, saveState, getLogicalTodayKey,
   defaultSettings, getGarminPin, setGarminPin, syncGarminData,
   saveCloudBackup, restoreCloudBackup, openConfirm, toast
 } from './store.js';
@@ -22,8 +22,6 @@ export function syncSettingsInputs() {
 export function renderSettingsStatus() {
   const vp = document.getElementById('appVersionPill');
   if (vp) vp.textContent = `v${APP_VERSION}`;
-  const bsp = document.getElementById('backupStatsPill');
-  if (bsp) bsp.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
 
   const st = store.state.settings || {};
   const gPill = document.getElementById('garminSyncStatusPill');
@@ -44,7 +42,7 @@ export function renderSettingsStatus() {
       const dt = new Date(st.cloudLastBackup);
       cPill.textContent = `Backed up ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
     } else {
-      cPill.textContent = 'Not backed up yet';
+      cPill.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
     }
   }
 }
@@ -151,77 +149,3 @@ if (cutoffSel) {
     toast(`Day cutoff set to ${label}`);
   });
 }
-
-/* ==================== LOCAL BACKUP & RESTORE (JSON) ==================== */
-document.getElementById('exportJsonBtn').addEventListener('click', () => {
-  try {
-    const blob = new Blob([JSON.stringify({ appVersion: APP_VERSION, exportedAt: new Date().toISOString(), ...store.state }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nutrixp-backup-${toDateKey(new Date())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    toast('Backup JSON downloaded');
-  } catch (_) {
-    document.getElementById('pasteJsonArea').value = JSON.stringify(store.state);
-    toast('JSON placed in text box below');
-  }
-});
-
-document.getElementById('copyJsonBtn').addEventListener('click', () => {
-  const str = JSON.stringify(store.state);
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(str).then(() => toast('JSON copied to clipboard')).catch(() => fallbackCopy(str));
-  } else {
-    fallbackCopy(str);
-  }
-});
-
-function fallbackCopy(text) {
-  const area = document.getElementById('pasteJsonArea');
-  area.value = text;
-  area.focus();
-  area.select();
-  try { document.execCommand('copy'); toast('JSON copied to clipboard'); }
-  catch (_) { toast('JSON placed in box — press Ctrl/Cmd+C'); }
-}
-
-document.getElementById('importJsonFileBtn').addEventListener('click', () => {
-  document.getElementById('importJsonInput').click();
-});
-
-document.getElementById('importJsonInput').addEventListener('change', ev => {
-  const file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      store.state = normalizeImportedData(JSON.parse(String(reader.result)));
-      saveState();
-      store.render(true);
-      toast(`Restored ${store.state.ingredients.length} ingredients & ${store.state.foods.length} foods`);
-    } catch (_) {
-      toast('Could not parse JSON file');
-    }
-  };
-  reader.readAsText(file);
-  ev.target.value = '';
-});
-
-document.getElementById('restorePastedJsonBtn').addEventListener('click', () => {
-  const raw = document.getElementById('pasteJsonArea').value.trim();
-  if (!raw) { toast('Paste JSON data first'); return; }
-  try {
-    const parsed = JSON.parse(raw);
-    store.state = normalizeImportedData(parsed);
-    saveState();
-    document.getElementById('pasteJsonArea').value = '';
-    store.render(true);
-    toast(`Restored ${store.state.ingredients.length} ingredients & ${store.state.foods.length} foods`);
-  } catch (_) {
-    toast('Invalid JSON — check what you pasted');
-  }
-});

@@ -1,5 +1,5 @@
 import {
-  store, shiftDateKey, fmtVal, esc, hasDayLogs,
+  store, shiftDateKey, fmtVal, esc, renderIcon, hasDayLogs,
   calcDayNutrients, calcFoodNutrients, calcAdaptiveTdee,
   calcMifflin, calcNavyBodyComp, getDayGarmin,
   calcGarminCalibration, calcGarminStats
@@ -86,8 +86,8 @@ export function renderAnalysisTab() {
     cfPill.textContent = cfRatio !== null ? `${cfRatio.toFixed(1)} : 1` : '—';
     const neededFib = Math.max(0, Math.round((useCarb / 10) - useFib));
     const foodRows = [
-      ...passFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${esc(x.f.icon || '🍽️')} ${esc(x.f.name)}</span><span class="num" style="color:#6ee7b7;font-weight:750;">${x.ratio.toFixed(1)}:1 ✓</span></div>`),
-      ...worstFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${esc(x.f.icon || '🍽️')} ${esc(x.f.name)}</span><span class="num" style="color:#fcd34d;font-weight:750;">${Number.isFinite(x.ratio) ? x.ratio.toFixed(1) + ':1' : 'No fiber'}</span></div>`)
+      ...passFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:#6ee7b7;font-weight:750;">${x.ratio.toFixed(1)}:1 ✓</span></div>`),
+      ...worstFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:#fcd34d;font-weight:750;">${Number.isFinite(x.ratio) ? x.ratio.toFixed(1) + ':1' : 'No fiber'}</span></div>`)
     ].join('');
 
     cfBody.innerHTML = `

@@ -1,9 +1,9 @@
 import {
-  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS
+  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS, ICON_PACKS, ICONIFY_FOOD_PREFIXES
 } from './constants.js';
 import {
   store, saveState, ensureDay, toDateKey, getLogicalTodayKey, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
-  uid, fmtVal, fmtMoney, esc, normalizeQty, emptyNutrients,
+  uid, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, emptyNutrients,
   defaultUnitsPerServing, getIngredient, getIngCostPerServing,
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
   createEntrySnapshot, getEntryDisplay, getEntryNutrients, getEntryCost,
@@ -340,7 +340,7 @@ export function renderFoodsTab() {
         <div class="log-row">
           <div class="log-row-left">
             <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
-            <span>${esc(disp.icon)}</span>
+            <span>${renderIcon(disp.icon, 18)}</span>
             <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
             ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}
           </div>
@@ -446,7 +446,7 @@ export function renderFoodsTab() {
       return `
         <div class="food-card rec-pick-card${inStock ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
           <div class="food-card-top">
-            <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
+            <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
               <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
@@ -475,7 +475,7 @@ export function renderFoodsTab() {
       return `
         <div class="food-card${count > 0 ? ' logged' : ''}" data-log-food="${food.id}" role="button" tabindex="0">
           <div class="food-card-top">
-            <div class="food-emoji">${esc(food.icon || '🍽️')}</div>
+            <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
               <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
@@ -743,9 +743,17 @@ function openBuilder(foodId = null) {
   store.builderState = { editFoodId: existing ? existing.id : null, name: existing ? existing.name : '', icon: existing ? (existing.icon || '🍽️') : '🍽️', items: existing ? JSON.parse(JSON.stringify(existing.items || [])) : [] };
   document.getElementById('builderTitle').textContent = existing ? 'Edit Food' : 'Add New Food';
   document.getElementById('bName').value = store.builderState.name;
-  document.getElementById('selectedEmojiDisplay').textContent = store.builderState.icon;
+  document.getElementById('selectedEmojiDisplay').innerHTML = renderIcon(store.builderState.icon, 24);
+  const iconSearchEl = document.getElementById('iconSearchInput');
+  if (iconSearchEl) iconSearchEl.value = '';
+  builderIconPack = 'emoji';
   document.getElementById('ingSearchInput').value = '';
   document.getElementById('deleteFoodBtn').classList.toggle('hidden', !existing);
+  renderIconPacksBar('builderIconPacks', builderIconPack, packId => {
+    builderIconPack = packId;
+    if (iconSearchEl) iconSearchEl.value = '';
+    renderIconPicker();
+  });
   renderIconPicker(); renderIngSearch(); renderSelectedIngs();
   builderBackdrop.classList.add('open');
 }
@@ -755,14 +763,97 @@ document.getElementById('cancelBuilderBtn').addEventListener('click', closeBuild
 document.getElementById('toggleCustomIngBtn').addEventListener('click', () => openIngModal(null, 'builder'));
 builderBackdrop.addEventListener('click', ev => { if (ev.target === builderBackdrop) closeBuilder(); });
 
-function renderIconPicker() {
-  const box = document.getElementById('iconPicker');
-  box.innerHTML = ICONS.map(em => `<button type="button" class="emoji-opt${store.builderState.icon === em ? ' selected' : ''}" data-em="${em}">${em}</button>`).join('');
-  box.querySelectorAll('.emoji-opt').forEach(btn => btn.addEventListener('click', () => {
-    store.builderState.icon = btn.dataset.em;
-    document.getElementById('selectedEmojiDisplay').textContent = btn.dataset.em;
-    renderIconPicker();
+const iconSearchCache = new Map();
+let builderIconPack = 'emoji';
+let builderIconTimer = null;
+let qlIconPack = 'emoji';
+let qlIconTimer = null;
+let qlSelectedIcon = '🥡';
+
+async function fetchOpenSourceIcons(query, limit = 64) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const cacheKey = `${q}|${limit}`;
+  if (iconSearchCache.has(cacheKey)) return iconSearchCache.get(cacheKey);
+  const terms = q.split(/\s+/).filter(Boolean);
+  const queries = terms.length > 2 ? terms.slice(0, 4) : [q];
+  const seen = new Set();
+  const out = [];
+  const perLimit = Math.max(16, Math.ceil(limit / queries.length));
+  await Promise.all(queries.map(async term => {
+    try {
+      const url = `https://api.iconify.design/search?query=${encodeURIComponent(term)}&prefixes=${encodeURIComponent(ICONIFY_FOOD_PREFIXES)}&limit=${perLimit}`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const id of (data.icons || [])) {
+        const val = `svg:${id}`;
+        if (!seen.has(val)) { seen.add(val); out.push(val); }
+      }
+    } catch (_) {}
   }));
+  const finalList = out.slice(0, limit);
+  if (finalList.length) iconSearchCache.set(cacheKey, finalList);
+  return finalList;
+}
+
+function renderIconPacksBar(containerId, activeId, onPick) {
+  const bar = document.getElementById(containerId);
+  if (!bar) return;
+  bar.innerHTML = ICON_PACKS.map(pk =>
+    `<button type="button" class="icon-pack-pill${pk.id === activeId ? ' active' : ''}" data-pack="${pk.id}">${pk.label}</button>`
+  ).join('');
+  bar.querySelectorAll('[data-pack]').forEach(btn => btn.addEventListener('click', () => {
+    onPick(btn.dataset.pack);
+    renderIconPacksBar(containerId, btn.dataset.pack, onPick);
+  }));
+}
+
+function renderIconGrid(box, items, selectedVal, onSelect, size = 22) {
+  if (!box) return;
+  if (!items.length) {
+    box.innerHTML = '<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">No icons found — try another food keyword (e.g. salmon, oats, avocado, steak, taco)</div>';
+    return;
+  }
+  box.innerHTML = items.map(ic =>
+    `<button type="button" class="emoji-opt${selectedVal === ic ? ' selected' : ''}" data-ic="${esc(ic)}" title="${esc(ic.startsWith('svg:') ? ic.slice(4) : ic)}">${renderIcon(ic, size)}</button>`
+  ).join('');
+  box.querySelectorAll('.emoji-opt').forEach(btn => btn.addEventListener('click', () => {
+    onSelect(btn.dataset.ic);
+  }));
+}
+
+async function renderIconPicker() {
+  const box = document.getElementById('iconPicker');
+  if (!box) return;
+  const q = (document.getElementById('iconSearchInput')?.value || '').trim();
+  const pickHandler = val => {
+    store.builderState.icon = val;
+    document.getElementById('selectedEmojiDisplay').innerHTML = renderIcon(val, 24);
+    box.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('selected', b.dataset.ic === val));
+  };
+  if (q) {
+    box.innerHTML = '<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source icons...</div>';
+    const svgs = await fetchOpenSourceIcons(q, 64);
+    renderIconGrid(box, svgs, store.builderState.icon, pickHandler, 22);
+    return;
+  }
+  const pack = ICON_PACKS.find(pk => pk.id === builderIconPack) || ICON_PACKS[0];
+  if (!pack.query) {
+    renderIconGrid(box, ICONS, store.builderState.icon, pickHandler, 20);
+    return;
+  }
+  box.innerHTML = `<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading ${esc(pack.label)} icons...</div>`;
+  const svgs = await fetchOpenSourceIcons(pack.query, 72);
+  renderIconGrid(box, svgs.length ? svgs : ICONS, store.builderState.icon, pickHandler, 22);
+}
+
+const iconSearchInp = document.getElementById('iconSearchInput');
+if (iconSearchInp) {
+  iconSearchInp.addEventListener('input', () => {
+    if (builderIconTimer) clearTimeout(builderIconTimer);
+    builderIconTimer = setTimeout(() => renderIconPicker(), 220);
+  });
 }
 
 function renderIngSearch() {
@@ -886,19 +977,56 @@ document.getElementById('deleteFoodBtn').addEventListener('click', () => {
 /* ==================== ONE-OFF QUICK LOG MODAL ==================== */
 export const quickLogBackdrop = document.getElementById('quickLogModalBackdrop');
 const QUICK_PRIMARY_KEYS = new Set(['calories', 'protein', 'totalCarbs', 'totalFat']);
-function renderQuickLogIcons(sel) {
+async function renderQuickLogIcons() {
   const box = document.getElementById('qlIconPicker');
   if (!box) return;
-  box.innerHTML = ICONS.map(em => `<button type="button" class="emoji-opt${sel === em ? ' selected' : ''}" data-ql-em="${em}">${em}</button>`).join('');
-  box.querySelectorAll('[data-ql-em]').forEach(btn => btn.addEventListener('click', () => {
-    document.getElementById('qlIcon').value = btn.dataset.qlEm;
-    renderQuickLogIcons(btn.dataset.qlEm);
-  }));
+  const q = (document.getElementById('qlIconSearchInput')?.value || '').trim();
+  const pickHandler = val => {
+    qlSelectedIcon = val;
+    const disp = document.getElementById('qlIconDisplay');
+    if (disp) disp.innerHTML = renderIcon(val, 22);
+    const inp = document.getElementById('qlIcon');
+    if (inp) inp.value = val;
+    box.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('selected', b.dataset.ic === val));
+  };
+  if (q) {
+    box.innerHTML = '<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source icons...</div>';
+    const svgs = await fetchOpenSourceIcons(q, 48);
+    renderIconGrid(box, svgs, qlSelectedIcon, pickHandler, 20);
+    return;
+  }
+  const pack = ICON_PACKS.find(pk => pk.id === qlIconPack) || ICON_PACKS[0];
+  if (!pack.query) {
+    renderIconGrid(box, ICONS, qlSelectedIcon, pickHandler, 19);
+    return;
+  }
+  box.innerHTML = `<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading ${esc(pack.label)} icons...</div>`;
+  const svgs = await fetchOpenSourceIcons(pack.query, 56);
+  renderIconGrid(box, svgs.length ? svgs : ICONS, qlSelectedIcon, pickHandler, 20);
+}
+const qlIconSearchInp = document.getElementById('qlIconSearchInput');
+if (qlIconSearchInp) {
+  qlIconSearchInp.addEventListener('input', () => {
+    if (qlIconTimer) clearTimeout(qlIconTimer);
+    qlIconTimer = setTimeout(() => renderQuickLogIcons(), 220);
+  });
 }
 function openQuickLogModal() {
   document.getElementById('qlName').value = '';
-  document.getElementById('qlIcon').value = '🥡';
-  renderQuickLogIcons('🥡');
+  qlSelectedIcon = '🥡';
+  qlIconPack = 'emoji';
+  const qlInp = document.getElementById('qlIcon');
+  if (qlInp) qlInp.value = '🥡';
+  const qlDisp = document.getElementById('qlIconDisplay');
+  if (qlDisp) qlDisp.innerHTML = renderIcon('🥡', 22);
+  const qlSearch = document.getElementById('qlIconSearchInput');
+  if (qlSearch) qlSearch.value = '';
+  renderIconPacksBar('qlIconPacks', qlIconPack, packId => {
+    qlIconPack = packId;
+    if (qlSearch) qlSearch.value = '';
+    renderQuickLogIcons();
+  });
+  renderQuickLogIcons();
   document.getElementById('qlTime').value = nowTime();
   document.getElementById('qlCost').value = '';
   document.getElementById('qlCal').value = '';

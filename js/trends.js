@@ -2,7 +2,7 @@ import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, MEAS_FIELDS } from './consta
 import { renderAnalysisTab } from './analysis.js';
 import {
   store, saveState, toDateKey, getLogicalTodayKey, parseDateKey, shiftDateKey, fmtDateLabel,
-  fmtTime12, fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
+  fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
   getNutrientDenom, getEffectiveTarget, countBioGoalsMet, computeWeightEwmaSeries,
   calcAdaptiveTdee, getDayGarmin, syncSvgDimensions
@@ -412,22 +412,22 @@ function renderRecapsTab() {
   const mvps = [];
   if (topCal) {
     const pct = totalCal > 0 ? Math.round((topCal.cal / totalCal) * 100) : 0;
-    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🔥 Most Calories From</div><div class="recap-mvp-main"><span>${esc(topCal.icon)}</span><span>${esc(topCal.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topCal.cal, 0)} kcal (${pct}% of total)</div></div>`);
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🔥 Most Calories From</div><div class="recap-mvp-main"><span>${renderIcon(topCal.icon, 18)}</span><span>${esc(topCal.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topCal.cal, 0)} kcal (${pct}% of total)</div></div>`);
   }
   if (topPro) {
     const pct = totalPro > 0 ? Math.round((topPro.pro / totalPro) * 100) : 0;
-    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💪 Most Protein From</div><div class="recap-mvp-main"><span>${esc(topPro.icon)}</span><span>${esc(topPro.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topPro.pro, 0)}g protein (${pct}% of total)</div></div>`);
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💪 Most Protein From</div><div class="recap-mvp-main"><span>${renderIcon(topPro.icon, 18)}</span><span>${esc(topPro.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topPro.pro, 0)}g protein (${pct}% of total)</div></div>`);
   }
   if (topFreq) {
-    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🏆 Most Eaten Food</div><div class="recap-mvp-main"><span>${esc(topFreq.icon)}</span><span>${esc(topFreq.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topFreq.servings, 1)} servings logged</div></div>`);
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">🏆 Most Eaten Food</div><div class="recap-mvp-main"><span>${renderIcon(topFreq.icon, 18)}</span><span>${esc(topFreq.name)}</span></div><div class="recap-mvp-sub num">${fmtVal(topFreq.servings, 1)} servings logged</div></div>`);
   }
   if (topCost) {
     const pct = totalCost > 0 ? Math.round((topCost.cost / totalCost) * 100) : 0;
-    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💰 Top Spend Driver</div><div class="recap-mvp-main"><span>${esc(topCost.icon)}</span><span>${esc(topCost.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(topCost.cost)} (${pct}% of spend)</div></div>`);
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">💰 Top Spend Driver</div><div class="recap-mvp-main"><span>${renderIcon(topCost.icon, 18)}</span><span>${esc(topCost.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(topCost.cost)} (${pct}% of spend)</div></div>`);
   }
   if (bestValPro) {
     const per50 = (bestValPro.cost / bestValPro.pro) * 50;
-    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">⚡ Best Value Protein</div><div class="recap-mvp-main"><span>${esc(bestValPro.icon)}</span><span>${esc(bestValPro.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(per50)} / 50g protein</div></div>`);
+    mvps.push(`<div class="recap-mvp-tile"><div class="recap-mvp-kicker">⚡ Best Value Protein</div><div class="recap-mvp-main"><span>${renderIcon(bestValPro.icon, 18)}</span><span>${esc(bestValPro.name)}</span></div><div class="recap-mvp-sub num">${fmtMoney(per50)} / 50g protein</div></div>`);
   }
   if (bestBioDay) {
     const dStr = parseDateKey(bestBioDay.dk).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });

@@ -2,7 +2,7 @@ import {
   store, shiftDateKey, fmtVal, esc, renderIcon, hasDayLogs,
   calcDayNutrients, calcFoodNutrients, calcAdaptiveTdee,
   calcMifflin, calcNavyBodyComp, getDayGarmin,
-  calcGarminCalibration, calcGarminStats
+  calcGarminCalibration, calcGarminStats, fmtLateCutoffLabel
 } from './store.js';
 
 export function renderAnalysisTab() {
@@ -216,13 +216,14 @@ export function renderAnalysisTab() {
     `;
   }
 
-  // ---- 6. HRV & RHR RECOVERY VS. MEAL TIMING ----
+  // ---- 6. HRV & RHR FUEL-TO-RECOVERY PANEL ----
   const gs = calcGarminStats();
+  const cutLbl = fmtLateCutoffLabel(gs.lateCutoffM);
   const gRecPill = document.getElementById('anGarminRecovPill');
   const gRecBody = document.getElementById('anGarminRecovBody');
   if (!gs.hrvCount && !gs.rhrCount) {
     gRecPill.textContent = 'Not synced';
-    gRecBody.innerHTML = `<div class="an-badge-box">Sync your Garmin watch to track overnight <strong>HRV</strong> &amp; <strong>Resting HR</strong> against your personal balanced baseline and test how late-night meals (≥ 8:30 PM) affect recovery.</div>`;
+    gRecBody.innerHTML = `<div class="an-badge-box">Sync your Garmin watch to compare next-morning <strong>HRV</strong> &amp; <strong>RHR</strong> across meal timing (cutoff ${cutLbl}), daily fueling status, and high-activity recovery.</div>`;
   } else {
     const lh = gs.latestHrv;
     const balLow = lh?.hrvBalLow || null;
@@ -233,14 +234,54 @@ export function renderAnalysisTab() {
     const statusCol = (hrvLow && rhrUp) ? '#fda4af' : hrvLow ? '#fcd34d' : '#6ee7b7';
     gRecPill.textContent = statusLabel;
 
-    let corrHtml = `Log food timestamps alongside synced nights to compare <strong>Early (&lt;8:30 PM)</strong> vs. <strong>Late (≥8:30 PM)</strong> last-meal recovery.`;
+    const fmtPair = (hrv, rhr) => `${hrv !== null && hrv !== undefined ? hrv + ' ms' : '—'} / ${rhr !== null && rhr !== undefined ? rhr + ' bpm' : '—'}`;
+    const fmtDelta = (hA, hB, rA, rB) => {
+      const parts = [];
+      if (Number.isFinite(hA) && Number.isFinite(hB)) {
+        const d = hA - hB;
+        parts.push(`<span style="color:${d >= 0 ? '#6ee7b7' : '#fda4af'};font-weight:750;">${d >= 0 ? '+' : ''}${d} ms HRV</span>`);
+      }
+      if (Number.isFinite(rA) && Number.isFinite(rB)) {
+        const d = rA - rB;
+        parts.push(`<span style="color:${d <= 0 ? '#6ee7b7' : '#fda4af'};font-weight:750;">${d >= 0 ? '+' : ''}${d} bpm RHR</span>`);
+      }
+      return parts.length ? ` (${parts.join(', ')})` : '';
+    };
+
+    // Row 1: Meal Timing (Early < cutoff vs Late >= cutoff)
     const mc = gs.mealCorr;
+    let mealRowBody = `Log food timestamps alongside synced nights to compare <strong>&lt;${cutLbl}</strong> vs. <strong>≥${cutLbl}</strong> recovery.`;
     if (mc.earlyN >= 2 && mc.lateN >= 2) {
-      const hrvDiff = (mc.lateHrv && mc.earlyHrv) ? (mc.lateHrv - mc.earlyHrv) : null;
-      const rhrDiff = (mc.lateRhr && mc.earlyRhr) ? (mc.lateRhr - mc.earlyRhr) : null;
-      corrHtml = `<strong>Late-Meal Check (≥8:30 PM):</strong> Early nights (${mc.earlyN}d) avg <strong>${mc.earlyHrv ?? '—'} ms</strong> HRV / <strong>${mc.earlyRhr ?? '—'} bpm</strong> RHR vs. Late nights (${mc.lateN}d) avg <strong>${mc.lateHrv ?? '—'} ms</strong> HRV / <strong>${mc.lateRhr ?? '—'} bpm</strong> RHR${hrvDiff !== null ? ` (${hrvDiff >= 0 ? '+' : ''}${hrvDiff} ms HRV${rhrDiff !== null ? `, ${rhrDiff >= 0 ? '+' : ''}${rhrDiff} bpm RHR` : ''})` : ''}.`;
+      mealRowBody = `Early (&lt;${cutLbl}, ${mc.earlyN}n): <strong>${fmtPair(mc.earlyHrv, mc.earlyRhr)}</strong> · Late (≥${cutLbl}, ${mc.lateN}n): <strong>${fmtPair(mc.lateHrv, mc.lateRhr)}</strong>${fmtDelta(mc.lateHrv, mc.earlyHrv, mc.lateRhr, mc.earlyRhr)}`;
     } else if (mc.earlyN + mc.lateN > 0) {
-      corrHtml = `Late-meal check collecting data (${mc.earlyN} early night${mc.earlyN === 1 ? '' : 's'}, ${mc.lateN} late night${mc.lateN === 1 ? '' : 's'} — needs ≥2 of each).`;
+      mealRowBody = `Collecting data (${mc.earlyN} early, ${mc.lateN} late — needs ≥2 nights each).`;
+    }
+
+    // Row 2: Fueling Status (Under-Fueled vs Min/Goal Met vs Surplus)
+    const fc = gs.fuelCorr || { underN: 0, hitN: 0, overN: 0 };
+    const fuelBucketsReady = [fc.underN >= 2, fc.hitN >= 2, fc.overN >= 2].filter(Boolean).length;
+    let fuelRowBody = `Log full days alongside Garmin sleep to compare <strong>Under-Fueled</strong> vs. <strong>Fueled</strong> vs. <strong>Surplus</strong> overnight recovery.`;
+    if (fuelBucketsReady >= 2) {
+      const segs = [];
+      if (fc.underN >= 2) segs.push(`Under (${fc.underN}n): <strong>${fmtPair(fc.underHrv, fc.underRhr)}</strong>`);
+      if (fc.hitN >= 2) segs.push(`Fueled (${fc.hitN}n): <strong>${fmtPair(fc.hitHrv, fc.hitRhr)}</strong>`);
+      if (fc.overN >= 2) segs.push(`Surplus (${fc.overN}n): <strong>${fmtPair(fc.overHrv, fc.overRhr)}</strong>`);
+      const deltaStr = (fc.hitN >= 2 && fc.underN >= 2)
+        ? fmtDelta(fc.hitHrv, fc.underHrv, fc.hitRhr, fc.underRhr)
+        : '';
+      fuelRowBody = `${segs.join(' · ')}${deltaStr}`;
+    } else if (fc.underN + fc.hitN + fc.overN > 0) {
+      fuelRowBody = `Collecting data (${fc.underN} under, ${fc.hitN} fueled${fc.overN ? `, ${fc.overN} surplus` : ''} — needs ≥2 nights in 2+ buckets).`;
+    }
+
+    // Row 3: High-Activity Recovery (High Garmin burn days: Fueled vs Under-Fueled)
+    const af = gs.activityFuelCorr || { fueledN: 0, underN: 0, hiActThresh: 450 };
+    const threshLbl = Math.round(af.hiActThresh || 450).toLocaleString();
+    let actRowBody = `Tracks nights after high-burn days (<strong>≥${threshLbl} active kcal</strong>) when Fueled vs. Under-Fueled.`;
+    if (af.fueledN >= 2 && af.underN >= 2) {
+      actRowBody = `Fueled (${af.fueledN}n): <strong>${fmtPair(af.fueledHrv, af.fueledRhr)}</strong> · Under-Fueled (${af.underN}n): <strong>${fmtPair(af.underHrv, af.underRhr)}</strong>${fmtDelta(af.fueledHrv, af.underHrv, af.fueledRhr, af.underRhr)}`;
+    } else if (af.fueledN + af.underN > 0) {
+      actRowBody = `Collecting high-burn nights ≥${threshLbl} active kcal (${af.fueledN} fueled, ${af.underN} under-fueled — needs ≥2 each).`;
     }
 
     gRecBody.innerHTML = `
@@ -248,7 +289,20 @@ export function renderAnalysisTab() {
         <div class="stat-tile"><div class="stat-label">Latest / 7D HRV</div><div class="stat-val num" style="color:${statusCol};">${lh ? lh.hrvAvg + ' ms' : '—'} <span style="font-size:12px;color:var(--text-muted);">(${gs.hrv7 ?? '—'} 7d)</span></div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${balLow && balHigh ? `Balanced: ${balLow}–${balHigh} ms` : (gs.hrv30 ? `30D avg: ${gs.hrv30} ms` : 'Baseline building')}</div></div>
         <div class="stat-tile"><div class="stat-label">Latest / 30D RHR</div><div class="stat-val num" style="color:${rhrUp ? '#fda4af' : 'var(--sky)'};">${gs.latestRhr ? gs.latestRhr.rhr + ' bpm' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">7D: ${gs.rhr7 ?? '—'} · 30D: ${gs.rhr30 ?? '—'} bpm</div></div>
       </div>
-      <div class="an-badge-box" style="margin-top:8px;border-color:${hrvLow ? statusCol : 'var(--border)'};">${corrHtml}</div>
+      <div class="an-recov-list">
+        <div class="an-recov-row">
+          <div class="an-recov-row-title">Meal Timing (Cutoff ${cutLbl})</div>
+          <div class="num">${mealRowBody}</div>
+        </div>
+        <div class="an-recov-row">
+          <div class="an-recov-row-title">Fueling Status (Min/Goal vs. Under)</div>
+          <div class="num">${fuelRowBody}</div>
+        </div>
+        <div class="an-recov-row">
+          <div class="an-recov-row-title">High-Activity Recovery (≥${threshLbl} active kcal)</div>
+          <div class="num">${actRowBody}</div>
+        </div>
+      </div>
     `;
   }
 

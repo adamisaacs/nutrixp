@@ -4,7 +4,7 @@ import {
   hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost,
   calcFoodNutrients, getEffectiveTarget, isMinMet, isGoalMet, countBioGoalsMet,
   calcStreak, calcAdaptiveTdee, calcNavyBodyComp, getDayGarmin, calcGarminStats,
-  evaluateStatus, esc
+  evaluateStatus, esc, getLateMealCutoffMins, fmtLateCutoffLabel
 } from './store.js';
 
 const EVERGREEN_TIERS = [1, 3, 7, 14, 30, 60, 100, 180, 365];
@@ -226,16 +226,15 @@ function buildMetrics() {
 
       // Early cutoff + balanced HRV
       if (isBal) {
+        const lateCutoffM = getLateMealCutoffMins();
         const prevEntries = getDayEntries(shiftDateKey(dk, -1));
         if (prevEntries.length) {
           let lastM = -1;
           for (const e of prevEntries) {
-            if (e.time && e.time.includes(':')) {
-              const [hh, mm] = e.time.split(':').map(Number);
-              if (Number.isFinite(hh) && Number.isFinite(mm)) lastM = Math.max(lastM, hh * 60 + mm);
-            }
+            const mins = parseLogicalMins(e.timestamp || e.time);
+            if (mins !== null && mins > lastM) lastM = mins;
           }
-          if (lastM >= 0 && lastM < 20 * 60 + 30) earlyCutoffZenDays++;
+          if (lastM >= 0 && lastM < lateCutoffM) earlyCutoffZenDays++;
         }
       }
     }
@@ -299,7 +298,7 @@ const ACHIEVEMENT_DEFS = [
   { id:'navy_ready', cat:'analysis', icon:'⚓', name:'U.S. Navy Certified', desc:'Log Height, Waist & Neck to unlock Navy BF%', unit:'', tiers:[1], get:m => m.navyReady },
   { id:'whtr_ok', cat:'analysis', icon:'📐', name:'Golden Waistline', desc:'Waist-to-Height Ratio under 0.50', unit:'', tiers:[1], get:m => m.whtrHealthy },
   { id:'tdee_ready', cat:'analysis', icon:'📈', name:'Metabolic Decoder', desc:'Unlock 42-day Real Adaptive TDEE', unit:'', tiers:[1], get:m => m.adaptiveReady },
-  { id:'early_zen', cat:'analysis', icon:'🌙', name:'Circadian Sync', desc:'Last meal <8:30 PM followed by balanced HRV', unit:'d', get:m => m.earlyCutoffZenDays },
+  { id:'early_zen', cat:'analysis', icon:'🌙', name:'Circadian Sync', desc:() => `Last meal <${fmtLateCutoffLabel()} followed by balanced HRV`, unit:'d', get:m => m.earlyCutoffZenDays },
 
   // ---- GARMIN WATCH (10) ----
   { id:'garmin_sync', cat:'garmin', icon:'⌚', name:'Watch Linked', desc:'Days synced from your Garmin watch', unit:'d', tiers:[1, 7, 14, 30, 60, 120], get:m => m.garminSyncedDays },
@@ -374,7 +373,7 @@ export function renderAchievementsTab() {
           ${lvBadge}
         </div>
         <div class="ach-name">${esc(a.name)}</div>
-        <div class="ach-desc">${esc(a.desc)}</div>
+        <div class="ach-desc">${esc(typeof a.desc === 'function' ? a.desc() : a.desc)}</div>
         <div class="ach-prog num">${a.val.toLocaleString()}${a.unit} / ${a.nextGoal.toLocaleString()}${a.unit}</div>
         <div class="ach-bar"><div class="ach-bar-fill" style="width:${a.pct}%;"></div></div>
       </div>

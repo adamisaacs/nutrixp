@@ -163,10 +163,20 @@ export function renderProfileDerived(totals) {
   if (srcPill) srcPill.textContent = plan.sourceLabel;
   document.getElementById('pfTdeeVal').textContent = plan.tdee ? `${plan.tdee.toLocaleString()} kcal` : '— kcal';
   document.getElementById('pfRecVal').textContent = plan.rec ? `${plan.rec.toLocaleString()} kcal` : '— kcal';
+  const autoPaceEl = document.getElementById('pfAutoPaceVal');
+  if (autoPaceEl) {
+    const pi = plan.paceInfo || { pace: 0, label: 'Maintain', absDelta: 0 };
+    const pSign = pi.pace > 0 ? '+' : '';
+    autoPaceEl.textContent = pi.pace === 0
+      ? `${pi.label} (0 kcal/d)`
+      : `${pi.label} (${pSign}${pi.pace} kcal/d · ${pi.absDelta.toFixed(1)} lb)`;
+  }
   const tdeeSub = document.getElementById('pfTdeeBreakdown');
   if (tdeeSub) {
     if (!plan.ready) {
-      tdeeSub.textContent = 'Enter height, age & weight';
+      tdeeSub.textContent = 'Enter height, age & weight (or sync 3+ Garmin days)';
+    } else if (plan.tier === 'garmin-est') {
+      tdeeSub.textContent = `Est. base ${plan.estBase.toLocaleString()} + ${plan.avgActive} Garmin 14d avg (add stats for exact BMR)`;
     } else if (plan.tier === 'calibrated') {
       tdeeSub.textContent = `BMR ${plan.bmr.toLocaleString()}${plan.avgActive !== null ? ` + ${plan.avgActive} Garmin` : ''} → Scale ${plan.adaptiveTdee.toLocaleString()}`;
     } else if (plan.tier === 'garmin') {
@@ -180,10 +190,11 @@ export function renderProfileDerived(totals) {
     if (!plan.ready) {
       recSub.textContent = 'Auto-drives Daily XP & fuel macros';
     } else {
+      const pi = plan.paceInfo || { pace: plan.pace || 0, label: 'Maintain' };
       const pSign = plan.pace > 0 ? '+' : '';
       recSub.textContent = plan.pace === 0
-        ? 'Maintain pace · Live on Daily XP'
-        : `Pace ${pSign}${plan.pace} kcal/d · Live on Daily XP`;
+        ? `${pi.label} · Live on Daily XP`
+        : `${pi.label} (${pSign}${plan.pace} kcal/d) · Live on Daily XP`;
     }
   }
   renderWeightLogPanel();

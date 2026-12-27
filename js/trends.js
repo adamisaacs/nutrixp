@@ -5,12 +5,12 @@ import {
   fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
   getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries,
-  calcAdaptiveTdee, getDayGarmin, syncSvgDimensions
+  calcAdaptiveTdee, getDayGarmin, syncSvgDimensions, getLateMealCutoffMins, fmtLateCutoffLabel
 } from './store.js';
 
 let hmMetric = 'bio';
 let hmSelectedDate = null;
-let timingMetric = 'calories';
+let timingMetric = 'protein';
 
 document.querySelectorAll('[data-hm-metric]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -495,8 +495,15 @@ function renderHeatmapTab() {
         txt = Math.round(pct * 100) + '%';
       } else if (hmMetric === 'protein') {
         val = pro;
-        const pct = proTarget > 0 ? pro / proTarget : 0;
-        cls = pct >= 1.0 ? 'sky-4' : pct >= 0.8 ? 'sky-3' : pct >= 0.55 ? 'sky-2' : 'sky-1';
+        const proT = getEffectiveTarget('protein', dk);
+        const pMin = Number(proT.min) || 60;
+        const pGoal = Number(proT.target) || proTarget || 120;
+        const span = Math.max(1, pGoal - pMin);
+        cls = pro >= pGoal
+          ? 'lvl-gold'
+          : pro >= pMin
+            ? (pro >= pMin + span * 0.65 ? 'lvl-4' : pro >= pMin + span * 0.3 ? 'lvl-3' : 'lvl-2')
+            : 'lvl-1';
         txt = Math.round(pro) + 'g';
       } else {
         val = cost;
@@ -528,9 +535,7 @@ function renderHeatmapTab() {
 
   // Legend
   const legendEl = document.getElementById('hmLegend');
-  if (hmMetric === 'protein') {
-    legendEl.innerHTML = '<span>Less</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq sky-1"></span><span class="hm-leg-sq sky-2"></span><span class="hm-leg-sq sky-3"></span><span class="hm-leg-sq sky-4"></span><span>Goal Hit</span>';
-  } else if (hmMetric === 'spend') {
+  if (hmMetric === 'spend') {
     legendEl.innerHTML = '<span>$0</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span>High $</span>';
   } else {
     legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Min</span><span class="hm-leg-sq lvl-gold"></span><span>Goal</span>';
@@ -586,11 +591,9 @@ function renderHeatmapTab() {
 
   document.getElementById('hmDowBars').innerHTML = avgs.map(a => {
     const hPct = a.count > 0 ? Math.max(8, Math.round((a.avg / maxAvg) * 100)) : 0;
-    const barBg = hmMetric === 'protein'
-      ? 'linear-gradient(180deg, #38bdf8, #0284c7)'
-      : hmMetric === 'spend'
-        ? 'linear-gradient(180deg, #fbbf24, #d97706)'
-        : 'linear-gradient(180deg, #34d399, #059669)';
+    const barBg = hmMetric === 'spend'
+      ? 'linear-gradient(180deg, #fbbf24, #d97706)'
+      : 'linear-gradient(180deg, #34d399, #059669)';
     return `
       <div class="dow-col">
         <div class="dow-bar-val num">${a.count > 0 ? fmtDow(a.avg) : '—'}</div>
@@ -630,10 +633,12 @@ function renderTimingTab() {
     calSum: 0,
     proSum: 0
   }));
+  const lateCutoffM = getLateMealCutoffMins();
+  const lateCutoffLbl = fmtLateCutoffLabel(lateCutoffM);
   let firstSum = 0, lastSum = 0, windowSum = 0, loggedDays = 0;
   let morningCal = 0, afternoonCal = 0, eveningCal = 0, lateCal = 0, totalCalAll = 0;
-  let morningPro = 0, afternoonPro = 0, eveningPro = 0, totalProAll = 0;
-  let totalPulses25g = 0;
+  let morningPro = 0, afternoonPro = 0, eveningPro = 0, latePro = 0, totalProAll = 0;
+  let totalPulses25g = 0, totalSittingsPro = 0, totalSittingCount = 0;
 
   for (let i = 13; i >= 0; i--) {
     const dk = shiftDateKey(store.currentDate, -i);
@@ -669,9 +674,9 @@ function renderTimingTab() {
         totalCalAll += item.cal;
         totalProAll += item.pro;
         if (item.mins < 720) { morningCal += item.cal; morningPro += item.pro; }
-        else if (item.mins < 1080) { afternoonCal += item.cal; afternoonPro += item.pro; }
+        else if (item.mins < 1200) { afternoonCal += item.cal; afternoonPro += item.pro; }
         else { eveningCal += item.cal; eveningPro += item.pro; }
-        if (item.mins >= 1200) lateCal += item.cal;
+        if (item.mins >= lateCutoffM) { lateCal += item.cal; latePro += item.pro; }
 
         if (!pulses.length || item.mins - pulses[pulses.length - 1].end > 60) {
           pulses.push({ start: item.mins, end: item.mins, pro: item.pro });
@@ -681,6 +686,12 @@ function renderTimingTab() {
         }
       }
       totalPulses25g += pulses.filter(p => p.pro >= 25).length;
+      for (const p of pulses) {
+        if (p.pro >= 5) {
+          totalSittingsPro += p.pro;
+          totalSittingCount++;
+        }
+      }
       days.push({ dk, short, timed, firstM, lastM });
     } else {
       days.push({ dk, short, timed: [], firstM: null, lastM: null });
@@ -699,7 +710,7 @@ function renderTimingTab() {
       <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
       <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
       <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">—</div><div style="font-size:10.5px;color:var(--text-dim);">Overnight fast</div></div>
-      <div class="stat-tile"><div class="stat-label">After 6 PM Share</div><div class="stat-val num">—</div><div style="font-size:10.5px;color:var(--text-dim);">of daily calories</div></div>
+      <div class="stat-tile"><div class="stat-label">After 8 PM Share</div><div class="stat-val num">—</div><div style="font-size:10.5px;color:var(--text-dim);">of daily ${timingMetric === 'protein' ? 'protein' : 'calories'}</div></div>
     `;
     const winShell0 = document.getElementById('timingWindowShell');
     const { W: W1, H: H1 } = syncSvgDimensions(winSvg, winShell0, 800, 250);
@@ -736,18 +747,22 @@ function renderTimingTab() {
   }
   emptyEl.classList.add('hidden');
 
+  const isPro = timingMetric === 'protein';
   const avgFirst = firstSum / loggedDays;
   const avgLast = lastSum / loggedDays;
   const avgWinHrs = (windowSum / loggedDays) / 60;
   const overnightFastHrs = Math.max(0, 24 - avgWinHrs);
-  const evePct = totalCalAll > 0 ? Math.round((eveningCal / totalCalAll) * 100) : 0;
+  const eveCalPct = totalCalAll > 0 ? Math.round((eveningCal / totalCalAll) * 100) : 0;
+  const eveProPct = totalProAll > 0 ? Math.round((eveningPro / totalProAll) * 100) : 0;
+  const eveSharePct = isPro ? eveProPct : eveCalPct;
   const avgPulses = totalPulses25g / loggedDays;
+  const avgProPerSitting = totalSittingCount > 0 ? (totalSittingsPro / totalSittingCount) : 0;
 
   statsEl.innerHTML = `
     <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">${fmtMinsTo12(avgFirst)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
     <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">${fmtMinsTo12(avgLast)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
     <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">${avgWinHrs.toFixed(1)} hrs</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">~${overnightFastHrs.toFixed(1)}h overnight fast</div></div>
-    <div class="stat-tile"><div class="stat-label">After 6 PM Share</div><div class="stat-val num" style="color:${evePct > 50 ? '#fcd34d' : 'var(--text)'};">${evePct}%</div><div style="font-size:10.5px;color:var(--text-dim);">of daily calories</div></div>
+    <div class="stat-tile"><div class="stat-label">After 8 PM Share</div><div class="stat-val num" style="color:${eveSharePct > 55 ? '#fcd34d' : 'var(--text)'};">${eveSharePct}%</div><div style="font-size:10.5px;color:var(--text-dim);">of daily ${isPro ? 'protein' : 'calories'}</div></div>
   `;
 
   // Chart 1: 14-Day Eating Window Timeline (logical day: cutoffH -> cutoffH + 24h, e.g. 4a -> 4a)
@@ -820,7 +835,6 @@ function renderTimingTab() {
   });
 
   // Chart 2: 14-Day Avg Intake by 2-Hour Block
-  const isPro = timingMetric === 'protein';
   document.getElementById('timingCurveTitle').textContent = `14-Day Avg ${isPro ? 'Protein (g)' : 'Calories (kcal)'} by Time of Day`;
   const curveShell = document.getElementById('timingCurveShell');
   const { W: W2, H: H2 } = syncSvgDimensions(curveSvg, curveShell, 800, 200);
@@ -877,30 +891,53 @@ function renderTimingTab() {
     g.addEventListener('mouseleave', () => cTip.classList.remove('visible'));
   });
 
-  // Practical Insights explaining what the timing data actually shows
-  const mPct = totalCalAll > 0 ? Math.round((morningCal / totalCalAll) * 100) : 0;
-  const aPct = totalCalAll > 0 ? Math.round((afternoonCal / totalCalAll) * 100) : 0;
-  const latePct = totalCalAll > 0 ? Math.round((lateCal / totalCalAll) * 100) : 0;
+  // Practical Insights dynamically reacting to real 14-day trends & active metric
+  const mPct = isPro
+    ? (totalProAll > 0 ? Math.round((morningPro / totalProAll) * 100) : 0)
+    : (totalCalAll > 0 ? Math.round((morningCal / totalCalAll) * 100) : 0);
+  const aPct = isPro
+    ? (totalProAll > 0 ? Math.round((afternoonPro / totalProAll) * 100) : 0)
+    : (totalCalAll > 0 ? Math.round((afternoonCal / totalCalAll) * 100) : 0);
+  const latePct = isPro
+    ? (totalProAll > 0 ? Math.round((latePro / totalProAll) * 100) : 0)
+    : (totalCalAll > 0 ? Math.round((lateCal / totalCalAll) * 100) : 0);
 
-  const pulseNote = avgPulses >= 3
-    ? `Averaging <strong>${avgPulses.toFixed(1)} solid protein pulses/day</strong> (≥25g each) — great spacing for muscle recovery.`
-    : `Averaging <strong>${avgPulses.toFixed(1)} protein pulses/day</strong> (≥25g each). Adding one earlier 25–35g meal helps spread muscle protein synthesis instead of cramming it late.`;
+  const peakBucket = bAvgs.reduce((best, b) => (b.val > best.val ? b : best), bAvgs[0]);
+  const peakStart = fmtMinsTo12(peakBucket.hr * 60).replace(':00 ', '');
+  const peakEnd = fmtMinsTo12(((peakBucket.hr + 2) % 24) * 60).replace(':00 ', '');
 
-  const sleepNote = avgLast >= 1290 || latePct >= 25
-    ? `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% of cals after 8 PM) — pulling dinner 60 min earlier often improves overnight recovery.`
-    : `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% after 8 PM) — solid pre-sleep digestion buffer.`;
+  const pacingTitle = isPro ? 'Protein Pacing &amp; MPS' : 'Calorie Peak &amp; Pacing';
+  const pacingNote = isPro
+    ? (avgPulses >= 3
+        ? `Averaging <strong>${avgPulses.toFixed(1)} MPS triggers/day</strong> (≥25g pulses, ~<strong>${Math.round(avgProPerSitting)}g</strong> per sitting) — strong muscle protein synthesis spacing.`
+        : avgPulses >= 2
+          ? `Averaging <strong>${avgPulses.toFixed(1)} MPS triggers/day</strong> (~<strong>${Math.round(avgProPerSitting)}g</strong> per sitting). Adding one earlier 25–30g hit rounds out 3+ daily synthesis pulses.`
+          : `Averaging <strong>${avgPulses.toFixed(1)} MPS triggers/day</strong> (~<strong>${Math.round(avgProPerSitting)}g</strong> per sitting) — protein is concentrated into fewer sittings; spreading 25–35g earlier improves utilization.`)
+    : `Peak intake hits between <strong>${peakStart}–${peakEnd}</strong> (~<strong>${Math.round(peakBucket.val)} kcal</strong> avg) across a <strong>${avgWinHrs.toFixed(1)}h</strong> window (~${overnightFastHrs.toFixed(1)}h fast).`;
+
+  const spreadTag = eveSharePct >= 55
+    ? 'Heavily back-loaded after 8 PM.'
+    : mPct < 15 && aPct >= 45
+      ? 'Midday-anchored with light mornings.'
+      : 'Well-balanced across your waking hours.';
+  const spreadNote = `${isPro ? 'Protein' : 'Calories'} split <strong>${mPct}%</strong> morning (&lt;12p) · <strong>${aPct}%</strong> midday (12–8p) · <strong>${eveSharePct}%</strong> evening (8p+). ${spreadTag}`;
+
+  const pastCutoff = avgLast >= lateCutoffM || latePct >= 25;
+  const sleepNote = pastCutoff
+    ? `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% of ${isPro ? 'protein' : 'calories'} after your <strong>${lateCutoffLbl}</strong> cutoff) — shifting the final meal earlier may lift overnight HRV.`
+    : `Last bite averages <strong>${fmtMinsTo12(avgLast)}</strong> (${latePct}% after your <strong>${lateCutoffLbl}</strong> cutoff) — clean buffer before sleep.`;
 
   insightsEl.innerHTML = `
     <div class="timing-insight-card">
-      <div class="timing-insight-title">Protein Spacing</div>
-      <div class="timing-insight-body">${pulseNote}</div>
+      <div class="timing-insight-title">${pacingTitle}</div>
+      <div class="timing-insight-body">${pacingNote}</div>
     </div>
     <div class="timing-insight-card">
-      <div class="timing-insight-title">Morning / Midday / Evening</div>
-      <div class="timing-insight-body">Calories split <strong>${mPct}%</strong> morning · <strong>${aPct}%</strong> afternoon · <strong>${evePct}%</strong> evening (6 PM+).</div>
+      <div class="timing-insight-title">Morning / Midday / Evening (8p+)</div>
+      <div class="timing-insight-body">${spreadNote}</div>
     </div>
     <div class="timing-insight-card">
-      <div class="timing-insight-title">Sleep &amp; Cutoff Buffer</div>
+      <div class="timing-insight-title">Late-Meal Cutoff (${lateCutoffLbl})</div>
       <div class="timing-insight-body">${sleepNote}</div>
     </div>
   `;

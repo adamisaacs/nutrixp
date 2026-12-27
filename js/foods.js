@@ -279,6 +279,24 @@ function getMealFilter() {
   return store.state?.ui?.foodMealFilter || 'all';
 }
 
+function getFoodQualityBadges(n) {
+  const sod = Number(n?.sodium) || 0;
+  const pot = Number(n?.potassium) || 0;
+  const carbs = Number(n?.totalCarbs) || 0;
+  const fib = Number(n?.fiber) || 0;
+  const kna = (sod > 0 && pot >= 150) ? (pot / sod) : null;
+  const knaPass = kna !== null && kna >= 1.5;
+  const cf = (carbs >= 5 && fib >= 2) ? (carbs / fib) : null;
+  const cfPass = cf !== null && cf <= 10;
+  const pills = [];
+  if (knaPass) pills.push(`<span class="food-ratio-pill kna" title="Electrolyte balance K:Na ${kna.toFixed(1)}× (≥1.5)">K:Na</span>`);
+  if (cfPass) pills.push(`<span class="food-ratio-pill cf" title="Harvard Carb:Fiber ${cf.toFixed(1)}:1 (≤10:1)">C:F</span>`);
+  return {
+    kna, knaPass, cf, cfPass,
+    pillsHtml: pills.length ? `<span class="food-ratio-pills">${pills.join('')}</span>` : ''
+  };
+}
+
 function getRecommendedFoods(entries, mealFilter = 'all') {
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
@@ -344,27 +362,43 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
       if (add <= 0) continue;
       const filled = Math.min(u.gap, add);
       const frac = filled / u.target;
-      const w = PRIORITY_W[u.nu.key] || 0.9;
+      const w = (PRIORITY_W[u.nu.key] || 0.9) * (u.belowMin ? 1.35 : 1.0);
       score += frac * w;
       if (frac >= 0.08) {
         contributions.push({
           label: u.nu.label.replace('Dietary ', '').replace('Total ', ''),
-          add, unit: u.nu.unit, dec: u.nu.dec, frac
+          add, unit: u.nu.unit, dec: u.nu.dec, frac, belowMin: u.belowMin,
+          weighted: frac * w
         });
       }
     }
     if (score >= 0.14 && contributions.length > 0) {
-      contributions.sort((a, b) => b.frac - a.frac);
+      contributions.sort((a, b) => b.weighted - a.weighted);
+      const qBadges = getFoodQualityBadges(fn);
+      const cost = calcFoodCost(f);
+      if (qBadges.knaPass) score += 0.12;
+      if (qBadges.cfPass) score += 0.10;
+      if (cost > 0 && cost <= 3.5) score += 0.06;
+
+      const reasons = contributions.slice(0, 2).map(x =>
+        `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}${x.belowMin ? ' (min)' : ''}`
+      );
+      if (qBadges.knaPass) reasons.push(`K:Na ${qBadges.kna.toFixed(1)}×`);
+      else if (qBadges.cfPass) reasons.push(`C:F ${qBadges.cf.toFixed(1)}:1`);
+      else if (cost > 0 && cost <= 3.5) reasons.push(`Budget ${fmtMoney(cost)}`);
+
       const pantry = getFoodPantryStatus(f);
       scored.push({
         food: f,
         n: fn,
-        cost: calcFoodCost(f),
+        cost,
+        qBadges,
         score,
         timeMatch,
         inStock: pantry.inStock,
         missing: pantry.missing,
-        topFills: contributions.slice(0, 2)
+        topFills: contributions.slice(0, 2),
+        reasons
       });
     }
   }
@@ -545,9 +579,10 @@ export function renderFoodsTab() {
       return;
     }
 
-    grid.innerHTML = picks.map(({ food, n, cost, topFills, inStock, missing }) => {
+    grid.innerHTML = picks.map(({ food, n, cost, qBadges, reasons, inStock, missing }) => {
+      const proSpan = `<span class="food-pro-pill">· ${fmtVal(n.protein || 0, 0)}g P</span>`;
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
-      const fillTxt = topFills.map(x => `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}`).join(' · ');
+      const fillTxt = reasons.join(' · ');
       const stockTag = inStock
         ? '<span class="food-stock-ok">✓ In pantry</span>'
         : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
@@ -557,7 +592,7 @@ export function renderFoodsTab() {
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
-              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal ${proSpan}${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}${qBadges.pillsHtml}</div>
             </div>
           </div>
           <div class="food-rec-fills num">★ ${fillTxt}</div>
@@ -582,7 +617,9 @@ export function renderFoodsTab() {
     const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
       const myEntries = entries.filter(e => e.foodId === food.id);
       const count = normalizeQty(myEntries.reduce((a, e) => a + (normalizeQty(e.qty) || 1), 0));
+      const proSpan = `<span class="food-pro-pill">· ${fmtVal(n.protein || 0, 0)}g P</span>`;
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
+      const qBadges = getFoodQualityBadges(n);
 
       return `
         <div class="food-card${count > 0 ? ' logged' : ''}" data-log-food="${food.id}" role="button" tabindex="0">
@@ -590,7 +627,7 @@ export function renderFoodsTab() {
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
-              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal ${proSpan}${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}${qBadges.pillsHtml}</div>
             </div>
           </div>
 

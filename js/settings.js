@@ -1,6 +1,6 @@
 import { APP_VERSION, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER } from './constants.js';
 import {
-  store, saveState, getLogicalTodayKey,
+  store, saveState, getLogicalTodayKey, getLateMealCutoffMins, fmtLateCutoffLabel,
   defaultSettings, getGarminPin, setGarminPin, syncGarminData,
   saveCloudBackup, restoreCloudBackup, openConfirm, toast
 } from './store.js';
@@ -12,11 +12,13 @@ export function syncSettingsInputs() {
   const pinEl = document.getElementById('garminPinInput');
   const daysEl = document.getElementById('garminSyncDaysSelect');
   const cutoffEl = document.getElementById('dayCutoffHourSelect');
+  const lateEl = document.getElementById('lateMealCutoffSelect');
   if (userEl) userEl.value = st.cloudUser || DEFAULT_CLOUD_USER;
   if (urlEl) urlEl.value = st.garminWorkerUrl || DEFAULT_WORKER_URL;
   if (pinEl) pinEl.value = getGarminPin();
   if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
   if (cutoffEl) cutoffEl.value = String(Number.isFinite(Number(st.dayCutoffHour)) ? Number(st.dayCutoffHour) : 4);
+  if (lateEl) lateEl.value = String(getLateMealCutoffMins());
 }
 
 export function renderSettingsStatus() {
@@ -147,5 +149,17 @@ if (cutoffSel) {
     store.render(false);
     const label = nextHour === 0 ? '12:00 AM (Midnight)' : `${nextHour}:00 AM`;
     toast(`Day cutoff set to ${label}`);
+  });
+}
+
+const lateMealSel = document.getElementById('lateMealCutoffSelect');
+if (lateMealSel) {
+  lateMealSel.addEventListener('change', () => {
+    if (!store.state.settings) store.state.settings = defaultSettings();
+    const nextMins = Math.max(1200, Math.min(1500, Number(lateMealSel.value) || 1380));
+    store.state.settings.lateMealCutoffMins = nextMins;
+    saveState();
+    store.render(false);
+    toast(`Late-meal cutoff set to ${fmtLateCutoffLabel(nextMins)}`);
   });
 }

@@ -15,9 +15,24 @@
   <!-- Header -->
   <header class="topbar">
     <div class="brand" id="brandHomeBtn" role="button" tabindex="0" title="Back to Profile">
-      <div class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+      <div class="brand-mark" aria-hidden="true" style="padding:0;background:transparent;box-shadow:none;">
+        <svg width="28" height="28" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;display:block;">
+          <defs>
+            <radialGradient id="nxBg" cx="50%" cy="38%" r="72%"><stop offset="0%" stop-color="#14223a"/><stop offset="100%" stop-color="#080c16"/></radialGradient>
+            <linearGradient id="nxMin" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
+            <linearGradient id="nxGold" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#eab308"/><stop offset="100%" stop-color="#fef08a"/></linearGradient>
+          </defs>
+          <rect width="120" height="120" fill="url(#nxBg)"/>
+          <circle cx="60" cy="60" r="44" fill="none" stroke="#1a2538" stroke-width="10" stroke-dasharray="207 277" stroke-linecap="round" transform="rotate(135 60 60)"/>
+          <circle cx="60" cy="60" r="44" fill="none" stroke="url(#nxMin)" stroke-width="10" stroke-dasharray="162 277" stroke-linecap="round" transform="rotate(135 60 60)"/>
+          <circle cx="60" cy="60" r="44" fill="none" stroke="url(#nxGold)" stroke-width="10" stroke-dasharray="87 277" stroke-linecap="round" transform="rotate(135 60 60)"/>
+          <g transform="translate(60 60) scale(0.88) translate(-60 -60)">
+            <path d="M32,63 H88 C86.5,81 74.5,91 60,91 C45.5,91 33.5,81 32,63 Z" fill="#f8fafc"/>
+            <rect x="30" y="61" width="60" height="5.5" rx="2.75" fill="#f8fafc"/>
+            <path d="M43,53 C43,45 48.5,45 48.5,37" fill="none" stroke="#38bdf8" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M60,51 C60,41 66,41 66,31" fill="none" stroke="#fef08a" stroke-width="5.6" stroke-linecap="round"/>
+            <path d="M77,53 C77,45 81.5,45 81.5,38" fill="none" stroke="#34d399" stroke-width="5.2" stroke-linecap="round"/>
+          </g>
         </svg>
       </div>
       <span class="brand-text">NutriXP</span>
@@ -208,14 +223,8 @@
           <input id="pfGoalWeight" type="number" min="60" max="600" step="0.1" placeholder="165" />
         </div>
         <div class="field">
-          <label for="pfPace">Goal Pace</label>
-          <select id="pfPace">
-            <option value="-500">Lose ~1 lb/wk (-500)</option>
-            <option value="-250">Lose ~0.5 lb/wk (-250)</option>
-            <option value="0" selected>Maintain (0)</option>
-            <option value="250">Lean Gain +0.5 lb/wk (+250)</option>
-            <option value="500">Steady Gain +1 lb/wk (+500)</option>
-          </select>
+          <label>Auto-Pace</label>
+          <div id="pfAutoPaceVal" class="num" style="height:38px;display:flex;align-items:center;padding:0 11px;border-radius:var(--r-sm);background:var(--bg-elev);border:1px solid var(--border);font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Maintain (0 kcal/d)</div>
         </div>
       </div>
       <div class="tdee-box">
@@ -543,10 +552,6 @@
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Built from your entry timestamps — shows circadian consistency, protein spacing &amp; late-night drift</div>
           </div>
           <div class="trends-controls">
-            <div class="seg-group" role="group" aria-label="Timing metric">
-              <button type="button" class="seg-btn active" data-timing-metric="calories">Calories</button>
-              <button type="button" class="seg-btn" data-timing-metric="protein">Protein</button>
-            </div>
             <span class="count-pill num" id="timingDaysPill">0 / 14 days</span>
           </div>
         </div>
@@ -564,8 +569,14 @@
         </div>
 
         <div style="margin-top:14px;">
-          <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:6px;" id="timingCurveTitle">
-            14-Day Avg Intake by Time of Day
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);" id="timingCurveTitle">
+              14-Day Avg Protein (g) by Time of Day
+            </div>
+            <div class="seg-group" role="group" aria-label="Timing metric">
+              <button type="button" class="seg-btn active" data-timing-metric="protein">Protein</button>
+              <button type="button" class="seg-btn" data-timing-metric="calories">Calories</button>
+            </div>
           </div>
           <div class="chart-shell" id="timingCurveShell" style="height:200px;">
             <svg id="timingCurveSvg"></svg>
@@ -639,8 +650,8 @@
         <div class="trends-card analysis-card" id="anGarminRecovCard">
           <div class="trends-head" style="margin-bottom:8px;">
             <div>
-              <div style="font-size:14.5px;font-weight:800;">⌚ HRV &amp; RHR Recovery vs. Meal Timing</div>
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Overnight HRV vs. Garmin balanced range &amp; late-meal (≥8:30 PM) impact</div>
+              <div style="font-size:14.5px;font-weight:800;">⌚ HRV &amp; RHR Fuel-to-Recovery</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Next-morning HRV &amp; RHR vs. meal timing, fueling status &amp; high-activity load</div>
             </div>
             <span class="count-pill num" id="anGarminRecovPill">—</span>
           </div>
@@ -738,7 +749,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.5</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.6</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -788,16 +799,32 @@
         Meals logged after midnight but before this hour count toward the day you stayed up for instead of starting a new calendar day.
       </div>
       <div class="settings-garmin-grid">
-        <div class="field" style="grid-column:1 / -1;">
+        <div class="field">
           <label for="dayCutoffHourSelect">New Day Starts At</label>
           <select id="dayCutoffHourSelect">
-            <option value="0">12:00 AM (Midnight — standard calendar day)</option>
+            <option value="0">12:00 AM (Midnight)</option>
             <option value="1">1:00 AM</option>
             <option value="2">2:00 AM</option>
             <option value="3">3:00 AM</option>
-            <option value="4" selected>4:00 AM (Default — best for night owls)</option>
+            <option value="4" selected>4:00 AM (Default)</option>
             <option value="5">5:00 AM</option>
             <option value="6">6:00 AM</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="lateMealCutoffSelect">Late-Meal Cutoff</label>
+          <select id="lateMealCutoffSelect">
+            <option value="1200">8:00 PM</option>
+            <option value="1230">8:30 PM</option>
+            <option value="1260">9:00 PM</option>
+            <option value="1290">9:30 PM</option>
+            <option value="1320">10:00 PM</option>
+            <option value="1350">10:30 PM</option>
+            <option value="1380" selected>11:00 PM (Default)</option>
+            <option value="1410">11:30 PM</option>
+            <option value="1440">12:00 AM (Midnight)</option>
+            <option value="1470">12:30 AM</option>
+            <option value="1500">1:00 AM</option>
           </select>
         </div>
       </div>

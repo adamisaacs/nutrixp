@@ -2,7 +2,7 @@ import {
   NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
 } from './constants.js';
 import {
-  store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
+  store, saveState, defaultTargets, fmtVal, esc, normalizeQty, renderIcon,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
   calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoals, countBioGoalsMet,
   evaluateStatus, toast
@@ -201,7 +201,7 @@ export function renderXpTab(totals) {
   const bio = countBioGoals(totals, hasLogs);
   const minPct = bio.total > 0 ? Math.round((bio.minMet / bio.total) * 100) : 0;
   const goalPct = bio.total > 0 ? Math.round((bio.goalMet / bio.total) * 100) : 0;
-  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fbbf24;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>`;
+  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fef08a;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>`;
   document.getElementById('bioScoreFill').style.width = `${minPct}%`;
   const goalFill = document.getElementById('bioScoreGoalFill');
   if (goalFill) goalFill.style.width = `${goalPct}%`;

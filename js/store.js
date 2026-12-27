@@ -45,7 +45,8 @@ export function defaultSettings() {
     garminLastSync: null,
     cloudUser: DEFAULT_CLOUD_USER,
     cloudLastBackup: null,
-    dayCutoffHour: 4
+    dayCutoffHour: 4,
+    lateMealCutoffMins: 1380
   };
 }
 export function getGarminPin() {
@@ -112,6 +113,19 @@ export function toDateKey(d) {
 export function getDayCutoffHour() {
   const h = Number(store.state?.settings?.dayCutoffHour);
   return Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
+}
+export function getLateMealCutoffMins() {
+  const m = Number(store.state?.settings?.lateMealCutoffMins);
+  return Number.isFinite(m) ? Math.max(1200, Math.min(1500, Math.round(m))) : 1380;
+}
+export function fmtLateCutoffLabel(mins = null) {
+  const total = mins !== null ? mins : getLateMealCutoffMins();
+  const norm = ((Math.round(total) % 1440) + 1440) % 1440;
+  const h = Math.floor(norm / 60);
+  const m = norm % 60;
+  const ap = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
 }
 export function getLogicalTodayKey(now = new Date()) {
   const cutoff = getDayCutoffHour();
@@ -424,6 +438,28 @@ export function isGoalMet(nu, val, t, hasLogs = true) {
   const underMax = (t.max === null || t.max === undefined) || val <= t.max;
   return hitGoal && underMax;
 }
+export function calcAutoPace() {
+  const { currentWeight: cw } = getTrackedWeights();
+  const gw = Number(store.state?.profile?.goalWeight) || 0;
+  if (!(cw > 0) || !(gw > 0)) {
+    return { pace: 0, mode: 'maintain', delta: 0, absDelta: 0, label: 'Maintain' };
+  }
+  const delta = gw - cw;
+  const absDelta = Math.abs(delta);
+  if (absDelta <= 1.5) {
+    return { pace: 0, mode: 'maintain', delta, absDelta, label: 'At Goal (Maintain)' };
+  }
+  const sign = Math.sign(delta);
+  // Smooth physiologically safe curve: small gaps taper gently (~150-225 kcal/d), larger gaps scale up & cap
+  const raw = Math.round((125 + absDelta * 18) / 25) * 25;
+  const bwCap = Math.min(500, Math.max(250, Math.round((cw * 3.2) / 25) * 25));
+  const pace = sign * Math.min(bwCap, Math.max(150, raw));
+  const label = absDelta <= 6
+    ? (sign > 0 ? 'Tapering gain' : 'Tapering cut')
+    : (sign > 0 ? 'Auto gain' : 'Auto cut');
+  return { pace, mode: sign > 0 ? 'gain' : 'lose', delta, absDelta, label };
+}
+
 export function calcAutoCaloriePlan(dateKey = null) {
   const dkNow = dateKey || store.currentDate || getLogicalTodayKey();
   const p = store.state?.profile || {};
@@ -433,27 +469,10 @@ export function calcAutoCaloriePlan(dateKey = null) {
   const { currentWeight } = getTrackedWeights();
   const kg = currentWeight * 0.453592;
   const age = Number(p.age) || 0;
-  const pace = Number(p.pace) || 0;
+  const paceInfo = calcAutoPace();
+  const pace = paceInfo.pace;
 
-  if (cm <= 0 || kg <= 0 || age <= 0) {
-    return {
-      ready: false,
-      bmr: null,
-      tdee: null,
-      rec: null,
-      pace,
-      tier: 'manual',
-      sourceLabel: 'Stats Needed',
-      avgActive: null,
-      garminDays: 0,
-      scaleWeight: 0,
-      adaptiveTdee: null
-    };
-  }
-
-  const bmr = Math.round(10 * kg + 6.25 * cm - 5 * age + (p.sex === 'female' ? -161 : 5));
-
-  // 14-day rolling average Garmin active burn (completed prior days)
+  // 14-day rolling average Garmin active burn (completed prior days) — always checked, even before stats!
   const activeVals = [];
   for (let i = 1; i <= 14; i++) {
     const g = getDayGarmin(shiftDateKey(dkNow, -i));
@@ -463,6 +482,49 @@ export function calcAutoCaloriePlan(dateKey = null) {
   }
   const hasGarmin = activeVals.length >= 3;
   const avgActive = hasGarmin ? Math.round(activeVals.reduce((a, b) => a + b, 0) / activeVals.length) : null;
+
+  if (cm <= 0 || kg <= 0 || age <= 0) {
+    if (hasGarmin) {
+      // Additive Garmin active burn on top of 1,700 kcal estimated resting baseline (zero double-dipping)
+      const estBase = 1700;
+      const estTdee = Math.max(1700, Math.round(estBase + avgActive));
+      const rec = Math.max(1200, Math.round(estTdee + pace));
+      return {
+        ready: true,
+        bmr: null,
+        estBase,
+        tdee: estTdee,
+        estTdee,
+        rec,
+        pace,
+        paceInfo,
+        tier: 'garmin-est',
+        sourceLabel: 'Est. Base + Garmin 14d',
+        avgActive,
+        garminDays: activeVals.length,
+        scaleWeight: 0,
+        adaptiveTdee: null,
+        spanDays: 0
+      };
+    }
+    return {
+      ready: false,
+      bmr: null,
+      tdee: null,
+      rec: null,
+      pace,
+      paceInfo,
+      tier: 'manual',
+      sourceLabel: 'Stats Needed',
+      avgActive: null,
+      garminDays: activeVals.length,
+      scaleWeight: 0,
+      adaptiveTdee: null,
+      spanDays: 0
+    };
+  }
+
+  const bmr = Math.round(10 * kg + 6.25 * cm - 5 * age + (p.sex === 'female' ? -161 : 5));
 
   // Tier 1 (Bootstrap): BMR * 1.2 | Tier 2 (Garmin): BMR + 14d avg activeCals
   const estTdee = hasGarmin ? Math.round(bmr + avgActive) : Math.round(bmr * 1.2);
@@ -489,6 +551,7 @@ export function calcAutoCaloriePlan(dateKey = null) {
     estTdee,
     rec,
     pace,
+    paceInfo,
     tier,
     sourceLabel,
     avgActive,
@@ -838,6 +901,8 @@ export function normalizeImportedData(rawObj) {
       s.cloudUser = String(s.cloudUser || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || DEFAULT_CLOUD_USER;
       const h = Number(s.dayCutoffHour);
       s.dayCutoffHour = Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
+      const lm = Number(s.lateMealCutoffMins);
+      s.lateMealCutoffMins = Number.isFinite(lm) ? Math.max(1200, Math.min(1500, Math.round(lm))) : 1380;
       return s;
     })(),
     ui: { ...base.ui, ...(p.ui || {}) }
@@ -967,7 +1032,7 @@ export function calcAdaptiveTdee() {
   const avgCals = usedCals.reduce((a, c) => a + c, 0) / foodDays;
   const rawTdee = avgCals - slopePerDay * 3500;
   const tdee = Math.round(Math.min(6500, Math.max(1000, rawTdee)));
-  const pace = Number(store.state.profile.pace) || 0;
+  const pace = calcAutoPace().pace;
   const rec = Math.max(1200, Math.round(tdee + pace));
 
   // Goal weight ETA if moving toward goal
@@ -1207,21 +1272,68 @@ export function calcGarminStats() {
   const rhr7 = rhr7List.length ? Math.round(rhr7List.reduce((a, d) => a + d.rhr, 0) / rhr7List.length) : null;
   const rhr30 = rhrAll.length ? Math.round(rhrAll.reduce((a, d) => a + d.rhr, 0) / rhrAll.length) : null;
 
-  // Late-Meal (previous night last bite >= 8:30 PM) vs. Next-Morning HRV & RHR
+  // Fuel-to-Recovery (previous day meal timing, fueling status & high-activity fueling vs. next-morning HRV & RHR)
+  const lateCutoffM = getLateMealCutoffMins();
   const earlyHrv = [], lateHrv = [], earlyRhr = [], lateRhr = [];
+  const underHrv = [], hitHrv = [], overHrv = [], underRhr = [], hitRhr = [], overRhr = [];
+  const hiFueledHrv = [], hiUnderHrv = [], hiFueledRhr = [], hiUnderRhr = [];
+  const activeSamples = past30.map(x => Number(x.activeCals)).filter(v => Number.isFinite(v) && v > 0);
+  const avgAct30 = activeSamples.length ? (activeSamples.reduce((a, b) => a + b, 0) / activeSamples.length) : 450;
+  const hiActThresh = Math.max(400, avgAct30 * 1.12);
+
   for (const d of all30) {
+    const hasHrv = Number.isFinite(d.hrvAvg) && d.hrvAvg > 0;
+    const hasRhr = Number.isFinite(d.rhr) && d.rhr > 0;
+    if (!hasHrv && !hasRhr) continue;
     const prevDk = shiftDateKey(d.date, -1);
     const entries = store.state.days[prevDk]?.modules?.nutrition?.entries || [];
     if (!entries.length) continue;
+
     let maxMin = -1;
     for (const e of entries) {
       const mins = parseLogicalMins(e.timestamp || e.time);
       if (mins !== null && mins > maxMin) maxMin = mins;
     }
-    if (maxMin < 0) continue;
-    const isLate = maxMin >= (20 * 60 + 30); // 8:30 PM cutoff
-    if (Number.isFinite(d.hrvAvg) && d.hrvAvg > 0) (isLate ? lateHrv : earlyHrv).push(d.hrvAvg);
-    if (Number.isFinite(d.rhr) && d.rhr > 0) (isLate ? lateRhr : earlyRhr).push(d.rhr);
+    if (maxMin >= 0) {
+      const isLate = maxMin >= lateCutoffM;
+      if (hasHrv) (isLate ? lateHrv : earlyHrv).push(d.hrvAvg);
+      if (hasRhr) (isLate ? lateRhr : earlyRhr).push(d.rhr);
+    }
+
+    const prevTot = calcDayNutrients(prevDk);
+    const prevCalT = getEffectiveTarget('calories', prevDk);
+    const prevProT = getEffectiveTarget('protein', prevDk);
+    const calMin = Number(prevCalT?.min) || Math.round((Number(prevCalT?.target) || 2000) * 0.85);
+    const calTgt = Number(prevCalT?.target) || 2000;
+    const proMin = Number(prevProT?.min) || 60;
+    const prevCal = prevTot.calories || 0;
+    const prevPro = prevTot.protein || 0;
+
+    if (prevCal > 300) {
+      const isUnder = prevCal < calMin || prevPro < proMin;
+      const isOver = prevCal > calTgt * 1.15;
+      if (isUnder) {
+        if (hasHrv) underHrv.push(d.hrvAvg);
+        if (hasRhr) underRhr.push(d.rhr);
+      } else if (isOver) {
+        if (hasHrv) overHrv.push(d.hrvAvg);
+        if (hasRhr) overRhr.push(d.rhr);
+      } else {
+        if (hasHrv) hitHrv.push(d.hrvAvg);
+        if (hasRhr) hitRhr.push(d.rhr);
+      }
+
+      const prevG = getDayGarmin(prevDk);
+      if (prevG && Number.isFinite(Number(prevG.activeCals)) && Number(prevG.activeCals) >= hiActThresh) {
+        if (isUnder) {
+          if (hasHrv) hiUnderHrv.push(d.hrvAvg);
+          if (hasRhr) hiUnderRhr.push(d.rhr);
+        } else {
+          if (hasHrv) hiFueledHrv.push(d.hrvAvg);
+          if (hasRhr) hiFueledRhr.push(d.rhr);
+        }
+      }
+    }
   }
   const mean = arr => arr.length ? Math.round(arr.reduce((a, v) => a + v, 0) / arr.length) : null;
 
@@ -1231,11 +1343,26 @@ export function calcGarminStats() {
     wkMod, wkVig, wkEqMins, wkDays,
     latestHrv, hrv7, hrv30, hrvCount: hrvAll.length,
     latestRhr, rhr7, rhr30, rhrCount: rhrAll.length,
+    lateCutoffM,
     mealCorr: {
       earlyHrv: mean(earlyHrv), lateHrv: mean(lateHrv),
       earlyRhr: mean(earlyRhr), lateRhr: mean(lateRhr),
       earlyN: earlyHrv.length || earlyRhr.length,
       lateN: lateHrv.length || lateRhr.length
+    },
+    fuelCorr: {
+      underHrv: mean(underHrv), hitHrv: mean(hitHrv), overHrv: mean(overHrv),
+      underRhr: mean(underRhr), hitRhr: mean(hitRhr), overRhr: mean(overRhr),
+      underN: underHrv.length || underRhr.length,
+      hitN: hitHrv.length || hitRhr.length,
+      overN: overHrv.length || overRhr.length
+    },
+    activityFuelCorr: {
+      fueledHrv: mean(hiFueledHrv), underHrv: mean(hiUnderHrv),
+      fueledRhr: mean(hiFueledRhr), underRhr: mean(hiUnderRhr),
+      fueledN: hiFueledHrv.length || hiFueledRhr.length,
+      underN: hiUnderHrv.length || hiUnderRhr.length,
+      hiActThresh: Math.round(hiActThresh)
     }
   };
 }

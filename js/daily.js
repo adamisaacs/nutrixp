@@ -4,7 +4,7 @@ import {
 import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
-  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, getCalorieScaleFactor, countBioGoalsMet,
+  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoalsMet,
   evaluateStatus, toast
 } from './store.js';
 

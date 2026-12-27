@@ -15,8 +15,8 @@
   <!-- Header -->
   <header class="topbar">
     <div class="brand" id="brandHomeBtn" role="button" tabindex="0" title="Back to Profile">
-      <div class="brand-mark" aria-hidden="true" style="padding:0;background:transparent;box-shadow:none;">
-        <svg width="28" height="28" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="border-radius:7px;display:block;">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <radialGradient id="nxBg" cx="50%" cy="38%" r="72%"><stop offset="0%" stop-color="#14223a"/><stop offset="100%" stop-color="#080c16"/></radialGradient>
             <linearGradient id="nxMin" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
@@ -1115,7 +1115,20 @@
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(reg => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   });
 }
 </script>

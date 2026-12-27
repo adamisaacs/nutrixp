@@ -36,7 +36,7 @@ export function defaultTargets() {
 }
 export const GARMIN_PIN_KEY = 'nutrixp_garmin_pin';
 export function defaultProfile() {
-  return { heightFt: '', heightIn: '', age: '', sex: 'male', currentWeight: '', startWeight: '', goalWeight: '', activity: '1.55', pace: '500' };
+  return { heightFt: '', heightIn: '', age: '', sex: 'male', currentWeight: '', startWeight: '', goalWeight: '', pace: '0' };
 }
 export function defaultSettings() {
   return {
@@ -403,27 +403,36 @@ export function isGoalMet(nu, val, t, hasLogs = true) {
   const underMax = (t.max === null || t.max === undefined) || val <= t.max;
   return hitGoal && underMax;
 }
-export function calcRollingCalorieBudget(dateKey = null) {
+export function calcAutoCaloriePlan(dateKey = null) {
   const dkNow = dateKey || store.currentDate || getLogicalTodayKey();
-  const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 2000, target: 2500, warn: null, max: null };
-  const baseTarget = Math.max(1200, Number(calBaseObj.target) || 2000);
-  const baseMin = (calBaseObj.min !== null && calBaseObj.min !== undefined && calBaseObj.min !== '') ? Number(calBaseObj.min) : null;
-  const enabled = store.state?.ui?.dynamicCalories !== false;
+  const p = store.state?.profile || {};
+  const ft = Number(p.heightFt) || 0;
+  const inc = Number(p.heightIn) || 0;
+  const cm = (ft * 12 + inc) * 2.54;
+  const { currentWeight } = getTrackedWeights();
+  const kg = currentWeight * 0.453592;
+  const age = Number(p.age) || 0;
+  const pace = Number(p.pace) || 0;
 
-  if (!enabled) {
+  if (cm <= 0 || kg <= 0 || age <= 0) {
     return {
-      enabled: false,
-      baseTarget,
-      effectiveTarget: baseTarget,
-      effectiveMin: baseMin,
-      appliedDelta: 0,
-      rawBank: 0,
-      loggedDays: 0,
-      watchDaysUsed: 0
+      ready: false,
+      bmr: null,
+      tdee: null,
+      rec: null,
+      pace,
+      tier: 'manual',
+      sourceLabel: 'Stats Needed',
+      avgActive: null,
+      garminDays: 0,
+      scaleWeight: 0,
+      adaptiveTdee: null
     };
   }
 
-  // Optional 14-day Garmin active burn baseline + TDEE calibration ratio
+  const bmr = Math.round(10 * kg + 6.25 * cm - 5 * age + (p.sex === 'female' ? -161 : 5));
+
+  // 14-day rolling average Garmin active burn (completed prior days)
   const activeVals = [];
   for (let i = 1; i <= 14; i++) {
     const g = getDayGarmin(shiftDateKey(dkNow, -i));
@@ -431,15 +440,70 @@ export function calcRollingCalorieBudget(dateKey = null) {
       activeVals.push(Number(g.activeCals));
     }
   }
-  const hasWatchBaseline = activeVals.length >= 3;
-  const avgActive = hasWatchBaseline ? (activeVals.reduce((a, b) => a + b, 0) / activeVals.length) : 0;
-  let calRatio = 1;
-  if (hasWatchBaseline) {
-    const cal = calcGarminCalibration();
-    if (cal && Number.isFinite(cal.ratio) && cal.ratio > 0) {
-      calRatio = Math.max(0.7, Math.min(1.15, cal.ratio));
-    }
+  const hasGarmin = activeVals.length >= 3;
+  const avgActive = hasGarmin ? Math.round(activeVals.reduce((a, b) => a + b, 0) / activeVals.length) : null;
+
+  // Tier 1 (Bootstrap): BMR * 1.2 | Tier 2 (Garmin): BMR + 14d avg activeCals
+  const estTdee = hasGarmin ? Math.round(bmr + avgActive) : Math.round(bmr * 1.2);
+
+  // Tier 3 (Scale-Calibrated): blend in real weight-trend TDEE (50% at 7d -> 100% at 21+ days)
+  const ad = calcAdaptiveTdee();
+  let tdee = estTdee;
+  let tier = hasGarmin ? 'garmin' : 'bootstrap';
+  let sourceLabel = hasGarmin ? 'Garmin 14d Avg' : 'BMR × 1.2 Bootstrap';
+  let scaleWeight = 0;
+
+  if (ad.ready && Number.isFinite(ad.tdee) && ad.tdee >= 1000) {
+    scaleWeight = Math.min(1, Math.max(0.5, ad.spanDays / 21));
+    tdee = Math.round(estTdee * (1 - scaleWeight) + ad.tdee * scaleWeight);
+    tier = 'calibrated';
+    sourceLabel = scaleWeight >= 0.99 ? 'Scale-Calibrated' : `Calibrating (${Math.round(scaleWeight * 100)}%)`;
   }
+
+  const rec = Math.max(1200, Math.round(tdee + pace));
+  return {
+    ready: true,
+    bmr,
+    tdee,
+    estTdee,
+    rec,
+    pace,
+    tier,
+    sourceLabel,
+    avgActive,
+    garminDays: activeVals.length,
+    scaleWeight,
+    adaptiveTdee: ad.ready ? ad.tdee : null,
+    spanDays: ad.spanDays || 0
+  };
+}
+
+export function calcRollingCalorieBudget(dateKey = null) {
+  const dkNow = dateKey || store.currentDate || getLogicalTodayKey();
+  const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 2000, target: 2000, warn: null, max: null };
+  const staticTarget = Math.max(1200, Number(calBaseObj.target) || 2000);
+  const staticMin = (calBaseObj.min !== null && calBaseObj.min !== undefined && calBaseObj.min !== '') ? Number(calBaseObj.min) : null;
+  const enabled = store.state?.ui?.dynamicCalories !== false;
+
+  if (!enabled) {
+    return {
+      enabled: false,
+      baseTarget: staticTarget,
+      effectiveTarget: staticTarget,
+      effectiveMin: staticMin,
+      appliedDelta: 0,
+      rawBank: 0,
+      loggedDays: 0,
+      watchDaysUsed: 0,
+      tier: 'manual',
+      sourceLabel: 'Fixed'
+    };
+  }
+
+  const plan = calcAutoCaloriePlan(dkNow);
+  const baseTarget = (plan.ready && plan.rec) ? plan.rec : staticTarget;
+  const hasWatchBaseline = plan.garminDays >= 3 && plan.avgActive !== null;
+  const avgActive = hasWatchBaseline ? plan.avgActive : 0;
 
   // Sum budget variance across the previous 6 logged days (unlogged days skipped)
   let rawBank = 0;
@@ -453,7 +517,7 @@ export function calcRollingCalorieBudget(dateKey = null) {
     if (hasWatchBaseline) {
       const g = getDayGarmin(dk);
       if (g && Number.isFinite(Number(g.activeCals)) && Number(g.activeCals) > 0) {
-        watchOffset = (Number(g.activeCals) - avgActive) * calRatio;
+        watchOffset = Number(g.activeCals) - avgActive;
         watchDaysUsed++;
       }
     }
@@ -461,11 +525,11 @@ export function calcRollingCalorieBudget(dateKey = null) {
     loggedDays++;
   }
 
-  // Same-day positive Garmin exertion bonus if already synced above baseline
+  // Same-day positive Garmin exertion bonus if already synced above 14-day average
   if (hasWatchBaseline) {
     const gToday = getDayGarmin(dkNow);
     if (gToday && Number.isFinite(Number(gToday.activeCals)) && Number(gToday.activeCals) > avgActive) {
-      rawBank += (Number(gToday.activeCals) - avgActive) * calRatio;
+      rawBank += Number(gToday.activeCals) - avgActive;
       watchDaysUsed++;
     }
   }
@@ -474,7 +538,9 @@ export function calcRollingCalorieBudget(dateKey = null) {
   const smoothed = Math.round(rawBank / 3);
   const appliedDelta = Math.max(-300, Math.min(300, smoothed));
   const effectiveTarget = Math.max(1200, Math.round(baseTarget + appliedDelta));
-  const effectiveMin = baseMin !== null ? Math.max(1000, Math.round(baseMin + appliedDelta)) : null;
+  const effectiveMin = plan.ready
+    ? Math.max(1000, Math.round(effectiveTarget * 0.85))
+    : (staticMin !== null ? Math.max(1000, Math.min(effectiveTarget, Math.round(staticMin + appliedDelta))) : null);
 
   return {
     enabled: true,
@@ -484,7 +550,12 @@ export function calcRollingCalorieBudget(dateKey = null) {
     appliedDelta,
     rawBank: Math.round(rawBank),
     loggedDays,
-    watchDaysUsed
+    watchDaysUsed,
+    tier: plan.tier,
+    sourceLabel: plan.sourceLabel,
+    bmr: plan.bmr,
+    tdee: plan.tdee,
+    avgActive: plan.avgActive
   };
 }
 
@@ -503,7 +574,7 @@ export function getEffectiveTarget(key, dateKey = null) {
   const base = (store.state?.targets && store.state.targets[key]) || (nu ? { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max } : {});
   if (key === 'calories') {
     const dyn = calcRollingCalorieBudget(dateKey);
-    if (!dyn.enabled || dyn.appliedDelta === 0) return base;
+    if (!dyn.enabled) return base;
     return {
       ...base,
       min: dyn.effectiveMin,
@@ -555,10 +626,12 @@ export function calcNavyBodyComp() {
   const ffmi = (lbmKg && heightM > 0) ? (lbmKg / (heightM * heightM)) : null;
   const normFfmi = ffmi !== null ? (ffmi + 6.1 * (1.8 - heightM)) : null;
 
-  // Katch-McArdle BMR = 370 + 21.6 * LBM(kg)
-  const act = Number(store.state?.profile?.activity) || 1.55;
+  // Katch-McArdle BMR = 370 + 21.6 * LBM(kg) + Garmin 14d avg active (or 1.2x bootstrap)
   const katchBmr = lbmKg ? Math.round(370 + 21.6 * lbmKg) : null;
-  const katchTdee = katchBmr ? Math.round(katchBmr * act) : null;
+  const cal = calcGarminCalibration();
+  const katchTdee = katchBmr
+    ? Math.round(cal.avgActiveBurn !== null ? (katchBmr + cal.avgActiveBurn) : (katchBmr * 1.2))
+    : null;
 
   return {
     ready: true, waist, neck, weightLb, heightIn, whtr,
@@ -577,12 +650,12 @@ export function countBioGoalsMet(totals, hasLogs = true) {
 }
 export function calcStreak() {
   const todayKey = getLogicalTodayKey();
-  const target = Number(store.state.targets.calories?.target) || 2500;
+  const targetFor = dk => Number(getEffectiveTarget('calories', dk)?.target) || 2000;
   let streak = 0;
   let check = todayKey;
-  if (calcDayNutrients(todayKey).calories < target) check = shiftDateKey(todayKey, -1);
+  if (calcDayNutrients(todayKey).calories < targetFor(todayKey)) check = shiftDateKey(todayKey, -1);
   for (let i = 0; i < 365; i++) {
-    if (calcDayNutrients(check).calories >= target) { streak++; check = shiftDateKey(check, -1); }
+    if (calcDayNutrients(check).calories >= targetFor(check)) { streak++; check = shiftDateKey(check, -1); }
     else break;
   }
   return streak;
@@ -743,19 +816,7 @@ export function getTrackedWeights() {
 }
 
 export function calcMifflin() {
-  const p = store.state.profile;
-  const ft = Number(p.heightFt) || 0;
-  const inc = Number(p.heightIn) || 0;
-  const totalIn = ft * 12 + inc;
-  const cm = totalIn * 2.54;
-  const { currentWeight } = getTrackedWeights();
-  const kg = currentWeight * 0.453592;
-  const age = Number(p.age) || 0;
-  if (cm <= 0 || kg <= 0 || age <= 0) return { tdee: null, rec: null };
-  const bmr = 10 * kg + 6.25 * cm - 5 * age + (p.sex === 'female' ? -161 : 5);
-  const tdee = Math.round(bmr * (Number(p.activity) || 1.55));
-  const rec = Math.max(1200, Math.round(tdee + (Number(p.pace) || 0)));
-  return { tdee, rec };
+  return calcAutoCaloriePlan();
 }
 
 export function computeWeightEwmaSeries(wtLogs, tauDays = 21) {

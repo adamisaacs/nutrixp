@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.3';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';
@@ -120,8 +120,7 @@ export const PROFILE_FIELDS = [
   ['pfAge', 'age', ''],
   ['pfSex', 'sex', 'male'],
   ['pfGoalWeight', 'goalWeight', ''],
-  ['pfActivity', 'activity', '1.55'],
-  ['pfPace', 'pace', '500']
+  ['pfPace', 'pace', '0']
 ];
 
 export const MEAS_FIELDS = [

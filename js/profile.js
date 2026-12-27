@@ -3,7 +3,7 @@ import {
   store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
   getCalorieScaleFactor, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcMifflin, calcAdaptiveTdee, getTrackedWeights,
+  calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights,
   getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
 
@@ -158,10 +158,34 @@ function renderProfileGarminCard() {
 export function renderProfileDerived(totals) {
   const p = store.state.profile;
   renderProfileGarminCard();
-  const { tdee, rec } = calcMifflin();
-  document.getElementById('pfTdeeVal').textContent = tdee ? `${tdee.toLocaleString()} kcal` : '— kcal';
-  document.getElementById('pfRecVal').textContent = rec ? `${rec.toLocaleString()} kcal` : '— kcal';
-  document.getElementById('useRecGoalBtn').disabled = !rec;
+  const plan = calcAutoCaloriePlan();
+  const srcPill = document.getElementById('pfTdeeSourcePill');
+  if (srcPill) srcPill.textContent = plan.sourceLabel;
+  document.getElementById('pfTdeeVal').textContent = plan.tdee ? `${plan.tdee.toLocaleString()} kcal` : '— kcal';
+  document.getElementById('pfRecVal').textContent = plan.rec ? `${plan.rec.toLocaleString()} kcal` : '— kcal';
+  const tdeeSub = document.getElementById('pfTdeeBreakdown');
+  if (tdeeSub) {
+    if (!plan.ready) {
+      tdeeSub.textContent = 'Enter height, age & weight';
+    } else if (plan.tier === 'calibrated') {
+      tdeeSub.textContent = `BMR ${plan.bmr.toLocaleString()}${plan.avgActive !== null ? ` + ${plan.avgActive} Garmin` : ''} → Scale ${plan.adaptiveTdee.toLocaleString()}`;
+    } else if (plan.tier === 'garmin') {
+      tdeeSub.textContent = `BMR ${plan.bmr.toLocaleString()} + ${plan.avgActive} Garmin 14d avg`;
+    } else {
+      tdeeSub.textContent = `BMR ${plan.bmr.toLocaleString()} × 1.2 (sync 3+ Garmin days)`;
+    }
+  }
+  const recSub = document.getElementById('pfRecBreakdown');
+  if (recSub) {
+    if (!plan.ready) {
+      recSub.textContent = 'Auto-drives Daily XP & fuel macros';
+    } else {
+      const pSign = plan.pace > 0 ? '+' : '';
+      recSub.textContent = plan.pace === 0
+        ? 'Maintain pace · Live on Daily XP'
+        : `Pace ${pSign}${plan.pace} kcal/d · Live on Daily XP`;
+    }
+  }
   renderWeightLogPanel();
 
   // Signed weight progress bar
@@ -219,24 +243,13 @@ export function renderProfileDerived(totals) {
 }
 
 PROFILE_FIELDS.forEach(([elId, key]) => {
-  document.getElementById(elId).addEventListener('input', ev => {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.addEventListener('input', ev => {
     store.state.profile[key] = ev.target.value;
     saveState();
-    renderProfileDerived(calcDayNutrients(store.currentDate));
+    store.render(false);
   });
-});
-
-
-
-document.getElementById('useRecGoalBtn').addEventListener('click', () => {
-  const { rec } = calcMifflin();
-  if (!rec) return;
-  if (!store.state.targets.calories) store.state.targets.calories = { min: 2000, target: rec, warn: null, max: null };
-  store.state.targets.calories.target = rec;
-  saveState();
-  const sf = getCalorieScaleFactor();
-  toast(`Calorie goal set to ${rec.toLocaleString()} kcal (fuel macros scaled ${sf.toFixed(2)}×)`);
-  store.render(false);
 });
 
 let activeMeasTipKey = null;
@@ -270,11 +283,11 @@ export function renderWeightLogPanel() {
   const ad = calcAdaptiveTdee();
   const box = document.getElementById('adaptiveTdeeBox');
   const info = document.getElementById('adaptiveTdeeInfo');
-  const useBtn = document.getElementById('useAdaptiveGoalBtn');
+  const activePill = document.getElementById('adaptiveActivePill');
 
   if (ad.ready) {
     box.classList.remove('locked');
-    useBtn.classList.remove('hidden');
+    if (activePill) activePill.classList.remove('hidden');
     const rateSign = ad.weeklyRate >= 0 ? '+' : '';
     info.innerHTML = `
       <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;">
@@ -286,7 +299,7 @@ export function renderWeightLogPanel() {
     `;
   } else {
     box.classList.add('locked');
-    useBtn.classList.add('hidden');
+    if (activePill) activePill.classList.add('hidden');
     info.innerHTML = `
       <div style="font-weight:700;color:var(--text);margin-bottom:2px;">Real Adaptive TDEE (collecting data)</div>
       <div>Needs 2+ weigh-ins spanning 7+ days and 4+ logged food days — currently <strong class="num">${ad.count}</strong> weigh-in${ad.count === 1 ? '' : 's'}, <strong class="num">${ad.spanDays}</strong>d span, <strong class="num">${ad.foodDays}</strong> food day${ad.foodDays === 1 ? '' : 's'}.${ad.ewma ? ` Trend: <strong class="num">${fmtVal(ad.ewma, 1)} lb</strong>.` : ''}</div>
@@ -390,16 +403,6 @@ document.getElementById('logWeightBtn').addEventListener('click', () => {
   toast(`Logged ${summary.join(' · ')} (${parseDateKey(dk).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`);
 });
 
-document.getElementById('useAdaptiveGoalBtn').addEventListener('click', () => {
-  const ad = calcAdaptiveTdee();
-  if (!ad.ready || !ad.rec) return;
-  if (!store.state.targets.calories) store.state.targets.calories = { min: 2000, target: ad.rec, warn: null, max: null };
-  store.state.targets.calories.target = ad.rec;
-  store.state.targets.calories.min = Math.max(1200, ad.rec - 300);
-  saveState();
-  store.render(false);
-  const sf = getCalorieScaleFactor();
-  toast(`Real TDEE goal set to ${ad.rec.toLocaleString()} kcal (fuel macros scaled ${sf.toFixed(2)}×)`);
-});
+
 
 store.syncProfileInputs = syncProfileInputs;

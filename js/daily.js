@@ -188,7 +188,7 @@ export function renderXpTab(totals) {
     const sf = getCalorieScaleFactor();
     const dyn = calcRollingCalorieBudget();
     const deltaTxt = dyn.enabled
-      ? (dyn.appliedDelta === 0 ? '7d on pace' : `${dyn.appliedDelta > 0 ? '+' : ''}${dyn.appliedDelta} rolling`)
+      ? (dyn.appliedDelta === 0 ? (dyn.sourceLabel || 'auto') : `${dyn.sourceLabel || 'auto'} ${dyn.appliedDelta > 0 ? '+' : ''}${dyn.appliedDelta}`)
       : 'fixed';
     scaleBadge.textContent = store.state.ui?.autoScaleTargets === false
       ? `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt})`
@@ -229,13 +229,13 @@ function renderTargetsRows() {
   if (dynChk) dynChk.checked = dyn.enabled;
   if (dynNote) {
     if (!dyn.enabled) {
-      dynNote.innerHTML = '7-day rolling calorie budget off — using static daily calorie target';
+      dynNote.innerHTML = 'Auto-calibrating calorie budget off — using static daily calorie target';
     } else if (dyn.loggedDays === 0 && dyn.appliedDelta === 0) {
-      dynNote.innerHTML = `7-day rolling budget active — base <strong>${Math.round(dyn.baseTarget).toLocaleString()} kcal</strong> (smooths under/over eating ±300 kcal)`;
+      dynNote.innerHTML = `Auto-calibrating (<strong>${dyn.sourceLabel}</strong>): <strong>${Math.round(dyn.baseTarget).toLocaleString()} kcal</strong>/day (7d rolling ±300 kcal)`;
     } else {
       const sign = dyn.appliedDelta > 0 ? '+' : '';
       const bankSign = dyn.rawBank > 0 ? '+' : '';
-      dynNote.innerHTML = `7-day rolling budget: <strong>${Math.round(dyn.baseTarget).toLocaleString()}</strong> ${sign}${dyn.appliedDelta} = <strong>${Math.round(dyn.effectiveTarget).toLocaleString()} kcal</strong> today (bank ${bankSign}${dyn.rawBank} kcal)`;
+      dynNote.innerHTML = `Auto-calibrating (<strong>${dyn.sourceLabel}</strong>): <strong>${Math.round(dyn.baseTarget).toLocaleString()}</strong> ${sign}${dyn.appliedDelta} = <strong>${Math.round(dyn.effectiveTarget).toLocaleString()} kcal</strong> today (bank ${bankSign}${dyn.rawBank} kcal)`;
     }
   }
   document.getElementById('targetsRowsContainer').innerHTML = NUTRIENTS.map(nu => {

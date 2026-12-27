@@ -91,6 +91,8 @@ button, input, select, textarea {
   font-size: 14.5px;
   letter-spacing: -0.02em;
   flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
 }
 
 .brand-mark {
@@ -195,8 +197,8 @@ button, input, select, textarea {
 }
 
 .tabs-nav-arrow {
-  width: 28px;
-  height: 36px;
+  width: 30px;
+  height: 40px;
   flex-shrink: 0;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
@@ -242,19 +244,18 @@ button, input, select, textarea {
 .tab-btn {
   position: relative;
   flex: 0 0 auto;
-  padding-left: 12px;
-  padding-right: 12px;
-  height: 38px;
+  padding: 0 16px;
+  height: 40px;
   border: none;
   border-radius: 9px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 7px;
   padding: 0 6px;
   cursor: pointer;
   transition: all var(--ease);

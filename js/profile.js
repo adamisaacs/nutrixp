@@ -7,7 +7,7 @@ import {
   toDateKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients, calcDayCost,
   getEffectiveTarget, getCalorieScaleFactor, isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcMifflin, calcAdaptiveTdee, defaultSettings, getGarminPin, setGarminPin, getDayGarmin, calcGarminCalibration, syncGarminData, toast
+  calcMifflin, calcAdaptiveTdee, getTrackedWeights, defaultSettings, getGarminPin, setGarminPin, getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
 
 export function syncProfileInputs() {
@@ -176,9 +176,8 @@ export function renderProfileDerived(totals) {
   renderWeightLogPanel();
 
   // Signed weight progress bar
-  const cw = Number(p.currentWeight) || 0;
+  const { startWeight: sw, currentWeight: cw } = getTrackedWeights();
   const gw = Number(p.goalWeight) || 0;
-  const sw = Number(p.startWeight) || cw;
   document.getElementById('wtStartLabel').textContent = sw ? `${fmtVal(sw, 1)} lb` : 'Start';
   document.getElementById('wtCurrentLabel').textContent = cw ? `${fmtVal(cw, 1)} lb` : '—';
   document.getElementById('wtGoalLabel').textContent = gw ? `${fmtVal(gw, 1)} lb` : 'Goal';
@@ -344,17 +343,7 @@ PROFILE_FIELDS.forEach(([elId, key]) => {
   });
 });
 
-// Set default startWeight only on blur (never on first keystroke)
-document.getElementById('pfWeight').addEventListener('blur', () => {
-  const p = store.state.profile;
-  const cw = Number(p.currentWeight);
-  if ((!p.startWeight || Number(p.startWeight) <= 0) && Number.isFinite(cw) && cw > 0) {
-    p.startWeight = String(cw);
-    document.getElementById('pfStartWeight').value = p.startWeight;
-    saveState();
-    renderProfileDerived(calcDayNutrients(store.currentDate));
-  }
-});
+
 
 document.getElementById('useRecGoalBtn').addEventListener('click', () => {
   const { rec } = calcMifflin();

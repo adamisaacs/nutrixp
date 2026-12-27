@@ -187,6 +187,20 @@ document.addEventListener('keydown', ev => {
 });
 
 
+
+// Clicking NutriXP logo snaps back to Profile
+const brandHomeBtn = document.getElementById('brandHomeBtn');
+if (brandHomeBtn) {
+  const goHome = () => {
+    switchTab('profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  brandHomeBtn.addEventListener('click', goHome);
+  brandHomeBtn.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); goHome(); }
+  });
+}
+
 // Topbar 1-tap Garmin sync
 const topGarminBtn = document.getElementById('topGarminSyncBtn');
 if (topGarminBtn) {

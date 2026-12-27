@@ -14,7 +14,7 @@
 <div class="app">
   <!-- Header -->
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" id="brandHomeBtn" role="button" tabindex="0" title="Back to Profile">
       <div class="brand-mark" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
@@ -79,6 +79,32 @@
 
   <!-- TAB 0: PROFILE (Default Landing) -->
   <section class="tab-panel active" id="tab-profile" role="tabpanel">
+    <div class="silhouette-card silhouette-hero">
+      <div style="font-size:11.5px;font-weight:750;text-transform:uppercase;letter-spacing:.07em;color:var(--text-dim);">Body Profile</div>
+      <svg width="118" height="190" viewBox="0 0 120 200" fill="none" aria-label="Minimalist body silhouette">
+        <defs>
+          <linearGradient id="bodyGrad" x1="60" y1="12" x2="60" y2="190" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
+            <stop offset="100%" stop-color="#10b981" stop-opacity="0.28"/>
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="24" r="14" fill="url(#bodyGrad)" stroke="#38bdf8" stroke-width="1.6"/>
+        <path d="M44 46 C44 41 76 41 76 46 L86 58 L92 106 C92 110 85 111 83 106 L77 68 L74 110 L79 182 C79 188 68 188 67 182 L61 124 L59 124 L53 182 C52 188 41 188 41 182 L46 110 L43 68 L37 106 C35 111 28 110 28 106 L34 58 Z" fill="url(#bodyGrad)" stroke="#34d399" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+      <div style="width:100%;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:5px;" class="num">
+          <span id="wtStartLabel">Start</span>
+          <span id="wtCurrentLabel" style="color:var(--text);font-weight:700;">—</span>
+          <span id="wtGoalLabel">Goal</span>
+        </div>
+        <div style="height:8px;border-radius:999px;background:#0a0e16;overflow:hidden;border:1px solid var(--border);">
+          <div id="wtProgressFill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width .4s ease;"></div>
+        </div>
+        <div id="wtRemainingText" style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:6px;">Set current &amp; goal weight to track progress.</div>
+      </div>
+    </div>
+
+
     <div class="overview-grid">
       <div class="ov-card">
         <div class="ov-label" id="ovIntakeLabel">Today's Intake &amp; Bio Score</div>
@@ -98,104 +124,6 @@
     </div>
 
     <div class="garmin-profile-card hidden" id="profileGarminCard"></div>
-
-    <div class="profile-grid">
-      <div class="silhouette-card">
-        <div style="font-size:11.5px;font-weight:750;text-transform:uppercase;letter-spacing:.07em;color:var(--text-dim);">Body Profile</div>
-        <svg width="118" height="190" viewBox="0 0 120 200" fill="none" aria-label="Minimalist body silhouette">
-          <defs>
-            <linearGradient id="bodyGrad" x1="60" y1="12" x2="60" y2="190" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
-              <stop offset="100%" stop-color="#10b981" stop-opacity="0.28"/>
-            </linearGradient>
-          </defs>
-          <circle cx="60" cy="24" r="14" fill="url(#bodyGrad)" stroke="#38bdf8" stroke-width="1.6"/>
-          <path d="M44 46 C44 41 76 41 76 46 L86 58 L92 106 C92 110 85 111 83 106 L77 68 L74 110 L79 182 C79 188 68 188 67 182 L61 124 L59 124 L53 182 C52 188 41 188 41 182 L46 110 L43 68 L37 106 C35 111 28 110 28 106 L34 58 Z" fill="url(#bodyGrad)" stroke="#34d399" stroke-width="1.5" stroke-linejoin="round"/>
-        </svg>
-        <div style="width:100%;">
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:5px;" class="num">
-            <span id="wtStartLabel">Start</span>
-            <span id="wtCurrentLabel" style="color:var(--text);font-weight:700;">—</span>
-            <span id="wtGoalLabel">Goal</span>
-          </div>
-          <div style="height:8px;border-radius:999px;background:#0a0e16;overflow:hidden;border:1px solid var(--border);">
-            <div id="wtProgressFill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width .4s ease;"></div>
-          </div>
-          <div id="wtRemainingText" style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:6px;">Set current &amp; goal weight to track progress.</div>
-        </div>
-      </div>
-
-      <div class="profile-form-card">
-        <div class="section-head" style="margin-bottom:10px;">
-          <div class="section-title">Metrics &amp; Calorie Target Calculator</div>
-          <span class="count-pill">Mifflin-St Jeor</span>
-        </div>
-        <div class="pf-grid">
-          <div class="field">
-            <label for="pfHeightFt">Height (ft)</label>
-            <input id="pfHeightFt" type="number" min="3" max="8" step="1" placeholder="5" />
-          </div>
-          <div class="field">
-            <label for="pfHeightIn">Height (in)</label>
-            <input id="pfHeightIn" type="number" min="0" max="11" step="0.5" placeholder="10" />
-          </div>
-          <div class="field">
-            <label for="pfAge">Age</label>
-            <input id="pfAge" type="number" min="13" max="100" step="1" placeholder="28" />
-          </div>
-          <div class="field">
-            <label for="pfSex">Sex (formula)</label>
-            <select id="pfSex">
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="pfStartWeight">Start Weight (lb)</label>
-            <input id="pfStartWeight" type="number" min="60" max="600" step="0.1" placeholder="150" />
-          </div>
-          <div class="field">
-            <label for="pfWeight">Current Weight (lb)</label>
-            <input id="pfWeight" type="number" min="60" max="600" step="0.1" placeholder="150" />
-          </div>
-          <div class="field">
-            <label for="pfGoalWeight">Goal Weight (lb)</label>
-            <input id="pfGoalWeight" type="number" min="60" max="600" step="0.1" placeholder="165" />
-          </div>
-          <div class="field">
-            <label for="pfActivity">Activity Level</label>
-            <select id="pfActivity">
-              <option value="1.2">Sedentary</option>
-              <option value="1.375">Lightly active (1–3 d/wk)</option>
-              <option value="1.55" selected>Moderately active (3–5 d/wk)</option>
-              <option value="1.725">Very active (6–7 d/wk)</option>
-              <option value="1.9">Extra active</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="pfPace">Gain / Loss Pace</label>
-            <select id="pfPace">
-              <option value="-500">Lose ~1 lb/wk (-500)</option>
-              <option value="-250">Lose ~0.5 lb/wk (-250)</option>
-              <option value="0">Maintain (0)</option>
-              <option value="250">Lean Gain +0.5 lb/wk (+250)</option>
-              <option value="500" selected>Steady Gain +1 lb/wk (+500)</option>
-            </select>
-          </div>
-        </div>
-        <div class="tdee-box">
-          <div>
-            <div class="stat-label">Est. Maintenance (TDEE)</div>
-            <div class="stat-val num" id="pfTdeeVal" style="color:var(--sky);">— kcal</div>
-          </div>
-          <div>
-            <div class="stat-label">Recommended Goal</div>
-            <div class="stat-val num" id="pfRecVal" style="color:var(--emerald);">— kcal</div>
-          </div>
-          <button type="button" class="btn btn-primary" id="useRecGoalBtn">Use as Daily Calorie Goal</button>
-        </div>
-      </div>
-    </div>
 
     <div class="wt-log-card">
       <div class="section-head" style="margin-bottom:4px;">
@@ -244,6 +172,69 @@
         <button type="button" class="btn btn-primary hidden" id="useAdaptiveGoalBtn" style="height:34px;font-size:12px;">Use Real TDEE Goal</button>
       </div>
       <div class="wt-chips-list" id="wtLogChips"></div>
+    </div>
+
+    <div class="profile-form-card" style="margin-top:14px;">
+      <div class="section-head" style="margin-bottom:10px;">
+        <div><div class="section-title">Goals &amp; Personal Info</div><div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Start &amp; current weight update automatically from your Weight Log above</div></div>
+        <span class="count-pill">Mifflin-St Jeor</span>
+      </div>
+      <div class="pf-grid">
+        <div class="field">
+          <label for="pfHeightFt">Height (ft)</label>
+          <input id="pfHeightFt" type="number" min="3" max="8" step="1" placeholder="5" />
+        </div>
+        <div class="field">
+          <label for="pfHeightIn">Height (in)</label>
+          <input id="pfHeightIn" type="number" min="0" max="11" step="0.5" placeholder="10" />
+        </div>
+        <div class="field">
+          <label for="pfAge">Age</label>
+          <input id="pfAge" type="number" min="13" max="100" step="1" placeholder="28" />
+        </div>
+        <div class="field">
+          <label for="pfSex">Sex (formula)</label>
+          <select id="pfSex">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pfGoalWeight">Goal Weight (lb)</label>
+          <input id="pfGoalWeight" type="number" min="60" max="600" step="0.1" placeholder="165" />
+        </div>
+        <div class="field">
+          <label for="pfActivity">Activity Level</label>
+          <select id="pfActivity">
+            <option value="1.2">Sedentary</option>
+            <option value="1.375">Lightly active (1–3 d/wk)</option>
+            <option value="1.55" selected>Moderately active (3–5 d/wk)</option>
+            <option value="1.725">Very active (6–7 d/wk)</option>
+            <option value="1.9">Extra active</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pfPace">Gain / Loss Pace</label>
+          <select id="pfPace">
+            <option value="-500">Lose ~1 lb/wk (-500)</option>
+            <option value="-250">Lose ~0.5 lb/wk (-250)</option>
+            <option value="0">Maintain (0)</option>
+            <option value="250">Lean Gain +0.5 lb/wk (+250)</option>
+            <option value="500" selected>Steady Gain +1 lb/wk (+500)</option>
+          </select>
+        </div>
+      </div>
+      <div class="tdee-box">
+        <div>
+          <div class="stat-label">Est. Maintenance (TDEE)</div>
+          <div class="stat-val num" id="pfTdeeVal" style="color:var(--sky);">— kcal</div>
+        </div>
+        <div>
+          <div class="stat-label">Recommended Goal</div>
+          <div class="stat-val num" id="pfRecVal" style="color:var(--emerald);">— kcal</div>
+        </div>
+        <button type="button" class="btn btn-primary" id="useRecGoalBtn">Use as Daily Calorie Goal</button>
+      </div>
     </div>
 
   </section>

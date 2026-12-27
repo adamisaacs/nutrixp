@@ -2061,3 +2061,7 @@
   max-height: none;
   overflow: visible;
 }
+
+.silhouette-hero {
+  margin-bottom: 14px;
+}

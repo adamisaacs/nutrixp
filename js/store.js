@@ -456,13 +456,24 @@ export function evaluateStatus(val, t, isLimit, hasLogs = true) {
   return { label: 'In progress', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, over: false };
 }
 
+export function getTrackedWeights() {
+  const wtLogs = [...(store.state?.weightLogs || [])]
+    .filter(w => Number.isFinite(w.weight) && w.weight > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const p = store.state?.profile || {};
+  const currentWeight = wtLogs.length ? wtLogs[wtLogs.length - 1].weight : (Number(p.currentWeight) || 0);
+  const startWeight = wtLogs.length ? wtLogs[0].weight : (Number(p.startWeight) || currentWeight);
+  return { startWeight, currentWeight, count: wtLogs.length };
+}
+
 export function calcMifflin() {
   const p = store.state.profile;
   const ft = Number(p.heightFt) || 0;
   const inc = Number(p.heightIn) || 0;
   const totalIn = ft * 12 + inc;
   const cm = totalIn * 2.54;
-  const kg = (Number(p.currentWeight) || 0) * 0.453592;
+  const { currentWeight } = getTrackedWeights();
+  const kg = currentWeight * 0.453592;
   const age = Number(p.age) || 0;
   if (cm <= 0 || kg <= 0 || age <= 0) return { tdee: null, rec: null };
   const bmr = 10 * kg + 6.25 * cm - 5 * age + (p.sex === 'female' ? -161 : 5);

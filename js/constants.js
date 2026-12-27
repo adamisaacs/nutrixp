@@ -92,8 +92,6 @@ export const PROFILE_FIELDS = [
   ['pfHeightIn', 'heightIn', ''],
   ['pfAge', 'age', ''],
   ['pfSex', 'sex', 'male'],
-  ['pfStartWeight', 'startWeight', ''],
-  ['pfWeight', 'currentWeight', ''],
   ['pfGoalWeight', 'goalWeight', ''],
   ['pfActivity', 'activity', '1.55'],
   ['pfPace', 'pace', '500']

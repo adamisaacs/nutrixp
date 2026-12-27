@@ -4,7 +4,7 @@ import {
 import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
-  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoalsMet,
+  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoalsMet,
   evaluateStatus, toast
 } from './store.js';
 
@@ -192,7 +192,7 @@ export function renderXpTab(totals) {
       : 'fixed';
     scaleBadge.textContent = store.state.ui?.autoScaleTargets === false
       ? `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt})`
-      : `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt} · ${sf.toFixed(2)}×)`;
+      : `(${Math.round(dyn.effectiveTarget).toLocaleString()} kcal · ${deltaTxt} · fuel ${sf.toFixed(2)}×)`;
   }
 
 
@@ -221,8 +221,8 @@ function renderTargetsRows() {
   if (chk) chk.checked = autoScale;
   if (note) {
     note.innerHTML = autoScale
-      ? `Auto-scaling nutrients by <strong>${sf.toFixed(2)}×</strong> (${Math.round(dyn.effectiveTarget).toLocaleString()} kcal ÷ 2,000 kcal FDA baseline)`
-      : 'Auto-scaling off — editing raw fixed targets directly';
+      ? `Auto-scaling <strong>fuel macros</strong> (Carbs, Fat, Fiber, Sat Fat, Sugars) by <strong>${sf.toFixed(2)}×</strong> — Protein &amp; micros stay fixed`
+      : 'Fuel macro auto-scaling off — editing all raw fixed targets directly';
   }
   const dynChk = document.getElementById('dynamicCaloriesChk');
   const dynNote = document.getElementById('dynamicCaloriesNote');
@@ -243,7 +243,9 @@ function renderTargetsRows() {
       ? ((store.state.targets && store.state.targets.calories) || { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max })
       : getEffectiveTarget(nu.key);
     const v = x => (x === null || x === undefined) ? '' : x;
-    const tag = nu.scored ? '' : ' <span style="font-size:10px;color:var(--text-dim);font-weight:500;">(optional)</span>';
+    const tag = (autoScale && isCalorieScaledNutrient(nu.key))
+      ? ' <span style="font-size:9.5px;color:var(--sky);font-weight:600;">· scaled</span>'
+      : '';
     return `<div class="target-row"><span style="font-weight:650;">${nu.label} <span style="color:var(--text-dim);font-weight:400;">(${nu.unit})</span>${tag}</span><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="min" value="${v(t.min)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="target" value="${v(t.target)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="warn" value="${v(t.warn)}" placeholder="—" /><input type="number" step="any" min="0" data-tk="${nu.key}" data-tf="max" value="${v(t.max)}" placeholder="—" /></div>`;
   }).join('');
 }
@@ -283,13 +285,13 @@ document.getElementById('saveTargetsBtn').addEventListener('click', () => {
     } else {
       const entered = Math.max(0, Number(inp.value));
       // Store normalized to 2,000 kcal base when auto-scaling so future calorie updates scale cleanly
-      store.state.targets[k][f] = (autoScale && k !== 'calories' && oldScale > 0)
+      store.state.targets[k][f] = (autoScale && isCalorieScaledNutrient(k) && oldScale > 0)
         ? Math.round((entered / oldScale) * 100) / 100
         : entered;
     }
   });
   saveState(); closeTargetsModal(); store.render(false);
-  toast(autoScale ? `Targets saved (scaled ${getCalorieScaleFactor().toFixed(2)}×)` : 'Targets updated');
+  toast(autoScale ? `Targets saved (fuel macros ${getCalorieScaleFactor().toFixed(2)}×)` : 'Targets updated');
 });
 document.getElementById('resetTargetsBtn').addEventListener('click', () => {
   store.state.targets = defaultTargets(); saveState(); openTargetsModal(); store.render(false); toast('Targets reset');

@@ -1,7 +1,7 @@
 import {
   APP_VERSION, STORAGE_KEY, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER,
   ALL_UNITS, WEIGHT_TO_G, VOL_TO_ML,
-  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
+  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, CALORIE_SCALED_NUTRIENTS
 } from './constants.js';
 
 const nowD = new Date();
@@ -369,6 +369,10 @@ export function getCalorieScaleFactor(dateKey = null) {
   return Math.max(0.4, Math.min(3.5, dyn.effectiveTarget / 2000));
 }
 
+export function isCalorieScaledNutrient(key) {
+  return CALORIE_SCALED_NUTRIENTS.has(key);
+}
+
 export function getEffectiveTarget(key, dateKey = null) {
   const nu = NUTRIENT_MAP[key];
   const base = (store.state?.targets && store.state.targets[key]) || (nu ? { min: nu.min, target: nu.target, warn: nu.warn, max: nu.max } : {});
@@ -381,6 +385,7 @@ export function getEffectiveTarget(key, dateKey = null) {
       target: dyn.effectiveTarget
     };
   }
+  if (!CALORIE_SCALED_NUTRIENTS.has(key)) return base;
   const scale = getCalorieScaleFactor(dateKey);
   if (Math.abs(scale - 1) < 0.0001) return base;
   const dec = nu ? nu.dec : 1;

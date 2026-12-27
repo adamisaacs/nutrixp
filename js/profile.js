@@ -235,7 +235,7 @@ document.getElementById('useRecGoalBtn').addEventListener('click', () => {
   store.state.targets.calories.target = rec;
   saveState();
   const sf = getCalorieScaleFactor();
-  toast(`Calorie goal set to ${rec.toLocaleString()} kcal (nutrients scaled ${sf.toFixed(2)}×)`);
+  toast(`Calorie goal set to ${rec.toLocaleString()} kcal (fuel macros scaled ${sf.toFixed(2)}×)`);
   store.render(false);
 });
 
@@ -384,7 +384,7 @@ document.getElementById('useAdaptiveGoalBtn').addEventListener('click', () => {
   saveState();
   store.render(false);
   const sf = getCalorieScaleFactor();
-  toast(`Real TDEE goal set to ${ad.rec.toLocaleString()} kcal (nutrients scaled ${sf.toFixed(2)}×)`);
+  toast(`Real TDEE goal set to ${ad.rec.toLocaleString()} kcal (fuel macros scaled ${sf.toFixed(2)}×)`);
 });
 
 store.syncProfileInputs = syncProfileInputs;

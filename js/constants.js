@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.8.1';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';
@@ -30,6 +30,11 @@ export const NUTRIENTS = [
 
 export const NUTRIENT_MAP = Object.fromEntries(NUTRIENTS.map(n => [n.key, n]));
 export const SCORED_NUTRIENTS = NUTRIENTS.filter(n => n.scored);
+// Science-based fuel macros & calorie-ratio limits that scale with daily calorie budget
+// (Protein scales with body weight; micros/sodium/cholesterol/transFat stay fixed to RDAs/ULs)
+export const CALORIE_SCALED_NUTRIENTS = new Set([
+  'totalFat', 'satFat', 'totalCarbs', 'fiber', 'totalSugars', 'addedSugars'
+]);
 
 export const DAY_TIERS = [1, 3, 7, 14, 30, 60, 100, 180, 365];
 export const ACHIEVEMENTS = [

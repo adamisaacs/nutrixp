@@ -138,6 +138,19 @@ export function nowTime() {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+export function parseLogicalMins(hhmm) {
+  if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return null;
+  const [hS, mS] = hhmm.split(':');
+  const h = parseInt(hS, 10), m = parseInt(mS, 10);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  const raw = h * 60 + m;
+  const cutoffMins = getDayCutoffHour() * 60;
+  return raw < cutoffMins ? raw + 1440 : raw;
+}
+export function isLateNightTimestamp(hhmm) {
+  const m = parseLogicalMins(hhmm);
+  return m !== null && m >= 1440;
+}
 export function fmtTime12(hhmm) {
   if (!hhmm || !hhmm.includes(':')) return '--:--';
   const [hS, mS] = hhmm.split(':');
@@ -1068,13 +1081,8 @@ export function calcGarminStats() {
     if (!entries.length) continue;
     let maxMin = -1;
     for (const e of entries) {
-      if (e.time && e.time.includes(':')) {
-        const [hh, mm] = e.time.split(':').map(Number);
-        if (Number.isFinite(hh) && Number.isFinite(mm)) {
-          const mins = hh * 60 + mm;
-          if (mins > maxMin) maxMin = mins;
-        }
-      }
+      const mins = parseLogicalMins(e.timestamp || e.time);
+      if (mins !== null && mins > maxMin) maxMin = mins;
     }
     if (maxMin < 0) continue;
     const isLate = maxMin >= (20 * 60 + 30); // 8:30 PM cutoff

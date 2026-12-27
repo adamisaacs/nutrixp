@@ -2,7 +2,7 @@ import {
   ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS, MEAL_TYPES, ICON_PACKS, ICONIFY_FOOD_PREFIXES
 } from './constants.js';
 import {
-  store, saveState, ensureDay, toDateKey, getLogicalTodayKey, getTimeOfDayMealTypes, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
+  store, saveState, ensureDay, toDateKey, getLogicalTodayKey, getTimeOfDayMealTypes, parseDateKey, shiftDateKey, nowTime, parseLogicalMins, isLateNightTimestamp, fmtTime12, fmtDateLabel,
   uid, fmtVal, fmtMoney, esc, renderIcon, getCachedSvg, setCachedSvg, batchFetchSvgs, normalizeQty, emptyNutrients,
   defaultUnitsPerServing, getIngredient, getIngCostPerServing,
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
@@ -419,20 +419,22 @@ export function renderFoodsTab() {
   } else {
 
     let totalKcal = 0, totalCost = 0;
-    const ordered = entries.map((e, idx) => ({ e, idx }))
-      .sort((a, b) => (a.e.timestamp || '').localeCompare(b.e.timestamp || '') || (a.idx - b.idx));
+    const ordered = entries.map((e, idx) => ({ e, idx, lm: parseLogicalMins(e.timestamp) ?? 9999 }))
+      .sort((a, b) => (a.lm - b.lm) || (a.idx - b.idx));
 
     document.getElementById('todayLogRows').innerHTML = ordered.map(({ e }) => {
       const disp = getEntryDisplay(e);
       const q = normalizeQty(e.qty) || 1;
       const kcal = (Number(getEntryNutrients(e).calories) || 0) * q;
       const fc = getEntryCost(e) * q;
+      const isLateNight = isLateNightTimestamp(e.timestamp);
       totalKcal += kcal;
       totalCost += fc;
       return `
         <div class="log-row">
           <div class="log-row-left">
             <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
+            ${isLateNight ? '<span class="late-night-badge" title="Logged after midnight (end of this logical day)">+1d</span>' : ''}
             <span>${renderIcon(disp.icon, 18)}</span>
             <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
             ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}

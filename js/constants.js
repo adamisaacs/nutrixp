@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.9.2';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';

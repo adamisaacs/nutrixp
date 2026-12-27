@@ -1,6 +1,6 @@
 import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS } from './constants.js';
 import {
-  store, getLogicalTodayKey, parseDateKey, shiftDateKey,
+  store, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey,
   hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost,
   calcFoodNutrients, getEffectiveTarget, isGoalMet, countBioGoalsMet,
   calcStreak, calcAdaptiveTdee, calcNavyBodyComp, getDayGarmin, calcGarminStats,
@@ -138,13 +138,10 @@ function buildMetrics() {
       if (e.quickLog) totalQuickLogs++;
       const cals = (e.snapshot?.nutrients?.calories || 0) * (Number(e.qty) || 1);
       if (cals >= 1200) hitOmad = true;
-      if (e.time && e.time.includes(':')) {
-        const [hh, mm] = e.time.split(':').map(Number);
-        if (Number.isFinite(hh) && Number.isFinite(mm)) {
-          const m = hh * 60 + mm;
-          if (m < minMin) minMin = m;
-          if (m > maxMin) maxMin = m;
-        }
+      const m = parseLogicalMins(e.timestamp || e.time);
+      if (m !== null) {
+        if (m < minMin) minMin = m;
+        if (m > maxMin) maxMin = m;
       }
     }
     if (hitOmad) omadDays++;

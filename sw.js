@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrixp-pwa-v12';
+const CACHE_NAME = 'nutrixp-pwa-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -11,9 +11,12 @@ const ASSETS = [
   './js/constants.js',
   './js/store.js',
   './js/profile.js',
+  './js/achievements.js',
+  './js/settings.js',
   './js/foods.js',
   './js/daily.js',
   './js/trends.js',
+  './js/analysis.js',
   './js/spending.js',
   './js/app.js'
 ];

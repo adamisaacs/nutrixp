@@ -1,13 +1,10 @@
+import { SCORED_NUTRIENTS, PROFILE_FIELDS, MEAS_FIELDS } from './constants.js';
 import {
-  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS,
-  ACHIEVEMENTS, resolveEvergreenTier, PROFILE_FIELDS, MEAS_FIELDS
-} from './constants.js';
-import {
-  store, saveState, normalizeImportedData,
-  toDateKey, parseDateKey, shiftDateKey,
-  fmtVal, fmtMoney, hasDayLogs, calcDayNutrients, calcDayCost,
-  getEffectiveTarget, getCalorieScaleFactor, isGoalMet, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcMifflin, calcAdaptiveTdee, getTrackedWeights, defaultSettings, getGarminPin, setGarminPin, getDayGarmin, calcGarminCalibration, syncGarminData, toast
+  store, saveState, toDateKey, parseDateKey,
+  fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
+  getCalorieScaleFactor, countBioGoalsMet, calcStreak, calcMonthStats,
+  calcMifflin, calcAdaptiveTdee, getTrackedWeights,
+  getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
 
 export function syncProfileInputs() {
@@ -17,13 +14,6 @@ export function syncProfileInputs() {
     if (el) el.value = (p[key] !== undefined && p[key] !== null && p[key] !== '') ? p[key] : fallback;
   }
 
-  const st = store.state.settings || defaultSettings();
-  const urlEl = document.getElementById('garminWorkerUrlInput');
-  const pinEl = document.getElementById('garminPinInput');
-  const daysEl = document.getElementById('garminSyncDaysSelect');
-  if (urlEl) urlEl.value = st.garminWorkerUrl || '';
-  if (pinEl) pinEl.value = getGarminPin();
-  if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
 }
 
 
@@ -142,7 +132,6 @@ function renderProfileGarminCard() {
   card.innerHTML = `
     <div class="section-head" style="margin-bottom:2px;">
       <div class="section-title">⌚ Garmin Watch · ${dateLbl}</div>
-      <span style="font-size:11px;color:var(--sky);">Tap ? to explain</span>
     </div>
     <div class="garmin-stat-grid">${boxes.join('')}</div>
     <div class="garmin-tip-banner hidden" id="profileGarminTipBanner"></div>
@@ -227,112 +216,6 @@ export function renderProfileDerived(totals) {
   document.getElementById('ovMtdSpend').textContent = fmtMoney(ms.totalCost);
   document.getElementById('ovCostPer1k').textContent = ms.costPer1k > 0 ? `${fmtMoney(ms.costPer1k)} / 1,000 kcal` : 'Add container prices to track';
 
-  // Evergreen Achievements
-  let totalLogEntries = 0;
-  let quickLogCount = 0;
-  let daysLogged = 0;
-  let daysPerfectBio = 0;
-  let daysMacroAll = 0;
-  let daysFrugal = 0;
-  const dayKeys = Object.keys(store.state.days).sort();
-  const dayTotalsCache = {};
-  const calHitDates = [];
-  for (const dk of dayKeys) {
-    const entries = (store.state.days[dk]?.modules?.nutrition?.entries) || [];
-    totalLogEntries += entries.length;
-    if (!entries.length) continue;
-    daysLogged++;
-    for (const e of entries) { if (e.isQuick) quickLogCount++; }
-    const dt = calcDayNutrients(dk);
-    dayTotalsCache[dk] = dt;
-    if (countBioGoalsMet(dt, true) === SCORED_NUTRIENTS.length) daysPerfectBio++;
-    const macroKeys = ['calories', 'protein', 'totalCarbs', 'totalFat'];
-    if (macroKeys.every(k => isGoalMet(NUTRIENT_MAP[k], dt[k] || 0, getEffectiveTarget(k), true))) {
-      daysMacroAll++;
-    }
-    const calMet = isGoalMet(NUTRIENT_MAP.calories, dt.calories || 0, store.state.targets.calories || NUTRIENT_MAP.calories, true);
-    if (calMet) calHitDates.push(dk);
-    const dayCost = calcDayCost(dk);
-    if ((dt.calories || 0) >= 1500 && dayCost > 0 && dayCost <= 15) daysFrugal++;
-  }
-  let bestStreak = streak;
-  let runStreak = 0;
-  let prevHitDate = null;
-  for (const dk of calHitDates) {
-    if (prevHitDate && shiftDateKey(prevHitDate, 1) === dk) runStreak++;
-    else runStreak = 1;
-    if (runStreak > bestStreak) bestStreak = runStreak;
-    prevHitDate = dk;
-  }
-
-  const ctx = {
-    ingCount: store.state.ingredients.length,
-    foodCount: store.state.foods.length,
-    totalLogEntries,
-    quickLogCount,
-    daysLogged,
-    daysPerfectBio,
-    daysMacroAll,
-    daysFrugal,
-    weighInCount: (store.state.weightLogs || []).length,
-    bestStreak,
-    daysHit: key => {
-      const nu = NUTRIENT_MAP[key];
-      const t = getEffectiveTarget(key);
-      let c = 0;
-      for (const dk of Object.keys(dayTotalsCache)) {
-        if (isGoalMet(nu, dayTotalsCache[dk][key] || 0, t, true)) c++;
-      }
-      return c;
-    }
-  };
-
-  let totalTiers = 0;
-  let activeCount = 0;
-  const achItems = ACHIEVEMENTS.map(a => {
-    const val = a.progress(ctx);
-    const { tier, prevGoal, nextGoal } = resolveEvergreenTier(val, a.tiers, a.step);
-    if (tier > 0) { totalTiers += tier; activeCount++; }
-    const span = Math.max(1, nextGoal - prevGoal);
-    const pct = Math.min(100, Math.max(0, ((val - prevGoal) / span) * 100));
-    const tierCls = tier >= 7 ? ' unlocked tier-mythic'
-      : tier >= 5 ? ' unlocked tier-gold'
-      : tier >= 3 ? ' unlocked tier-sky'
-      : tier >= 1 ? ' unlocked'
-      : '';
-    const badgeTxt = tier > 0 ? `Lv.${tier} · Next ${nextGoal}${a.unit}` : `Next ${nextGoal}${a.unit}`;
-    return { a, val, tier, nextGoal, pct, tierCls, badgeTxt };
-  });
-
-  document.getElementById('achGrid').innerHTML = achItems.map(({ a, val, nextGoal, pct, tierCls, badgeTxt }) => `
-    <div class="ach-tile${tierCls}">
-      <div class="ach-top">
-        <div class="ach-icon">${a.icon}</div>
-        <div class="ach-name-wrap">
-          <div class="ach-name">${a.name}</div>
-          <span class="ach-tier-badge num">${badgeTxt}</span>
-        </div>
-      </div>
-      <div class="ach-desc">${a.desc(nextGoal)}</div>
-      <div class="ach-prog-track"><div class="ach-prog-fill" style="width:${pct}%;"></div></div>
-      <div class="num" style="font-size:10px;color:var(--text-dim);margin-top:3px;text-align:right;">${val.toLocaleString()} / ${nextGoal.toLocaleString()}${a.unit}</div>
-    </div>
-  `).join('');
-  document.getElementById('achCountPill').textContent = `Lv.${totalTiers} Total · ${activeCount}/${ACHIEVEMENTS.length}`;
-  const bsp = document.getElementById('backupStatsPill');
-  if (bsp) bsp.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
-  const gPill = document.getElementById('garminSyncStatusPill');
-  if (gPill) {
-    const st = store.state.settings || {};
-    if (!st.garminWorkerUrl) {
-      gPill.textContent = 'Garmin not configured';
-    } else if (st.garminLastSync) {
-      const dt = new Date(st.garminLastSync);
-      gPill.textContent = `Synced ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-    } else {
-      gPill.textContent = 'Ready to sync';
-    }
-  }
 }
 
 PROFILE_FIELDS.forEach(([elId, key]) => {
@@ -502,113 +385,6 @@ document.getElementById('useAdaptiveGoalBtn').addEventListener('click', () => {
   store.render(false);
   const sf = getCalorieScaleFactor();
   toast(`Real TDEE goal set to ${ad.rec.toLocaleString()} kcal (nutrients scaled ${sf.toFixed(2)}×)`);
-});
-
-/* ==================== BACKUP & RESTORE (JSON) ==================== */
-document.getElementById('exportJsonBtn').addEventListener('click', () => {
-  try {
-    const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nutrixp-backup-${toDateKey(new Date())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    toast('Backup JSON downloaded');
-  } catch (_) {
-    document.getElementById('pasteJsonArea').value = JSON.stringify(store.state);
-    toast('JSON placed in text box below');
-  }
-});
-
-document.getElementById('copyJsonBtn').addEventListener('click', () => {
-  const str = JSON.stringify(store.state);
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(str).then(() => toast('JSON copied to clipboard')).catch(() => fallbackCopy(str));
-  } else {
-    fallbackCopy(str);
-  }
-});
-
-function fallbackCopy(text) {
-  const area = document.getElementById('pasteJsonArea');
-  area.value = text;
-  area.focus();
-  area.select();
-  try { document.execCommand('copy'); toast('JSON copied to clipboard'); }
-  catch (_) { toast('JSON placed in box — press Ctrl/Cmd+C'); }
-}
-
-document.getElementById('importJsonFileBtn').addEventListener('click', () => {
-  document.getElementById('importJsonInput').click();
-});
-
-document.getElementById('importJsonInput').addEventListener('change', ev => {
-  const file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      store.state = normalizeImportedData(JSON.parse(String(reader.result)));
-      saveState();
-      store.render(true);
-      toast(`Restored ${store.state.ingredients.length} ingredients & ${store.state.foods.length} foods`);
-    } catch (_) {
-      toast('Could not parse JSON file');
-    }
-  };
-  reader.readAsText(file);
-  ev.target.value = '';
-});
-
-document.getElementById('restorePastedJsonBtn').addEventListener('click', () => {
-  const raw = document.getElementById('pasteJsonArea').value.trim();
-  if (!raw) { toast('Paste JSON data first'); return; }
-  try {
-    const parsed = JSON.parse(raw);
-    store.state = normalizeImportedData(parsed);
-    saveState();
-    document.getElementById('pasteJsonArea').value = '';
-    store.render(true);
-    toast(`Restored ${store.state.ingredients.length} ingredients & ${store.state.foods.length} foods`);
-  } catch (_) {
-    toast('Invalid JSON — check what you pasted');
-  }
-});
-
-
-/* ==================== GARMIN WORKER SETTINGS ==================== */
-function saveGarminSettingsFromInputs() {
-  if (!store.state.settings) store.state.settings = defaultSettings();
-  store.state.settings.garminWorkerUrl = (document.getElementById('garminWorkerUrlInput').value || '').trim().replace(/\/+$/, '');
-  store.state.settings.garminSyncDays = Number(document.getElementById('garminSyncDaysSelect').value) || 14;
-  setGarminPin(document.getElementById('garminPinInput').value || '');
-  saveState();
-}
-
-document.getElementById('saveGarminSettingsBtn').addEventListener('click', () => {
-  saveGarminSettingsFromInputs();
-  store.render(false);
-  toast('Garmin Worker settings saved');
-});
-
-document.getElementById('syncGarminNowBtn').addEventListener('click', async () => {
-  saveGarminSettingsFromInputs();
-  const btn = document.getElementById('syncGarminNowBtn');
-  const orig = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '⏳ Syncing...';
-  try {
-    const res = await syncGarminData();
-    toast(`Synced ${res.merged} day${res.merged === 1 ? '' : 's'} from Garmin`);
-  } catch (err) {
-    toast(err.message || 'Garmin sync failed');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = orig;
-  }
 });
 
 store.syncProfileInputs = syncProfileInputs;

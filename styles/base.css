@@ -197,8 +197,8 @@ button, input, select, textarea {
 }
 
 .tabs-nav-arrow {
-  width: 30px;
-  height: 40px;
+  width: 32px;
+  height: 44px;
   flex-shrink: 0;
   border-radius: var(--r-sm);
   border: 1px solid var(--border);
@@ -244,22 +244,26 @@ button, input, select, textarea {
 .tab-btn {
   position: relative;
   flex: 0 0 auto;
-  padding: 0 16px;
-  height: 40px;
+  padding: 0 18px;
+  height: 44px;
   border: none;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15.5px;
+  font-weight: 750;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 6px;
+  gap: 8px;
   cursor: pointer;
   transition: all var(--ease);
   white-space: nowrap;
+}
+.tab-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 .tab-flair-badge {
@@ -413,13 +417,27 @@ button, input, select, textarea {
   border: 1px solid var(--border-strong);
 }
 
-@media (max-width: 600px) {
-  .tab-btn svg { display: none; }
-  .tab-btn { font-size: 11px; padding: 0 3px; }
+.tab-panel {
+  display: none;
+  will-change: transform, opacity;
 }
-
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
+.tab-panel.active {
+  display: block;
+}
+.tab-panel.slide-from-right {
+  animation: panelSlideFromRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-panel.slide-from-left {
+  animation: panelSlideFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes panelSlideFromRight {
+  from { opacity: 0.25; transform: translateX(36px); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
+@keyframes panelSlideFromLeft {
+  from { opacity: 0.25; transform: translateX(-36px); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
 
 /* Buttons */
 .btn {

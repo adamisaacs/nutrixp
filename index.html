@@ -147,7 +147,6 @@
       <details class="meas-details" id="measDetails">
         <summary>
           <span>Optional U.S. Navy Measurements (in) — Waist &amp; Neck</span>
-          <span style="font-size:11px;color:var(--sky);">Tap ? for landmarks</span>
         </summary>
         <div class="meas-grid meas-grid-2">
           <div class="field">
@@ -668,9 +667,18 @@
   <!-- TAB 5: ACHIEVEMENTS -->
   <section class="tab-panel" id="tab-achievements" role="tabpanel">
     <div class="ach-card">
-      <div class="section-head" style="margin-bottom:2px;">
+      <div class="section-head" style="margin-bottom:6px;">
         <div class="section-title">Achievements</div>
         <span class="count-pill num" id="achCountPill">0 unlocked</span>
+      </div>
+      <div class="ach-filter-bar" id="achFilterBar">
+        <button type="button" class="ach-filter-pill active" data-ach-cat="all">All (59)</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="logging">Logging</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="nutrition">Nutrition</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="analysis">Analysis</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="garmin">⌚ Garmin</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="spending">Spending</button>
+        <button type="button" class="ach-filter-pill" data-ach-cat="chaos">😈 Chaos</button>
       </div>
       <div class="ach-grid" id="achGrid"></div>
     </div>

@@ -4,7 +4,7 @@ import {
   store, saveState, toDateKey, getDayCutoffHour, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey, fmtDateLabel,
   fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
-  getNutrientDenom, getEffectiveTarget, countBioGoalsMet, computeWeightEwmaSeries,
+  getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries,
   calcAdaptiveTdee, getDayGarmin, syncSvgDimensions
 } from './store.js';
 
@@ -250,7 +250,7 @@ function renderBodyMeasurementsSummary() {
 
 /* Recaps: Last Completed Week (Sun-Sat) & Last Completed Month */
 function getRecapBounds(mode) {
-  const today = new Date();
+  const today = parseDateKey(getLogicalTodayKey());
   today.setHours(12, 0, 0, 0);
   if (mode === 'month') {
     const y = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
@@ -295,7 +295,7 @@ function renderRecapsTab() {
   const mvpEl = document.getElementById('recapMvpGrid');
   const emptyEl = document.getElementById('recapEmptyNote');
 
-  let daysLogged = 0, totalCal = 0, totalPro = 0, totalCost = 0, bioSum = 0;
+  let daysLogged = 0, totalCal = 0, totalPro = 0, totalCost = 0, bioSum = 0, bioGoalSum = 0;
   let bestBioDay = null;
   const loggedCals = [];
   const foodAgg = {};
@@ -307,13 +307,16 @@ function renderRecapsTab() {
     daysLogged++;
     const dt = calcDayNutrients(dk);
     const dc = calcDayCost(dk);
-    const bm = countBioGoalsMet(dt, true);
+    const bioObj = countBioGoals(dt, true, dk);
     totalCal += dt.calories || 0;
     totalPro += dt.protein || 0;
     totalCost += dc;
-    bioSum += bm;
+    bioSum += bioObj.minMet;
+    bioGoalSum += bioObj.goalMet;
     loggedCals.push({ dk, cal: dt.calories || 0 });
-    if (!bestBioDay || bm > bestBioDay.score) bestBioDay = { dk, score: bm };
+    if (!bestBioDay || bioObj.minMet > bestBioDay.score || (bioObj.minMet === bestBioDay.score && bioObj.goalMet > (bestBioDay.goal || 0))) {
+      bestBioDay = { dk, score: bioObj.minMet, goal: bioObj.goalMet };
+    }
 
     for (const e of entries) {
       const q = normalizeQty(e.qty) || 1;
@@ -356,6 +359,7 @@ function renderRecapsTab() {
   const avgCal = totalCal / daysLogged;
   const avgPro = totalPro / daysLogged;
   const avgBio = bioSum / daysLogged;
+  const avgBioGoal = bioGoalSum / daysLogged;
 
   // First-half vs Second-half calorie trend
   let calTrendTxt = '—';
@@ -379,7 +383,7 @@ function renderRecapsTab() {
     <div class="stat-tile"><div class="stat-label">Avg Protein</div><div class="stat-val num" style="color:var(--sky);">${fmtVal(avgPro, 0)}g/d</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${fmtVal(totalPro, 0)}g total</div></div>
     <div class="stat-tile"><div class="stat-label">Money Spent</div><div class="stat-val num" style="color:var(--emerald);">${fmtMoney(totalCost)}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${totalCal > 0 && totalCost > 0 ? fmtMoney((totalCost / totalCal) * 1000) + ' / 1k kcal' : 'Add prices to track'}</div></div>
     <div class="stat-tile"><div class="stat-label">Calorie Trend</div><div class="stat-val num" style="color:${calTrendColor};">${calTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">1st half vs. 2nd half</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${avgBio.toFixed(1)} / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Daily FDA goals met</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num"><span style="color:#6ee7b7;">${avgBio.toFixed(1)}</span> <span style="color:#fbbf24;">(${avgBioGoal.toFixed(1)})</span> / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Avg min (goal) met / day</div></div>
     <div class="stat-tile"><div class="stat-label">Weight Trend</div><div class="stat-val num" style="color:#fbbf24;">${wtTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${wtInPeriod.length} weigh-in${wtInPeriod.length === 1 ? '' : 's'}</div></div>
     ${(() => {
       let gCals = 0, gCalN = 0, gSteps = 0, gStepN = 0, gHrv = 0, gHrvN = 0, gRhr = 0, gRhrN = 0, gInt = 0;
@@ -450,37 +454,44 @@ function renderHeatmapTab() {
   const weeks = 12;
   const startSun = shiftDateKey(endSat, -(weeks * 7 - 1));
 
-  const calTarget = (store.state.targets.calories && store.state.targets.calories.target) ? Number(store.state.targets.calories.target) : 2500;
+  const calTarget = Number(getEffectiveTarget('calories', todayKey)?.target) || 2000;
   const proTarget = Number(getEffectiveTarget('protein').target) || 120;
 
   const dayData = {};
   const dowBuckets = Array.from({ length: 7 }, () => ({ count: 0, sum: 0 }));
   let loggedCount = 0;
   let bioSum = 0;
+  let bioGoalSum = 0;
 
   for (let i = 0; i < weeks * 7; i++) {
     const dk = shiftDateKey(startSun, i);
     const future = dk > todayKey;
     const hasLog = !future && hasDayLogs(dk);
-    let bio = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
+    let bio = 0, bioGoal = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
     if (hasLog) {
       loggedCount++;
       const dt = calcDayNutrients(dk);
       cal = dt.calories || 0;
       pro = dt.protein || 0;
       cost = calcDayCost(dk);
-      bio = countBioGoalsMet(dt, true);
+      const bioObj = countBioGoals(dt, true, dk);
+      bio = bioObj.minMet;
+      bioGoal = bioObj.goalMet;
       bioSum += bio;
+      bioGoalSum += bioGoal;
 
       if (hmMetric === 'bio') {
         val = bio;
         const pct = bio / Math.max(1, SCORED_NUTRIENTS.length);
-        cls = pct >= 0.9 ? 'lvl-4' : pct >= 0.7 ? 'lvl-3' : pct >= 0.45 ? 'lvl-2' : 'lvl-1';
+        const gPct = bioGoal / Math.max(1, SCORED_NUTRIENTS.length);
+        cls = (gPct >= 0.75 || (pct >= 0.93 && gPct >= 0.6))
+          ? 'lvl-gold'
+          : pct >= 0.85 ? 'lvl-4' : pct >= 0.65 ? 'lvl-3' : pct >= 0.4 ? 'lvl-2' : 'lvl-1';
         txt = String(bio);
       } else if (hmMetric === 'calories') {
         val = cal;
         const pct = calTarget > 0 ? cal / calTarget : 0;
-        cls = pct > 1.18 ? 'warn-hi' : pct >= 0.92 ? 'lvl-4' : pct >= 0.75 ? 'lvl-3' : pct >= 0.5 ? 'lvl-2' : 'lvl-1';
+        cls = pct > 1.18 ? 'warn-hi' : pct >= 0.95 ? 'lvl-gold' : pct >= 0.85 ? 'lvl-4' : pct >= 0.7 ? 'lvl-3' : pct >= 0.5 ? 'lvl-2' : 'lvl-1';
         txt = Math.round(pct * 100) + '%';
       } else if (hmMetric === 'protein') {
         val = pro;
@@ -496,7 +507,7 @@ function renderHeatmapTab() {
       dowBuckets[dow].count++;
       dowBuckets[dow].sum += val;
     }
-    dayData[dk] = { dk, future, hasLog, bio, cal, pro, cost, val, cls, txt };
+    dayData[dk] = { dk, future, hasLog, bio, bioGoal, cal, pro, cost, val, cls, txt };
   }
 
   // Render 12 rows (Sun -> Sat columns)
@@ -522,7 +533,7 @@ function renderHeatmapTab() {
   } else if (hmMetric === 'spend') {
     legendEl.innerHTML = '<span>$0</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span>High $</span>';
   } else {
-    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Goal Hit</span>';
+    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Min</span><span class="hm-leg-sq lvl-gold"></span><span>Goal</span>';
   }
 
   // Click handler for inspecting any day square
@@ -538,7 +549,7 @@ function renderHeatmapTab() {
     } else {
       detailBar.innerHTML = `
         <strong>${dStr}</strong>
-        <span class="num" style="color:#6ee7b7;">Bio: ${c.bio}/${SCORED_NUTRIENTS.length}</span>
+        <span class="num"><span style="color:#6ee7b7;">Bio: ${c.bio}</span> <span style="color:#fbbf24;">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}</span>
         <span class="num">Cal: ${fmtVal(c.cal, 0)} kcal</span>
         <span class="num" style="color:#7dd3fc;">Pro: ${fmtVal(c.pro, 0)}g</span>
         <span class="num" style="color:#fcd34d;">Spend: ${fmtMoney(c.cost)}</span>
@@ -568,7 +579,7 @@ function renderHeatmapTab() {
 
   document.getElementById('hmStatsGrid').innerHTML = `
     <div class="stat-tile"><div class="stat-label">Logged (12 Wks)</div><div class="stat-val num">${loggedCount} / 84d</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num" style="color:var(--emerald);">${loggedCount ? (bioSum / loggedCount).toFixed(1) : '—'} / ${SCORED_NUTRIENTS.length}</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${loggedCount ? `<span style="color:#6ee7b7;">${(bioSum / loggedCount).toFixed(1)}</span> <span style="color:#fbbf24;">(${(bioGoalSum / loggedCount).toFixed(1)})</span>` : '—'} / ${SCORED_NUTRIENTS.length}</div></div>
     <div class="stat-tile"><div class="stat-label">Strongest Day</div><div class="stat-val num" style="color:var(--sky);">${bestDow ? `${bestDow.name} (${fmtDow(bestDow.avg)})` : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">Weakest Day</div><div class="stat-val num" style="color:#fcd34d;">${worstDow ? `${worstDow.name} (${fmtDow(worstDow.avg)})` : '—'}</div></div>
   `;

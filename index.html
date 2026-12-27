@@ -378,9 +378,16 @@
           Daily Goals Score
           <span id="dailyScaleBadge" style="font-size:11px;font-weight:600;color:var(--sky);margin-left:4px;">(Scaled to Calorie Goal)</span>
         </div>
-        <span class="num" style="font-size:13px;font-weight:800;color:#6ee7b7;" id="bioScoreText">0 / 15 Daily Goals Met</span>
+        <span class="num" style="font-size:13px;font-weight:800;" id="bioScoreText">0 (0) / 15</span>
       </div>
-      <div class="bio-score-bar"><div class="bio-score-fill" id="bioScoreFill" style="width:0%;"></div></div>
+      <div class="bio-score-bar">
+        <div class="bio-score-fill bio-score-fill-min" id="bioScoreFill" style="width:0%;"></div>
+        <div class="bio-score-fill bio-score-fill-goal" id="bioScoreGoalFill" style="width:0%;"></div>
+      </div>
+      <div class="bio-score-legend">
+        <span><i class="bio-leg-dot min"></i>Min Met</span>
+        <span><i class="bio-leg-dot goal"></i>Goal Met</span>
+      </div>
     </div>
 
     <div class="xp-group-title" id="hdr-macro">Macros &amp; Label Fats/Carbs <span class="count-pill num">10</span></div>
@@ -731,7 +738,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.3</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.5</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

@@ -2,7 +2,7 @@ import { SCORED_NUTRIENTS, PROFILE_FIELDS, MEAS_FIELDS } from './constants.js';
 import {
   store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
-  getCalorieScaleFactor, countBioGoalsMet, calcStreak, calcMonthStats,
+  getCalorieScaleFactor, countBioGoals, countBioGoalsMet, calcStreak, calcMonthStats,
   calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights,
   getDayGarmin, calcGarminCalibration, syncGarminData, toast
 } from './store.js';
@@ -230,12 +230,12 @@ export function renderProfileDerived(totals) {
       : parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   document.getElementById('ovIntakeLabel').textContent = `${intakePrefix} Intake & Bio Score`;
 
-  const bioMet = countBioGoalsMet(totals, hasDayLogs(store.currentDate));
+  const bio = countBioGoals(totals, hasDayLogs(store.currentDate));
   const streak = calcStreak();
-  const curD = new Date();
+  const curD = parseDateKey(getLogicalTodayKey());
   const ms = calcMonthStats(curD.getFullYear(), curD.getMonth());
   document.getElementById('ovTodayCals').textContent = `${fmtVal(totals.calories, 0)} kcal`;
-  document.getElementById('ovBioScore').textContent = `${bioMet} / ${SCORED_NUTRIENTS.length} daily goals met`;
+  document.getElementById('ovBioScore').textContent = `${bio.minMet} (${bio.goalMet}) / ${bio.total} min (goal)`;
   document.getElementById('ovStreak').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   document.getElementById('ovMtdSpend').textContent = fmtMoney(ms.totalCost);
   document.getElementById('ovCostPer1k').textContent = ms.costPer1k > 0 ? `${fmtMoney(ms.costPer1k)} / 1,000 kcal` : 'Add container prices to track';

@@ -4,7 +4,7 @@ import {
 import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty,
   hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
-  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoalsMet,
+  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoals, countBioGoalsMet,
   evaluateStatus, toast
 } from './store.js';
 
@@ -49,17 +49,22 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
         ? '<span class="reveal-tag hit">✨ HIT!</span>'
         : '';
 
-    const isRedOver = st.cardCls === 'store.state-over';
+    const isRedOver = st.cardCls === 'state-over';
     const overAttr = isRedOver ? ` data-over-nutr="${nu.key}" role="button" tabindex="0"` : '';
     const overCls = isRedOver ? ' over-clickable' : '';
     const whyPill = isRedOver ? '<span class="over-why-pill">Why?</span>' : '';
 
     if (compact) {
       const pctLabel = st.over && (nu.isLimit || (t.max && val > t.max)) ? `>${rawPct}%` : `${rawPct}%`;
+      const compactBadge = st.goalMet
+        ? '<span class="dc-check dc-check-gold" title="Goal met">★</span>'
+        : st.minMet
+          ? '<span class="dc-check" title="Minimum met">✓</span>'
+          : '<span class="dc-dot"></span>';
       return `
         <div class="dbar-compact-row ${st.cardCls}${revCls}${overCls}"${overAttr} title="${nu.label}: ${leftText} (${st.label})${isRedOver ? ' — tap to see top culprits' : ''}">
           <div class="dc-left">
-            ${st.met ? '<span class="dc-check">✓</span>' : '<span class="dc-dot"></span>'}
+            ${compactBadge}
             <span class="dc-name">${nu.label}</span>${revTag}${whyPill}
           </div>
           <div class="dc-right num">
@@ -76,27 +81,43 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
 
     const rightText = st.over && (nu.isLimit || (t.max && val > t.max))
       ? `OVER · ${rawPct}%`
-      : `${rawPct}% ${nu.isLimit ? 'of max' : 'DV'}`;
+      : `${rawPct}% ${nu.isLimit ? 'of max' : 'goal'}`;
 
     let guidance = '';
     if (nu.isLimit && t.max !== null && t.max !== undefined) {
-      guidance = `Stay below ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
-    } else if (t.max !== null && t.max !== undefined) {
-      guidance = `Target: ${fmtVal(t.target ?? 0, nu.dec)} ${nu.unit} · Don't go above ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
+      if (t.target !== null && t.target !== undefined && t.target < t.max) {
+        guidance = `Goal: ≤${fmtVal(t.target, nu.dec)} · Max: ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
+      } else {
+        guidance = `Max: ${fmtVal(t.max, nu.dec)} ${nu.unit}`;
+      }
     } else {
-      guidance = `Target: ${fmtVal(t.target ?? 0, nu.dec)} ${nu.unit}`;
+      const parts = [];
+      if (t.min !== null && t.min !== undefined && t.min > 0) parts.push(`Min: ${fmtVal(t.min, nu.dec)}`);
+      parts.push(`Goal: ${fmtVal(t.target ?? 0, nu.dec)}`);
+      if (t.max !== null && t.max !== undefined && t.max > 0) parts.push(`Max: ${fmtVal(t.max, nu.dec)}`);
+      guidance = `${parts.join(' · ')} ${nu.unit}`;
     }
+
+    const minTickHtml = (!nu.isLimit && t.min > 0 && denom > 0 && t.min < denom)
+      ? `<div class="dbar-min-tick" style="left:${Math.min(98, Math.max(2, (t.min / denom) * 100)).toFixed(1)}%;" title="Min: ${fmtVal(t.min, nu.dec)} ${nu.unit}"></div>`
+      : '';
+    const cardBadge = st.goalMet
+      ? '<span class="xp-check xp-check-gold" title="Goal met">★</span>'
+      : st.minMet
+        ? '<span class="xp-check" title="Minimum met">✓</span>'
+        : '';
 
     return `
       <div class="dbar-card ${st.cardCls}${revCls}${overCls}"${overAttr}>
         <div class="dbar-title-row">
           <span class="dbar-title">
-            ${st.met ? '<span class="xp-check">✓</span>' : ''}
+            ${cardBadge}
             ${nu.label}${revTag}${whyPill}
           </span>
         </div>
         <div class="dbar-track ${st.trackCls}">
           <div class="dbar-fill ${st.fillCls}" style="width:${fillPct}%;"></div>
+          ${minTickHtml}
           <div class="dbar-labels num">
             <span>${fullLeft}</span>
             <span>${rightText}</span>
@@ -177,12 +198,16 @@ function openCulpritModal(nutrKey) {
 
 export function renderXpTab(totals) {
   const hasLogs = hasDayLogs(store.currentDate);
-  const bioMet = countBioGoalsMet(totals, hasLogs);
-  const totalScored = SCORED_NUTRIENTS.length;
-  const bioPct = totalScored > 0 ? Math.round((bioMet / totalScored) * 100) : 0;
-  document.getElementById('bioScoreText').textContent = `${bioMet} / ${totalScored} Daily Goals Met`;
-  document.getElementById('bioScoreFill').style.width = `${bioPct}%`;
-  document.getElementById('bioScoreCard').classList.toggle('complete', bioMet === totalScored && totalScored > 0);
+  const bio = countBioGoals(totals, hasLogs);
+  const minPct = bio.total > 0 ? Math.round((bio.minMet / bio.total) * 100) : 0;
+  const goalPct = bio.total > 0 ? Math.round((bio.goalMet / bio.total) * 100) : 0;
+  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fbbf24;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>`;
+  document.getElementById('bioScoreFill').style.width = `${minPct}%`;
+  const goalFill = document.getElementById('bioScoreGoalFill');
+  if (goalFill) goalFill.style.width = `${goalPct}%`;
+  const bioCard = document.getElementById('bioScoreCard');
+  bioCard.classList.toggle('complete', bio.minMet === bio.total && bio.total > 0);
+  bioCard.classList.toggle('complete-gold', bio.goalMet === bio.total && bio.total > 0);
   const scaleBadge = document.getElementById('dailyScaleBadge');
   if (scaleBadge) {
     const sf = getCalorieScaleFactor();

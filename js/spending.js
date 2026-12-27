@@ -1,12 +1,12 @@
 import {
-  store, saveState, parseDateKey, fmtVal, fmtMoney, esc, renderIcon,
+  store, saveState, getLogicalTodayKey, parseDateKey, fmtVal, fmtMoney, esc, renderIcon,
   calcFoodNutrients, calcFoodCost, getIngCostPerServing,
   calcMonthStats, syncSvgDimensions
 } from './store.js';
 
 /* ==================== TAB 4: SPENDING ==================== */
 function isAtCurrentMonth(y, m) {
-  const n = new Date();
+  const n = parseDateKey(getLogicalTodayKey());
   return y > n.getFullYear() || (y === n.getFullYear() && m >= n.getMonth());
 }
 

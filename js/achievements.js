@@ -2,7 +2,7 @@ import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS } from './constants.js';
 import {
   store, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey,
   hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost,
-  calcFoodNutrients, getEffectiveTarget, isGoalMet, countBioGoalsMet,
+  calcFoodNutrients, getEffectiveTarget, isMinMet, isGoalMet, countBioGoalsMet,
   calcStreak, calcAdaptiveTdee, calcNavyBodyComp, getDayGarmin, calcGarminStats,
   evaluateStatus, esc
 } from './store.js';
@@ -90,7 +90,7 @@ function buildMetrics() {
     if (bio >= SCORED_NUTRIENTS.length) bioPerfectDays++;
 
     const macroKeys = ['calories', 'protein', 'totalCarbs', 'totalFat'];
-    if (macroKeys.every(k => isGoalMet(NUTRIENT_MAP[k], totals[k] || 0, getEffectiveTarget(k), true))) {
+    if (macroKeys.every(k => isMinMet(NUTRIENT_MAP[k], totals[k] || 0, getEffectiveTarget(k, dk), true))) {
       macroTrifectaDays++;
     }
 
@@ -98,7 +98,7 @@ function buildMetrics() {
     for (const nu of NUTRIENTS) {
       const t = getEffectiveTarget(nu.key);
       const val = totals[nu.key] || 0;
-      if (isGoalMet(nu, val, t, true)) nutrientHitDays[nu.key]++;
+      if (isMinMet(nu, val, t, true)) nutrientHitDays[nu.key]++;
       const st = evaluateStatus(val, t, !!nu.isLimit, true);
       if (st.over) redCount++;
     }

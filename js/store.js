@@ -69,6 +69,7 @@ export function normalizeDay(dayObj, key) {
 export function freshState() {
   return {
     schemaVersion: 3,
+    targetsVersion: 2,
     ingredients: [],
     foods: [],
     targets: defaultTargets(),
@@ -391,11 +392,31 @@ export function getNutrientDenom(nu, t) {
   }
   return (t.target && t.target > 0) ? t.target : ((t.max && t.max > 0) ? t.max : 1);
 }
-export function isGoalMet(nu, val, t, hasLogs = true) {
+export function getLimitOptCap(t) {
+  const cap = (t.max !== null && t.max !== undefined) ? t.max : t.target;
+  if (t.target !== null && t.target !== undefined && (cap === null || cap === undefined || t.target < cap)) return t.target;
+  if (t.warn !== null && t.warn !== undefined && (cap === null || cap === undefined || t.warn < cap)) return t.warn;
+  return cap;
+}
+export function isMinMet(nu, val, t, hasLogs = true) {
   if (nu.isLimit) {
     if (!hasLogs) return false;
     const cap = (t.max !== null && t.max !== undefined) ? t.max : t.target;
     return cap !== null && cap !== undefined ? val <= cap : true;
+  }
+  const floor = (t.min !== null && t.min !== undefined && t.min > 0) ? t.min : t.target;
+  if (!floor || floor <= 0) return false;
+  const hitFloor = val >= floor;
+  const underMax = (t.max === null || t.max === undefined) || val <= t.max;
+  return hitFloor && underMax;
+}
+export function isGoalMet(nu, val, t, hasLogs = true) {
+  if (nu.isLimit) {
+    if (!hasLogs) return false;
+    const cap = (t.max !== null && t.max !== undefined) ? t.max : t.target;
+    if (cap !== null && cap !== undefined && val > cap) return false;
+    const optCap = getLimitOptCap(t);
+    return optCap !== null && optCap !== undefined ? val <= optCap : true;
   }
   const goal = t.target;
   if (!goal || goal <= 0) return false;
@@ -480,7 +501,7 @@ export function calcAutoCaloriePlan(dateKey = null) {
 
 export function calcRollingCalorieBudget(dateKey = null) {
   const dkNow = dateKey || store.currentDate || getLogicalTodayKey();
-  const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 2000, target: 2000, warn: null, max: null };
+  const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 1700, target: 2000, warn: null, max: null };
   const staticTarget = Math.max(1200, Number(calBaseObj.target) || 2000);
   const staticMin = (calBaseObj.min !== null && calBaseObj.min !== undefined && calBaseObj.min !== '') ? Number(calBaseObj.min) : null;
   const enabled = store.state?.ui?.dynamicCalories !== false;
@@ -640,17 +661,26 @@ export function calcNavyBodyComp() {
   };
 }
 
-export function countBioGoalsMet(totals, hasLogs = true) {
-  let met = 0;
+export function countBioGoals(totals, hasLogs = true, dateKey = null) {
+  let minMet = 0;
+  let goalMet = 0;
   for (const nu of SCORED_NUTRIENTS) {
-    const t = getEffectiveTarget(nu.key);
-    if (isGoalMet(nu, totals[nu.key] || 0, t, hasLogs)) met++;
+    const t = getEffectiveTarget(nu.key, dateKey);
+    const val = totals[nu.key] || 0;
+    if (isMinMet(nu, val, t, hasLogs)) minMet++;
+    if (isGoalMet(nu, val, t, hasLogs)) goalMet++;
   }
-  return met;
+  return { minMet, goalMet, total: SCORED_NUTRIENTS.length };
+}
+export function countBioGoalsMet(totals, hasLogs = true, dateKey = null) {
+  return countBioGoals(totals, hasLogs, dateKey).minMet;
 }
 export function calcStreak() {
   const todayKey = getLogicalTodayKey();
-  const targetFor = dk => Number(getEffectiveTarget('calories', dk)?.target) || 2000;
+  const targetFor = dk => {
+    const t = getEffectiveTarget('calories', dk);
+    return Number(t?.min) || Number(t?.target) || 1700;
+  };
   let streak = 0;
   let check = todayKey;
   if (calcDayNutrients(todayKey).calories < targetFor(todayKey)) check = shiftDateKey(todayKey, -1);
@@ -726,6 +756,7 @@ export function normalizeImportedData(rawObj) {
   }
   return {
     schemaVersion: 3,
+    targetsVersion: 2,
     ingredients: mergedIngredients,
     foods: Array.isArray(p.foods) ? p.foods.map(f => ({
       ...f,
@@ -733,7 +764,40 @@ export function normalizeImportedData(rawObj) {
         ? f.mealTypes.filter(t => ['breakfast', 'lunch', 'dinner', 'snack'].includes(t))
         : []
     })) : [],
-    targets: (() => { const t = { ...base.targets, ...(p.targets || {}) }; delete t.monoFat; delete t.polyFat; return t; })(),
+    targets: (() => {
+      const t = { ...base.targets, ...(p.targets || {}) };
+      delete t.monoFat; delete t.polyFat;
+      if ((Number(p.targetsVersion) || 1) < 2) {
+        const LEGACY_V1 = {
+          calories:    { min: 1700, target: 2000 },
+          protein:     { min: 50,   target: 120 },
+          totalFat:    { min: 45,   target: 78 },
+          satFat:      { min: null, target: 20 },
+          transFat:    { min: null, target: 0 },
+          cholesterol: { min: null, target: 300 },
+          totalCarbs:  { min: 130,  target: 275 },
+          fiber:       { min: 28,   target: 32 },
+          totalSugars: { min: null, target: 50 },
+          addedSugars: { min: null, target: 50 },
+          sodium:      { min: null, target: 2300 },
+          vitD:        { min: 15,   target: 20 },
+          calcium:     { min: 1000, target: 1300 },
+          iron:        { min: 8,    target: 18 },
+          potassium:   { min: 3400, target: 4700 }
+        };
+        for (const nu of NUTRIENTS) {
+          const cur = t[nu.key];
+          const leg = LEGACY_V1[nu.key];
+          if (!cur || !leg) continue;
+          const sameMin = (cur.min ?? null) === (leg.min ?? null);
+          const sameTgt = Number(cur.target) === Number(leg.target);
+          if ((sameMin && sameTgt) || (nu.key === 'sodium' && (cur.min === null || cur.min === undefined) && Number(cur.target) === 2300)) {
+            t[nu.key] = { ...base.targets[nu.key] };
+          }
+        }
+      }
+      return t;
+    })(),
     profile: { ...base.profile, ...(p.profile || {}) },
     days: normalizedDays,
     weightLogs: Array.isArray(p.weightLogs)
@@ -791,18 +855,27 @@ export function evaluateStatus(val, t, isLimit, hasLogs = true) {
   const hasWarn = (t.warn !== null && t.warn !== undefined && t.warn > 0);
   const hasMin = (t.min !== null && t.min !== undefined && t.min > 0);
   if (isLimit) {
-    if (!hasLogs) return { label: 'Not started', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, over: false };
-    if (hasMax && val > t.max) return { label: 'Over max', cardCls: 'store.state-over', fillCls: 'fill-over overfill', trackCls: 'pulse-over-red', txtCls: 'status-txt-over', met: false, over: true };
-    if (hasWarn && val >= t.warn) return { label: 'Approaching limit', cardCls: 'store.state-warn', fillCls: 'fill-warn', trackCls: '', txtCls: 'status-txt-warn', met: true, over: false };
-    return { label: 'Safely under limit', cardCls: 'store.state-optimal', fillCls: 'fill-optimal', trackCls: '', txtCls: 'status-txt-optimal', met: true, over: false };
+    if (!hasLogs) return { label: 'Not started', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, minMet: false, goalMet: false, over: false };
+    if (hasMax && val > t.max) return { label: 'Over max', cardCls: 'state-over', fillCls: 'fill-over overfill', trackCls: 'pulse-over-red', txtCls: 'status-txt-over', met: false, minMet: false, goalMet: false, over: true };
+    const optCap = getLimitOptCap(t);
+    if (optCap !== null && optCap !== undefined && val <= optCap) {
+      return { label: 'Goal met (optimal)', cardCls: 'state-gold', fillCls: 'fill-gold', trackCls: '', txtCls: 'status-txt-gold', met: true, minMet: true, goalMet: true, over: false };
+    }
+    if (hasWarn && val >= t.warn) {
+      return { label: 'Min met (near limit)', cardCls: 'state-warn', fillCls: 'fill-warn', trackCls: '', txtCls: 'status-txt-warn', met: true, minMet: true, goalMet: false, over: false };
+    }
+    return { label: 'Minimum met', cardCls: 'state-optimal', fillCls: 'fill-optimal', trackCls: '', txtCls: 'status-txt-optimal', met: true, minMet: true, goalMet: false, over: false };
   }
-  if (hasMax && val > t.max) return { label: 'Over max', cardCls: 'store.state-over', fillCls: 'fill-over overfill', trackCls: 'pulse-over-red', txtCls: 'status-txt-over', met: false, over: true };
-  if (hasWarn && val >= t.warn) return { label: 'Approaching limit', cardCls: 'store.state-warn', fillCls: 'fill-warn overfill', trackCls: '', txtCls: 'status-txt-warn', met: true, over: true };
-  if (t.target && val > t.target) return { label: 'Optimal (surplus)', cardCls: 'store.state-optimal', fillCls: 'fill-optimal overfill', trackCls: 'pulse-over-green', txtCls: 'status-txt-optimal', met: true, over: true };
-  if (t.target && val >= t.target) return { label: 'Optimal', cardCls: 'store.state-optimal', fillCls: 'fill-optimal', trackCls: '', txtCls: 'status-txt-optimal', met: true, over: false };
-  if (hasMin && val >= t.min) return { label: 'Minimum reached', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: 'status-txt-optimal', met: false, over: false };
-  if (val === 0) return { label: 'Not started', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, over: false };
-  return { label: 'In progress', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, over: false };
+  if (hasMax && val > t.max) return { label: 'Over max', cardCls: 'state-over', fillCls: 'fill-over overfill', trackCls: 'pulse-over-red', txtCls: 'status-txt-over', met: false, minMet: false, goalMet: false, over: true };
+  if (hasWarn && val >= t.warn) {
+    const hitGoal = !!(t.target && val >= t.target);
+    return { label: hitGoal ? 'Goal met (near max)' : 'Approaching limit', cardCls: 'state-warn', fillCls: 'fill-warn overfill', trackCls: '', txtCls: 'status-txt-warn', met: true, minMet: true, goalMet: hitGoal, over: true };
+  }
+  if (t.target && val > t.target) return { label: 'Goal met (surplus)', cardCls: 'state-gold', fillCls: 'fill-gold overfill', trackCls: 'pulse-over-gold', txtCls: 'status-txt-gold', met: true, minMet: true, goalMet: true, over: true };
+  if (t.target && val >= t.target) return { label: 'Goal met', cardCls: 'state-gold', fillCls: 'fill-gold', trackCls: '', txtCls: 'status-txt-gold', met: true, minMet: true, goalMet: true, over: false };
+  if (hasMin && val >= t.min) return { label: 'Minimum met', cardCls: 'state-optimal', fillCls: 'fill-optimal', trackCls: '', txtCls: 'status-txt-optimal', met: true, minMet: true, goalMet: false, over: false };
+  if (val === 0) return { label: 'Not started', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, minMet: false, goalMet: false, over: false };
+  return { label: 'In progress', cardCls: '', fillCls: 'fill-progress', trackCls: '', txtCls: '', met: false, minMet: false, goalMet: false, over: false };
 }
 
 export function getTrackedWeights() {
@@ -1254,6 +1327,9 @@ export async function restoreCloudBackup() {
   if (res.savedAt) nextState.settings.cloudLastBackup = res.savedAt;
   store.state = nextState;
   store.currentDate = getLogicalTodayKey();
+  const logicalNow = parseDateKey(store.currentDate);
+  store.spendYear = logicalNow.getFullYear();
+  store.spendMonth = logicalNow.getMonth();
   saveState();
   store.render(true);
   return { user: res.user || user, savedAt: res.savedAt || null, appVersion: res.appVersion || null };

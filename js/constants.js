@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.3';
+export const APP_VERSION = '0.9.5';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';
@@ -9,23 +9,25 @@ export const VOL_TO_ML   = { ml: 1, tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.573
 
 export const NUTRIENTS = [
   // Macros & Label Fats/Carbs (10) — all 15 FDA mandatory label nutrients
-  { key:'calories',     label:'Calories',            unit:'kcal', group:'macro', dec:0, min:2000, target:2500, warn:null, max:null, scored:true },
-  { key:'protein',      label:'Protein',             unit:'g',    group:'macro', dec:1, min:50,   target:120,  warn:null, max:null, scored:true },
-  { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro', dec:1, min:45,   target:78,   warn:null, max:null, scored:true },
-  { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro', dec:1, min:null, target:20,   warn:16,   max:20,   isLimit:true, scored:true },
-  { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro', dec:1, min:null, target:0,    warn:1,    max:2,    isLimit:true, scored:true },
-  { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro', dec:0, min:null, target:300,  warn:240,  max:300,  isLimit:true, scored:true },
-  { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro', dec:1, min:130,  target:275,  warn:null, max:null, scored:true },
-  { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro', dec:1, min:28,   target:32,   warn:null, max:null, scored:true },
+  // Researched v0.9.5 defaults (NASEM/IOM DRIs, FDA 2020 DVs, AHA optimal caps; 2,000 kcal base)
+  { key:'calories',     label:'Calories',            unit:'kcal', group:'macro', dec:0, min:1700, target:2000, warn:null, max:null, scored:true },
+  { key:'protein',      label:'Protein',             unit:'g',    group:'macro', dec:1, min:60,   target:120,  warn:null, max:null, scored:true },
+  { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro', dec:1, min:45,   target:65,   warn:null, max:null, scored:true },
+  { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro', dec:1, min:null, target:16,   warn:16,   max:20,   isLimit:true, scored:true },
+  { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro', dec:1, min:null, target:0,    warn:0.5,  max:2,    isLimit:true, scored:true },
+  { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro', dec:0, min:null, target:200,  warn:240,  max:300,  isLimit:true, scored:true },
+  { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro', dec:1, min:130,  target:250,  warn:null, max:null, scored:true },
+  { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro', dec:1, min:20,   target:28,   warn:null, max:null, scored:true },
   { key:'totalSugars',  label:'Total Sugars',        unit:'g',    group:'macro', dec:1, min:null, target:50,   warn:75,   max:100,  isLimit:true, scored:true },
-  { key:'addedSugars',  label:'Added Sugars',        unit:'g',    group:'macro', dec:1, min:null, target:50,   warn:38,   max:50,   isLimit:true, scored:true },
+  { key:'addedSugars',  label:'Added Sugars',        unit:'g',    group:'macro', dec:1, min:null, target:25,   warn:36,   max:50,   isLimit:true, scored:true },
 
   // FDA Mandatory Label Vitamins & Minerals (5)
-  { key:'sodium',       label:'Sodium',              unit:'mg',   group:'micro', dec:0, min:null, target:2300, warn:2000, max:2300, isLimit:true, scored:true },
-  { key:'vitD',         label:'Vitamin D',           unit:'mcg',  group:'micro', dec:1, min:15,   target:20,   warn:75,   max:100,  scored:true },
-  { key:'calcium',      label:'Calcium',             unit:'mg',   group:'micro', dec:0, min:1000, target:1300, warn:2000, max:2500, scored:true },
-  { key:'iron',         label:'Iron',                unit:'mg',   group:'micro', dec:1, min:8,    target:18,   warn:35,   max:45,   scored:true },
-  { key:'potassium',    label:'Potassium',           unit:'mg',   group:'micro', dec:0, min:3400, target:4700, warn:null, max:null, scored:true }
+  // Sodium is an essential electrolyte: min 1,000mg floor, 1,500mg NASEM AI goal, 2,000mg warn, 2,300mg CDRR max
+  { key:'sodium',       label:'Sodium',              unit:'mg',   group:'micro', dec:0, min:1000, target:1500, warn:2000, max:2300, scored:true },
+  { key:'vitD',         label:'Vitamin D',           unit:'mcg',  group:'micro', dec:1, min:10,   target:15,   warn:75,   max:100,  scored:true },
+  { key:'calcium',      label:'Calcium',             unit:'mg',   group:'micro', dec:0, min:800,  target:1000, warn:2000, max:2500, scored:true },
+  { key:'iron',         label:'Iron',                unit:'mg',   group:'micro', dec:1, min:6,    target:8,    warn:35,   max:45,   scored:true },
+  { key:'potassium',    label:'Potassium',           unit:'mg',   group:'micro', dec:0, min:2600, target:3400, warn:null, max:null, scored:true }
 ];
 
 export const NUTRIENT_MAP = Object.fromEntries(NUTRIENTS.map(n => [n.key, n]));
@@ -48,7 +50,7 @@ export const ACHIEVEMENTS = [
   { id:'vitd-days',   icon:'☀️', name:'Sun Chaser',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Vitamin D goal on ${g} ${g===1?'day':'days'}`,               progress: ctx => ctx.daysHit('vitD') },
   { id:'calc-days',   icon:'🦴', name:'Bone Builder',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Calcium goal on ${g} ${g===1?'day':'days'}`,                 progress: ctx => ctx.daysHit('calcium') },
   { id:'iron-days',   icon:'🩸', name:'Iron Will',         tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Iron goal on ${g} ${g===1?'day':'days'}`,                    progress: ctx => ctx.daysHit('iron') },
-  { id:'salt-ninja',  icon:'🧂', name:'Salt Ninja',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Stay under Sodium limit on ${g} logged ${g===1?'day':'days'}`,   progress: ctx => ctx.daysHit('sodium') },
+  { id:'salt-ninja',  icon:'🧂', name:'Salt Ninja',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Sodium target zone on ${g} logged ${g===1?'day':'days'}`,    progress: ctx => ctx.daysHit('sodium') },
   { id:'sugar-dodge', icon:'🛡️', name:'Sugar Dodger',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Stay under Added Sugars on ${g} logged ${g===1?'day':'days'}`,   progress: ctx => ctx.daysHit('addedSugars') },
   { id:'frugal-fuel', icon:'💸', name:'Frugal Fuel',       tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `1,500+ kcal under $15 on ${g} ${g===1?'day':'days'}`,            progress: ctx => ctx.daysFrugal },
   { id:'weigh-ins',   icon:'⚖️', name:'Scale Tracker',     tiers:DAY_TIERS, step:50,  unit:'',   desc: g => `Log ${g} ${g===1?'weigh-in':'weigh-ins'} on Profile`,             progress: ctx => ctx.weighInCount },

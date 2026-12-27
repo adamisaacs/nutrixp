@@ -282,28 +282,27 @@ function getMealFilter() {
 function getRecommendedFoods(entries, mealFilter = 'all') {
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
-  const bioMet = countBioGoalsMet(totals, hasLogs);
   const calTarget = (store.state.targets.calories && store.state.targets.calories.target)
-    ? Number(store.state.targets.calories.target) : 2500;
+    ? Number(store.state.targets.calories.target) : 2000;
 
   // Exclude any saved food already eaten today
   const eatenFoodIds = new Set(entries.map(e => e.foodId).filter(Boolean));
 
-  // Collect unmet scored target nutrients
+  // Collect scored target nutrients not yet at full goal (prioritizing below-minimum)
   const unmet = [];
   for (const nu of SCORED_NUTRIENTS) {
     if (nu.isLimit) continue;
     const t = getEffectiveTarget(nu.key);
     const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
-    if (!st.met && t.target > 0) {
-      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target });
+    if (!st.goalMet && t.target > 0) {
+      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target, belowMin: !st.minMet });
     }
   }
 
   if (store.state.foods.length === 0) {
     return { picks: [], reason: 'no-foods' };
   }
-  if (bioMet >= SCORED_NUTRIENTS.length || unmet.length === 0) {
+  if (unmet.length === 0) {
     return { picks: [], reason: 'goals-met' };
   }
 

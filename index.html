@@ -722,47 +722,80 @@
 
   <!-- TAB 6: SETTINGS -->
   <section class="tab-panel" id="tab-settings" role="tabpanel">
-    <div class="ach-card settings-card" >
+    <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.7.2</span></div>
-        <span class="count-pill num" id="garminSyncStatusPill">Garmin not configured</span>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.8.0</span></div>
+        <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
-      <div class="settings-subhead">⌚ Garmin Watch Sync (Cloudflare Worker)</div>
+      <div class="settings-subhead">☁️ Cloud Backup &amp; Garmin Sync (Cloudflare)</div>
       <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
-        Pulls passive Steps, Total/Active Calories, Overnight HRV, Resting HR &amp; Intensity Minutes on demand. Your PIN is stored locally on this device only (excluded from JSON backups).
+        Enter your username &amp; Sync PIN on any device to restore your entire NutriXP library, logs, pantry, and Garmin history—or save a fresh cloud snapshot. Your PIN stays on this device only.
       </div>
       <div class="settings-garmin-grid">
-        <div class="field" style="grid-column:1 / -1;">
-          <label for="garminWorkerUrlInput">Cloudflare Worker URL</label>
-          <input id="garminWorkerUrlInput" type="url" placeholder="https://nutrixp-garmin-sync.your-subdomain.workers.dev" />
+        <div class="field">
+          <label for="cloudUserInput">Username</label>
+          <input id="cloudUserInput" type="text" placeholder="adamisaacs" autocomplete="username" autocapitalize="none" spellcheck="false" />
         </div>
         <div class="field">
           <label for="garminPinInput">Sync PIN</label>
           <input id="garminPinInput" type="password" placeholder="Your SYNC_PIN" autocomplete="off" />
         </div>
+        <div class="field" style="grid-column:1 / -1;">
+          <label for="garminWorkerUrlInput">Cloudflare Worker URL</label>
+          <input id="garminWorkerUrlInput" type="url" placeholder="https://nutrixp-garmin-sync.adamisaacs.workers.dev" />
+        </div>
         <div class="field">
-          <label for="garminSyncDaysSelect">Sync Window</label>
+          <label for="garminSyncDaysSelect">Garmin Sync Window</label>
           <select id="garminSyncDaysSelect">
             <option value="14">Last 14 days</option>
             <option value="30">Last 30 days</option>
             <option value="60">Last 60 days (backfill)</option>
           </select>
         </div>
+        <div class="field" style="justify-content:flex-end;">
+          <label>Garmin Status</label>
+          <span class="count-pill num" id="garminSyncStatusPill" style="height:38px;display:inline-flex;align-items:center;justify-content:center;">Ready to sync</span>
+        </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        <button type="button" class="btn" id="saveGarminSettingsBtn">Save Worker Settings</button>
-        <button type="button" class="btn btn-primary" id="syncGarminNowBtn">⌚ Sync Garmin Now</button>
+        <button type="button" class="btn btn-primary" id="cloudSaveBackupBtn">☁️ Save Cloud Backup</button>
+        <button type="button" class="btn" id="cloudRestoreBackupBtn" style="border-color:rgba(56,189,248,0.45);color:#7dd3fc;">⬇️ Restore from Cloud</button>
+        <button type="button" class="btn" id="syncGarminNowBtn">⌚ Sync Garmin Now</button>
+        <button type="button" class="btn" id="saveGarminSettingsBtn">Save Settings</button>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="section-head" style="margin-bottom:6px;">
+        <div class="settings-subhead" style="margin:0;">🌙 Late-Night Day Cutoff</div>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
+        Meals logged after midnight but before this hour count toward the day you stayed up for instead of starting a new calendar day.
+      </div>
+      <div class="settings-garmin-grid">
+        <div class="field" style="grid-column:1 / -1;">
+          <label for="dayCutoffHourSelect">New Day Starts At</label>
+          <select id="dayCutoffHourSelect">
+            <option value="0">12:00 AM (Midnight — standard calendar day)</option>
+            <option value="1">1:00 AM</option>
+            <option value="2">2:00 AM</option>
+            <option value="3">3:00 AM</option>
+            <option value="4" selected>4:00 AM (Default — best for night owls)</option>
+            <option value="5">5:00 AM</option>
+            <option value="6">6:00 AM</option>
+          </select>
+        </div>
       </div>
 
       <div class="settings-divider"></div>
 
       <div class="section-head" style="margin-bottom:8px;">
-        <div class="settings-subhead" style="margin:0;">Backup &amp; Restore Data (JSON)</div>
+        <div class="settings-subhead" style="margin:0;">Local Backup &amp; Restore (JSON)</div>
         <span class="count-pill num" id="backupStatsPill">0 ing · 0 foods</span>
       </div>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
-        Move saved ingredients, foods, logs, Garmin watch history, targets, and profile between sessions or keep a permanent backup file.
+        Export or restore a local JSON snapshot of your ingredients, foods, logs, Garmin watch history, targets, and profile.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <button type="button" class="btn btn-primary" id="exportJsonBtn">Export JSON File</button>

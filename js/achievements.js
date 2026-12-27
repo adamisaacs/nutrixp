@@ -1,6 +1,6 @@
 import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS } from './constants.js';
 import {
-  store, toDateKey, parseDateKey, shiftDateKey,
+  store, getLogicalTodayKey, parseDateKey, shiftDateKey,
   hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost,
   calcFoodNutrients, getEffectiveTarget, isGoalMet, countBioGoalsMet,
   calcStreak, calcAdaptiveTdee, calcNavyBodyComp, getDayGarmin, calcGarminStats,
@@ -47,7 +47,7 @@ function bindAchFilter() {
 }
 
 function buildMetrics() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const allDayKeys = Object.keys(store.state.days || {}).sort();
   const loggedKeys = allDayKeys.filter(dk => hasDayLogs(dk));
   const loggedDays = loggedKeys.length;

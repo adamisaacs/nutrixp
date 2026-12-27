@@ -1,6 +1,6 @@
 import { SCORED_NUTRIENTS, PROFILE_FIELDS, MEAS_FIELDS } from './constants.js';
 import {
-  store, saveState, toDateKey, parseDateKey, shiftDateKey,
+  store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
   getCalorieScaleFactor, countBioGoalsMet, calcStreak, calcMonthStats,
   calcMifflin, calcAdaptiveTdee, getTrackedWeights,
@@ -36,7 +36,7 @@ function renderProfileGarminCard() {
   }
   card.classList.remove('hidden');
 
-  const isToday = store.currentDate === toDateKey(new Date());
+  const isToday = store.currentDate === getLogicalTodayKey();
   const dateLbl = isToday ? 'Today' : parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   if (!g) {
@@ -197,7 +197,7 @@ export function renderProfileDerived(totals) {
   document.getElementById('wtProgressFill').style.width = `${wtPct}%`;
 
   // Date-aware overview cards
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const yestKey = shiftDateKey(todayKey, -1);
   const intakePrefix = store.currentDate === todayKey
     ? "Today's"

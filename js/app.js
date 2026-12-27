@@ -1,5 +1,5 @@
 import {
-  store, toDateKey, shiftDateKey, fmtDateLabel, fmtVal,
+  store, getLogicalTodayKey, shiftDateKey, fmtDateLabel, fmtVal,
   calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm, syncGarminData, toast
 } from './store.js';
 import { syncProfileInputs, renderProfileDerived } from './profile.js';
@@ -18,7 +18,7 @@ import { syncSettingsInputs, renderSettingsStatus } from './settings.js';
 import { renderPantryTab, updatePantryTabBadge } from './pantry.js';
 
 function render(syncInputs = false) {
-  const today = toDateKey(new Date());
+  const today = getLogicalTodayKey();
   document.getElementById('dateLabelBtn').textContent = fmtDateLabel(store.currentDate);
   document.getElementById('nextDayBtn').disabled = store.currentDate >= today;
 
@@ -216,14 +216,14 @@ document.getElementById('prevDayBtn').addEventListener('click', () => {
   render(false);
 });
 document.getElementById('nextDayBtn').addEventListener('click', () => {
-  if (store.currentDate < toDateKey(new Date())) {
+  if (store.currentDate < getLogicalTodayKey()) {
     store.currentDate = shiftDateKey(store.currentDate, 1);
     updateDailyTabFlair();
     render(false);
   }
 });
 document.getElementById('dateLabelBtn').addEventListener('click', () => {
-  store.currentDate = toDateKey(new Date());
+  store.currentDate = getLogicalTodayKey();
   updateDailyTabFlair();
   render(false);
 });

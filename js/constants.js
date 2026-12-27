@@ -1,5 +1,7 @@
-export const APP_VERSION = '0.7.2';
+export const APP_VERSION = '0.8.0';
 export const STORAGE_KEY = 'nutrixp_v3_state';
+export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
+export const DEFAULT_CLOUD_USER = 'adamisaacs';
 
 export const ALL_UNITS = ['g', 'oz', 'lb', 'ml', 'fl oz', 'tsp', 'tbsp', 'cup', 'scoop', 'slice', 'piece', 'serving'];
 export const WEIGHT_TO_G = { g: 1, oz: 28.349523, lb: 453.59237 };

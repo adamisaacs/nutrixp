@@ -2,7 +2,7 @@ import {
   ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS
 } from './constants.js';
 import {
-  store, saveState, ensureDay, toDateKey, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
+  store, saveState, ensureDay, toDateKey, getLogicalTodayKey, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
   uid, fmtVal, fmtMoney, esc, normalizeQty, emptyNutrients,
   defaultUnitsPerServing, getIngredient, getIngCostPerServing,
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
@@ -316,7 +316,7 @@ export function renderFoodsTab() {
   document.getElementById('todayLogBody').classList.toggle('hidden', !logOpen);
 
   if (entries.length > 0) {
-    const todayKey = toDateKey(new Date());
+    const todayKey = getLogicalTodayKey();
     const logLabel = store.currentDate === todayKey
       ? "Today's Log"
       : store.currentDate === shiftDateKey(todayKey, -1)

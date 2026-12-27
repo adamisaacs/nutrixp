@@ -1,7 +1,7 @@
 import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, MEAS_FIELDS } from './constants.js';
 import { renderAnalysisTab } from './analysis.js';
 import {
-  store, saveState, toDateKey, parseDateKey, shiftDateKey, fmtDateLabel,
+  store, saveState, toDateKey, getLogicalTodayKey, parseDateKey, shiftDateKey, fmtDateLabel,
   fmtTime12, fmtVal, fmtMoney, esc, normalizeQty, hasDayLogs, getDayEntries,
   calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
   getNutrientDenom, getEffectiveTarget, countBioGoalsMet, computeWeightEwmaSeries,
@@ -443,7 +443,7 @@ function renderHeatmapTab() {
     btn.classList.toggle('active', btn.dataset.hmMetric === hmMetric);
   });
 
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const todayObj = parseDateKey(todayKey);
   const dowToday = todayObj.getDay(); // 0=Sun..6=Sat
   const endSat = shiftDateKey(todayKey, 6 - dowToday);

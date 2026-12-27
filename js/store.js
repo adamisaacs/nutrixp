@@ -1,5 +1,6 @@
 import {
-  STORAGE_KEY, ALL_UNITS, WEIGHT_TO_G, VOL_TO_ML,
+  APP_VERSION, STORAGE_KEY, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER,
+  ALL_UNITS, WEIGHT_TO_G, VOL_TO_ML,
   NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
 } from './constants.js';
 
@@ -38,7 +39,14 @@ export function defaultProfile() {
   return { heightFt: '', heightIn: '', age: '', sex: 'male', currentWeight: '', startWeight: '', goalWeight: '', activity: '1.55', pace: '500' };
 }
 export function defaultSettings() {
-  return { garminWorkerUrl: '', garminSyncDays: 14, garminLastSync: null };
+  return {
+    garminWorkerUrl: DEFAULT_WORKER_URL,
+    garminSyncDays: 14,
+    garminLastSync: null,
+    cloudUser: DEFAULT_CLOUD_USER,
+    cloudLastBackup: null,
+    dayCutoffHour: 4
+  };
 }
 export function getGarminPin() {
   try { return window.localStorage.getItem(GARMIN_PIN_KEY) || ''; } catch (_) { return ''; }
@@ -100,6 +108,15 @@ export function ensureDay(key) {
 export function toDateKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+export function getDayCutoffHour() {
+  const h = Number(store.state?.settings?.dayCutoffHour);
+  return Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
+}
+export function getLogicalTodayKey(now = new Date()) {
+  const cutoff = getDayCutoffHour();
+  const d = new Date(now.getTime() - cutoff * 3600000);
+  return toDateKey(d);
+}
 export function parseDateKey(k) {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -120,7 +137,7 @@ export function fmtTime12(hhmm) {
   return `${h % 12 || 12}:${mS} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 export function fmtDateLabel(k) {
-  const today = toDateKey(new Date());
+  const today = getLogicalTodayKey();
   const yest = shiftDateKey(today, -1);
   const short = parseDateKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   if (k === today) return `Today · ${short}`;
@@ -262,7 +279,7 @@ export function isGoalMet(nu, val, t, hasLogs = true) {
   return hitGoal && underMax;
 }
 export function calcRollingCalorieBudget(dateKey = null) {
-  const dkNow = dateKey || store.currentDate || toDateKey(new Date());
+  const dkNow = dateKey || store.currentDate || getLogicalTodayKey();
   const calBaseObj = (store.state?.targets && store.state.targets.calories) || { min: 2000, target: 2500, warn: null, max: null };
   const baseTarget = Math.max(1200, Number(calBaseObj.target) || 2000);
   const baseMin = (calBaseObj.min !== null && calBaseObj.min !== undefined && calBaseObj.min !== '') ? Number(calBaseObj.min) : null;
@@ -429,7 +446,7 @@ export function countBioGoalsMet(totals, hasLogs = true) {
   return met;
 }
 export function calcStreak() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const target = Number(store.state.targets.calories?.target) || 2500;
   let streak = 0;
   let check = todayKey;
@@ -543,7 +560,14 @@ export function normalizeImportedData(rawObj) {
             addedAt: x.addedAt || new Date().toISOString()
           }))
       : [],
-    settings: { ...base.settings, ...(p.settings || {}) },
+    settings: (() => {
+      const s = { ...base.settings, ...(p.settings || {}) };
+      s.garminWorkerUrl = String(s.garminWorkerUrl || '').trim().replace(/\/+$/, '') || DEFAULT_WORKER_URL;
+      s.cloudUser = String(s.cloudUser || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || DEFAULT_CLOUD_USER;
+      const h = Number(s.dayCutoffHour);
+      s.dayCutoffHour = Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
+      return s;
+    })(),
     ui: { ...base.ui, ...(p.ui || {}) }
   };
 }
@@ -840,7 +864,7 @@ export function getDayGarmin(dateKey) {
 }
 
 export function getGarminDayList(maxDays = 60, includeToday = true) {
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const out = [];
   for (let i = maxDays - 1; i >= 0; i--) {
     const dk = shiftDateKey(todayKey, -i);
@@ -869,7 +893,7 @@ export function calcGarminCalibration() {
 }
 
 export function calcGarminStats() {
-  const todayKey = toDateKey(new Date());
+  const todayKey = getLogicalTodayKey();
   const past30 = getGarminDayList(30, false);
   const past7 = getGarminDayList(7, false);
   const all30 = getGarminDayList(30, true);
@@ -951,7 +975,7 @@ export function calcGarminStats() {
 }
 
 export async function syncGarminData(daysOverride = null) {
-  const url = String(store.state?.settings?.garminWorkerUrl || '').trim().replace(/\/+$/, '');
+  const url = String(store.state?.settings?.garminWorkerUrl || DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
   const pin = getGarminPin();
   if (!url) throw new Error('Enter your Cloudflare Worker URL in Profile → Settings first.');
   if (!pin) throw new Error('Enter your Sync PIN in Profile → Settings first.');
@@ -981,9 +1005,70 @@ export async function syncGarminData(daysOverride = null) {
   return { merged, syncedAt: store.state.settings.garminLastSync };
 }
 
+export async function saveCloudBackup() {
+  const url = String(store.state?.settings?.garminWorkerUrl || DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
+  const user = String(store.state?.settings?.cloudUser || DEFAULT_CLOUD_USER).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const pin = getGarminPin();
+  if (!url) throw new Error('Enter your Cloudflare Worker URL in Settings first.');
+  if (!user) throw new Error('Enter a Backup Username in Settings first.');
+  if (!pin) throw new Error('Enter your Sync PIN in Settings first.');
+
+  const resp = await fetch(`${url}/backup?user=${encodeURIComponent(user)}`, {
+    method: 'POST',
+    headers: {
+      'X-Sync-Pin': pin,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      appVersion: APP_VERSION,
+      data: store.state
+    })
+  });
+  let res = null;
+  try { res = await resp.json(); } catch (_) {}
+  if (!resp.ok || !res || res.error) {
+    throw new Error((res && res.error) || `Cloud backup failed (HTTP ${resp.status})`);
+  }
+  if (!store.state.settings) store.state.settings = defaultSettings();
+  store.state.settings.cloudUser = user;
+  store.state.settings.garminWorkerUrl = url;
+  store.state.settings.cloudLastBackup = res.savedAt || new Date().toISOString();
+  saveState();
+  return { user: res.user || user, savedAt: store.state.settings.cloudLastBackup, bytes: res.bytes || 0 };
+}
+
+export async function restoreCloudBackup() {
+  const url = String(store.state?.settings?.garminWorkerUrl || DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
+  const user = String(store.state?.settings?.cloudUser || DEFAULT_CLOUD_USER).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const pin = getGarminPin();
+  if (!url) throw new Error('Enter your Cloudflare Worker URL in Settings first.');
+  if (!user) throw new Error('Enter a Backup Username in Settings first.');
+  if (!pin) throw new Error('Enter your Sync PIN in Settings first.');
+
+  const resp = await fetch(`${url}/backup?user=${encodeURIComponent(user)}`, {
+    method: 'GET',
+    headers: { 'X-Sync-Pin': pin }
+  });
+  let res = null;
+  try { res = await resp.json(); } catch (_) {}
+  if (!resp.ok || !res || res.error) {
+    throw new Error((res && res.error) || `Cloud restore failed (HTTP ${resp.status})`);
+  }
+  const incoming = (res.data && typeof res.data === 'object') ? res.data : res;
+  const nextState = normalizeImportedData(incoming);
+  nextState.settings.cloudUser = user;
+  nextState.settings.garminWorkerUrl = url;
+  if (res.savedAt) nextState.settings.cloudLastBackup = res.savedAt;
+  store.state = nextState;
+  store.currentDate = getLogicalTodayKey();
+  saveState();
+  store.render(true);
+  return { user: res.user || user, savedAt: res.savedAt || null, appVersion: res.appVersion || null };
+}
+
 // Initialize persisted state and currentDate
 store.state = loadState();
-store.currentDate = toDateKey(new Date());
+store.currentDate = getLogicalTodayKey();
 
 
 // ==================== PANTRY & SHOPPING LIST ENGINE (v0.6.0) ====================

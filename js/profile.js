@@ -1,6 +1,6 @@
 import { SCORED_NUTRIENTS, PROFILE_FIELDS, MEAS_FIELDS } from './constants.js';
 import {
-  store, saveState, toDateKey, parseDateKey,
+  store, saveState, toDateKey, parseDateKey, shiftDateKey,
   fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
   getCalorieScaleFactor, countBioGoalsMet, calcStreak, calcMonthStats,
   calcMifflin, calcAdaptiveTdee, getTrackedWeights,

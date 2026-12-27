@@ -52,7 +52,7 @@ function render(syncInputs = false) {
 store.render = render;
 
 // 7-Tab switching + < > side arrows + horizontal swipe
-const TAB_ORDER = ['profile', 'foods', 'pantry', 'xp', 'trends', 'spending', 'achievements', 'settings'];
+const TAB_ORDER = ['profile', 'foods', 'xp', 'pantry', 'trends', 'spending', 'achievements', 'settings'];
 
 function updateTabArrows() {
   const idx = TAB_ORDER.indexOf(store.activeTab);

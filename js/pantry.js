@@ -6,6 +6,33 @@ import {
 
 let pantryFilter = 'all'; // 'all' | 'low'
 
+// Kitchen fraction ladder per whole unit: 0, .25, .33, .50, .67, .75
+const FRAC_STOPS = [0, 0.25, 0.33, 0.5, 0.67, 0.75];
+
+export function stepPantryFraction(current, dir) {
+  const cur = Math.max(0, Math.round((Number(current) || 0) * 100) / 100);
+  const eps = 0.005;
+  const base = Math.floor(cur);
+  if (dir > 0) {
+    for (let b = base; b <= base + 1; b++) {
+      for (const s of FRAC_STOPS) {
+        const cand = Math.round((b + s) * 100) / 100;
+        if (cand > cur + eps) return cand;
+      }
+    }
+    return Math.round((base + 1) * 100) / 100;
+  } else {
+    if (cur <= eps) return 0;
+    for (let b = base; b >= Math.max(0, base - 1); b--) {
+      for (let i = FRAC_STOPS.length - 1; i >= 0; i--) {
+        const cand = Math.round((b + FRAC_STOPS[i]) * 100) / 100;
+        if (cand < cur - eps) return Math.max(0, cand);
+      }
+    }
+    return 0;
+  }
+}
+
 document.querySelectorAll('[data-pantry-subtab]').forEach(btn => {
   btn.addEventListener('click', () => {
     store.pantrySubTab = btn.dataset.pantrySubtab === 'shop' ? 'shop' : 'stock';
@@ -41,7 +68,7 @@ if (addCustomShopForm) {
     const priceEl = document.getElementById('customShopPrice');
     const name = (nameEl?.value || '').trim();
     if (!name) return;
-    const containers = Math.max(1, Math.round(Number(qtyEl?.value) || 1));
+    const containers = Math.max(0.25, Math.round((Number(qtyEl?.value) || 1) * 100) / 100);
     const rawPrice = priceEl?.value !== '' ? Number(priceEl.value) : null;
     const estPrice = (rawPrice !== null && Number.isFinite(rawPrice) && rawPrice >= 0)
       ? Math.round(rawPrice * 100) / 100
@@ -92,7 +119,7 @@ function addIngToShoppingList(ingId) {
 function calcShoppingTripTotal() {
   let total = 0;
   for (const item of getShoppingList()) {
-    const qty = Math.max(1, Number(item.containers) || 1);
+    const qty = Math.max(0.25, Math.round((Number(item.containers) || 1) * 100) / 100);
     if (item.type === 'ing') {
       const ing = getIngredient(item.ingId);
       const price = ing && Number.isFinite(Number(ing.containerCost)) ? Number(ing.containerCost) : 0;
@@ -181,16 +208,25 @@ function renderPantryStock() {
   }
 
   listEl.innerHTML = items.map(ing => {
-    const srv = Number(ing.pantryServings) || 0;
+    const srv = Math.max(0, Math.round((Number(ing.pantryServings) || 0) * 100) / 100);
     const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
     const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 0;
+    const halfSpc = spc > 1 ? Math.round((spc / 2) * 100) / 100 : 0;
     const conts = spc > 0 ? (srv / spc) : null;
     const isOut = srv <= 0;
     const isLow = srv <= thresh;
     const onList = isIngOnShoppingList(ing.id);
     const statusCls = isOut ? 'pantry-out' : (isLow ? 'pantry-low' : 'pantry-ok');
-    const contMeta = conts !== null ? ` · ${fmtVal(conts, 1)} cont` : '';
+    const contMeta = conts !== null ? ` · ${conts.toFixed(2)} cont` : '';
     const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv`;
+
+    const quickRow = spc > 1 ? `
+        <div class="pantry-quick-row">
+          <button type="button" class="pantry-quick-btn neg" data-pantry-delta="-${spc}" data-ing-id="${ing.id}" title="Remove 1 full container">−${fmtVal(spc, 1)}srv</button>
+          <button type="button" class="pantry-quick-btn neg" data-pantry-delta="-${halfSpc}" data-ing-id="${ing.id}" title="Remove half container">−${fmtVal(halfSpc, 1)}srv</button>
+          <button type="button" class="pantry-quick-btn pos" data-pantry-delta="${halfSpc}" data-ing-id="${ing.id}" title="Add half container">+${fmtVal(halfSpc, 1)}srv</button>
+          <button type="button" class="pantry-quick-btn pos" data-pantry-delta="${spc}" data-ing-id="${ing.id}" title="Add 1 full container">+${fmtVal(spc, 1)}srv</button>
+        </div>` : '';
 
     return `
       <div class="pantry-card ${statusCls}">
@@ -201,21 +237,21 @@ function renderPantryStock() {
           </div>
           <div class="pantry-controls">
             <div class="pantry-stepper">
-              <button type="button" class="pantry-step-btn" data-pantry-step="-1" data-ing-id="${ing.id}" title="Remove 1 serving">−</button>
-              <input class="pantry-srv-input num" type="number" step="0.5" min="0" value="${fmtVal(srv, 2)}" data-pantry-set="${ing.id}" aria-label="Servings in stock" />
-              <button type="button" class="pantry-step-btn" data-pantry-step="1" data-ing-id="${ing.id}" title="Add 1 serving">+</button>
+              <button type="button" class="pantry-step-btn" data-pantry-frac="-1" data-ing-id="${ing.id}" title="Previous fraction step">−</button>
+              <input class="pantry-srv-input num" type="number" step="any" inputmode="decimal" min="0" value="${srv.toFixed(2)}" data-pantry-set="${ing.id}" aria-label="Servings in stock" />
+              <button type="button" class="pantry-step-btn" data-pantry-frac="1" data-ing-id="${ing.id}" title="Next fraction step">+</button>
             </div>
             <button type="button" class="pantry-zero-btn" data-pantry-zero="${ing.id}" title="Mark empty & add to Shopping List">0</button>
           </div>
         </div>
+        ${quickRow}
         <div class="pantry-card-foot">
           <div class="pantry-thresh-wrap">
             <span>Low ≤</span>
-            <input class="pantry-thresh-input num" type="number" step="0.5" min="0" value="${fmtVal(thresh, 1)}" data-pantry-thresh="${ing.id}" aria-label="Low stock threshold in servings" />
+            <input class="pantry-thresh-input num" type="number" step="any" inputmode="decimal" min="0" value="${fmtVal(thresh, 2)}" data-pantry-thresh="${ing.id}" aria-label="Low stock threshold in servings" />
             <span>srv</span>
           </div>
           <div class="pantry-foot-actions">
-            ${spc > 1 ? `<button type="button" class="pantry-mini-btn" data-pantry-add-cont="${ing.id}" title="Add 1 full container (+${fmtVal(spc, 1)} srv)">+${fmtVal(spc, 0)} srv</button>` : ''}
             ${onList
               ? `<span class="pantry-onlist-pill">On List ✓</span>`
               : `<button type="button" class="pantry-mini-btn" data-pantry-tolist="${ing.id}">+ List</button>`}
@@ -225,10 +261,26 @@ function renderPantryStock() {
     `;
   }).join('');
 
-  listEl.querySelectorAll('[data-pantry-step]').forEach(btn => {
+  // Fractional ladder steppers (.25, .33, .50, .67, .75, 1.00...)
+  listEl.querySelectorAll('[data-pantry-frac]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ing = getIngredient(btn.dataset.ingId);
+      if (!ing) return;
+      const dir = Number(btn.dataset.pantryFrac) || 0;
+      const prev = Number(ing.pantryServings) || 0;
+      const next = stepPantryFraction(prev, dir);
+      ing.pantryServings = next;
+      if (dir < 0) syncLowStockToShoppingList(ing.id);
+      saveState();
+      renderPantryTab();
+    });
+  });
+
+  // Quick +/- half & full container buttons
+  listEl.querySelectorAll('[data-pantry-delta]').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.ingId;
-      const delta = Number(btn.dataset.pantryStep) || 0;
+      const delta = Number(btn.dataset.pantryDelta) || 0;
       adjustIngredientPantry(id, delta, delta < 0);
       saveState();
       renderPantryTab();
@@ -282,18 +334,6 @@ function renderPantryStock() {
     });
   });
 
-  listEl.querySelectorAll('[data-pantry-add-cont]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const ing = getIngredient(btn.dataset.pantryAddCont);
-      if (!ing) return;
-      const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 1;
-      adjustIngredientPantry(ing.id, spc, false);
-      saveState();
-      renderPantryTab();
-      toast(`+${fmtVal(spc, 1)} srv ${ing.name}`);
-    });
-  });
-
   listEl.querySelectorAll('[data-pantry-tolist]').forEach(btn => {
     btn.addEventListener('click', () => {
       const ing = getIngredient(btn.dataset.pantryTolist);
@@ -330,14 +370,13 @@ function renderShoppingList() {
   }
 
   listEl.innerHTML = list.map(item => {
-    const qty = Math.max(1, Math.round(Number(item.containers) || 1));
+    const qty = Math.max(0.25, Math.round((Number(item.containers) || 1) * 100) / 100);
     if (item.type === 'ing') {
       const ing = getIngredient(item.ingId);
       const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 1;
+      const totalSrv = Math.round(spc * qty * 100) / 100;
       const price = Number.isFinite(Number(ing.containerCost)) ? Number(ing.containerCost) : '';
-      const subText = spc > 1
-        ? `${fmtVal(spc * qty, 0)} srv total${item.autoAdded ? ' · low stock' : ''}`
-        : `${qty} srv${item.autoAdded ? ' · low stock' : ''}`;
+      const subText = `${fmtVal(totalSrv, 2)} srv total${item.autoAdded ? ' · low stock' : ''}`;
       return `
         <div class="shop-row">
           <button type="button" class="shop-check-btn" data-shop-check="${item.id}" aria-label="Check off ${esc(ing.name)}" title="Check off & restock pantry"></button>
@@ -347,13 +386,14 @@ function renderShoppingList() {
           </div>
           <div class="shop-row-right">
             <div class="shop-qty-wrap">
-              <button type="button" class="log-qty-btn" data-shop-qty="-1" data-shop-id="${item.id}" title="Decrease containers">−</button>
-              <span class="shop-qty-val num">${qty}</span>
-              <button type="button" class="log-qty-btn" data-shop-qty="1" data-shop-id="${item.id}" title="Increase containers">+</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Decrease 0.25 container">−</button>
+              <input class="shop-qty-input num" type="number" step="any" inputmode="decimal" min="0.25" value="${fmtVal(qty, 2)}" data-shop-qty-set="${item.id}" aria-label="Containers" />
+              <button type="button" class="log-qty-btn" data-shop-qty="0.25" data-shop-id="${item.id}" title="Increase 0.25 container">+</button>
             </div>
+            <button type="button" class="shop-plus1-btn num" data-shop-qty="1" data-shop-id="${item.id}" title="Add 1 full container">+1</button>
             <label class="shop-price-wrap" title="Container price (updates Spending too)">
               <span>$</span>
-              <input class="shop-price-input num" type="number" step="0.01" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Price per container" />
+              <input class="shop-price-input num" type="number" step="any" inputmode="decimal" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Price per container" />
             </label>
             <button type="button" class="stamp-del" data-shop-del="${item.id}" title="Remove from list" style="font-size:15px;padding:0 2px;">×</button>
           </div>
@@ -370,13 +410,14 @@ function renderShoppingList() {
           </div>
           <div class="shop-row-right">
             <div class="shop-qty-wrap">
-              <button type="button" class="log-qty-btn" data-shop-qty="-1" data-shop-id="${item.id}">−</button>
-              <span class="shop-qty-val num">${qty}</span>
-              <button type="button" class="log-qty-btn" data-shop-qty="1" data-shop-id="${item.id}">+</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Decrease 0.25">−</button>
+              <input class="shop-qty-input num" type="number" step="any" inputmode="decimal" min="0.25" value="${fmtVal(qty, 2)}" data-shop-qty-set="${item.id}" aria-label="Quantity" />
+              <button type="button" class="log-qty-btn" data-shop-qty="0.25" data-shop-id="${item.id}" title="Increase 0.25">+</button>
             </div>
+            <button type="button" class="shop-plus1-btn num" data-shop-qty="1" data-shop-id="${item.id}" title="Add 1">+1</button>
             <label class="shop-price-wrap" title="Estimated unit price">
               <span>$</span>
-              <input class="shop-price-input num" type="number" step="0.01" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Estimated price" />
+              <input class="shop-price-input num" type="number" step="any" inputmode="decimal" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Estimated price" />
             </label>
             <button type="button" class="stamp-del" data-shop-del="${item.id}" title="Remove from list" style="font-size:15px;padding:0 2px;">×</button>
           </div>
@@ -399,11 +440,11 @@ function renderShoppingList() {
         const ing = getIngredient(item.ingId);
         if (!ing) { saveState(); renderPantryTab(); return; }
         const prevSrv = Number(ing.pantryServings) || 0;
-        const qty = Math.max(1, Math.round(Number(item.containers) || 1));
+        const qty = Math.max(0.25, Math.round((Number(item.containers) || 1) * 100) / 100);
         const addedSrv = restockIngredient(ing.id, qty);
         saveState();
         renderPantryTab();
-        toast(`Restocked ${ing.name} (+${fmtVal(addedSrv, 1)} srv)`, {
+        toast(`Restocked ${ing.name} (+${addedSrv.toFixed(2)} srv)`, {
           undoLabel: 'Undo',
           onUndo: () => {
             ing.pantryServings = prevSrv;
@@ -427,12 +468,25 @@ function renderShoppingList() {
     });
   });
 
-  // Container qty stepper
+  // Container qty stepper (-0.25 / +0.25 / +1)
   listEl.querySelectorAll('[data-shop-qty]').forEach(btn => {
     btn.addEventListener('click', () => {
       const item = getShoppingList().find(x => x.id === btn.dataset.shopId);
       if (!item) return;
-      const next = Math.max(1, Math.round((Number(item.containers) || 1) + Number(btn.dataset.shopQty)));
+      const cur = Math.max(0.25, Number(item.containers) || 1);
+      const next = Math.max(0.25, Math.round((cur + Number(btn.dataset.shopQty)) * 100) / 100);
+      item.containers = next;
+      saveState();
+      renderShoppingList();
+    });
+  });
+
+  // Direct decimal container qty input
+  listEl.querySelectorAll('[data-shop-qty-set]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const item = getShoppingList().find(x => x.id === inp.dataset.shopQtySet);
+      if (!item) return;
+      const next = Math.max(0.25, Math.round((Number(inp.value) || 0.25) * 100) / 100);
       item.containers = next;
       saveState();
       renderShoppingList();

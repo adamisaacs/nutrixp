@@ -442,7 +442,7 @@ export function normalizeImportedData(rawObj) {
             type: x.type,
             ingId: x.ingId || null,
             name: x.name || '',
-            containers: Math.max(1, Math.round(Number(x.containers) || 1)),
+            containers: Math.max(0.25, Math.round((Number(x.containers) || 1) * 100) / 100),
             estPrice: (x.estPrice !== null && x.estPrice !== undefined && Number.isFinite(Number(x.estPrice)))
               ? Math.max(0, Math.round(Number(x.estPrice) * 100) / 100)
               : null,
@@ -943,7 +943,7 @@ export function applyEntryPantryDelta(entry, qtyDelta) {
 export function restockIngredient(ingId, containers = 1, newContainerCost = null) {
   const ing = getIngredient(ingId);
   if (!ing) return 0;
-  const qty = Math.max(1, Math.round(Number(containers) || 1));
+  const qty = Math.max(0.25, Math.round((Number(containers) || 1) * 100) / 100);
   const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 1;
   const addSrv = roundPantry(qty * spc);
   ing.pantryServings = roundPantry((Number(ing.pantryServings) || 0) + addSrv);

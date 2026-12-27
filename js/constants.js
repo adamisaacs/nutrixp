@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 
 export const ALL_UNITS = ['g', 'oz', 'lb', 'ml', 'fl oz', 'tsp', 'tbsp', 'cup', 'scoop', 'slice', 'piece', 'serving'];

@@ -2587,3 +2587,84 @@
   font-weight: 800;
   cursor: pointer;
 }
+
+
+/* ==================== PANTRY & SHOPPING v0.6.1 POLISH ==================== */
+.pantry-card.pantry-ok {
+  border-color: rgba(52, 211, 153, 0.36);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.06), var(--bg-card));
+}
+
+.pantry-srv-input {
+  width: 48px;
+}
+
+.pantry-quick-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.pantry-quick-btn {
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 10.5px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pantry-quick-btn.neg {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.28);
+  background: rgba(244, 63, 94, 0.07);
+}
+.pantry-quick-btn.neg:hover {
+  background: rgba(244, 63, 94, 0.16);
+}
+.pantry-quick-btn.pos {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.08);
+}
+.pantry-quick-btn.pos:hover {
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.shop-qty-input {
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 750;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.shop-qty-input::-webkit-outer-spin-button,
+.shop-qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.shop-plus1-btn {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+  color: #6ee7b7;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.shop-plus1-btn:hover {
+  background: rgba(16, 185, 129, 0.22);
+}

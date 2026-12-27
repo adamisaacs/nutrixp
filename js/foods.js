@@ -686,13 +686,18 @@ document.getElementById('saveIngBtn').addEventListener('click', () => {
   const nutrients = emptyNutrients();
   document.querySelectorAll('[data-im-nutr]').forEach(inp => { const v = Number(inp.value); nutrients[inp.dataset.imNutr] = Number.isFinite(v) && v > 0 ? v : 0; });
 
+  const existingIng = store.ingModalState.editIngId
+    ? store.state.ingredients.find(i => i.id === store.ingModalState.editIngId)
+    : null;
   const payload = {
     id: store.ingModalState.editIngId || uid('ing'),
     name, baseAmt, baseUnit,
-    allowedUnits: [...new Set([baseUnit, ...ingModalState.allowedUnits])],
-    unitsPerServing: { ...ingModalState.unitsPerServing },
+    allowedUnits: [...new Set([baseUnit, ...(store.ingModalState.allowedUnits || [])])],
+    unitsPerServing: { ...(store.ingModalState.unitsPerServing || {}) },
     servingsPerContainer: spcVal !== '' ? Math.max(0, Number(spcVal)) : null,
     containerCost: costVal !== '' ? Math.max(0, Number(costVal)) : null,
+    pantryServings: existingIng && Number.isFinite(Number(existingIng.pantryServings)) ? Number(existingIng.pantryServings) : 0,
+    pantryLowThreshold: existingIng && Number.isFinite(Number(existingIng.pantryLowThreshold)) ? Number(existingIng.pantryLowThreshold) : 2,
     nutrients
   };
 

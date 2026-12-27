@@ -17,7 +17,7 @@ export const store = {
   recapMode: 'week',
   spendYear: nowD.getFullYear(),
   spendMonth: nowD.getMonth(),
-  builderState: { editFoodId: null, name: '', icon: '🍽️', items: [] },
+  builderState: { editFoodId: null, name: '', icon: '🍽️', mealTypes: [], items: [] },
   ingModalState: { editIngId: null, allowedUnits: ['g'], unitsPerServing: { g: 100 }, source: 'builder' },
   pendingDailyFlair: { date: null, hit: new Set(), over: new Set() },
   activeDailyReveal: { hit: new Set(), over: new Set() },
@@ -117,6 +117,14 @@ export function getLogicalTodayKey(now = new Date()) {
   const d = new Date(now.getTime() - cutoff * 3600000);
   return toDateKey(d);
 }
+export function getTimeOfDayMealTypes(now = new Date()) {
+  const cutoff = getDayCutoffHour();
+  const h = now.getHours();
+  if (h >= cutoff && h < 11) return { types: ['breakfast', 'snack'], label: 'Morning · Breakfast & Snack' };
+  if (h >= 11 && h < 16) return { types: ['lunch', 'snack'], label: 'Midday · Lunch & Snack' };
+  if (h >= 16 && h < 22) return { types: ['dinner', 'snack'], label: 'Evening · Dinner & Snack' };
+  return { types: ['snack'], label: 'Late Night · Snack' };
+}
 export function parseDateKey(k) {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -157,18 +165,107 @@ export function fmtMoney(n) {
 export function esc(str) {
   return String(str || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
+const SVG_CACHE_KEY = 'nutrixp_svg_cache';
+const svgMemCache = (() => {
+  try {
+    const raw = window.localStorage.getItem(SVG_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) { return {}; }
+})();
+let svgPersistTimer = null;
+function persistSvgCache() {
+  if (svgPersistTimer) clearTimeout(svgPersistTimer);
+  svgPersistTimer = setTimeout(() => {
+    try {
+      const keys = Object.keys(svgMemCache);
+      if (keys.length > 400) {
+        for (const k of keys.slice(0, keys.length - 400)) delete svgMemCache[k];
+      }
+      window.localStorage.setItem(SVG_CACHE_KEY, JSON.stringify(svgMemCache));
+    } catch (_) {}
+  }, 400);
+}
+
+export function getCachedSvg(id) {
+  return svgMemCache[id] || null;
+}
+export function setCachedSvg(id, entry, persist = false) {
+  if (!id || !entry || !entry.body) return;
+  svgMemCache[id] = { body: entry.body, w: entry.w || 24, h: entry.h || 24 };
+  if (persist) persistSvgCache();
+}
+
+export async function batchFetchSvgs(ids, persist = false) {
+  const byPrefix = {};
+  for (const rawId of ids) {
+    const clean = String(rawId || '').replace(/^svg:/, '');
+    if (!clean.includes(':') || svgMemCache[clean]) continue;
+    const [prefix, name] = clean.split(':');
+    if (!prefix || !name) continue;
+    (byPrefix[prefix] ||= []).push(name);
+  }
+  const tasks = [];
+  for (const [prefix, names] of Object.entries(byPrefix)) {
+    const unique = [...new Set(names)];
+    for (let i = 0; i < unique.length; i += 45) {
+      const chunk = unique.slice(i, i + 45);
+      tasks.push((async () => {
+        try {
+          const url = `https://api.iconify.design/${encodeURIComponent(prefix)}.json?icons=${encodeURIComponent(chunk.join(','))}`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = await res.json();
+          const defW = data.width || 24;
+          const defH = data.height || 24;
+          for (const [n, iconObj] of Object.entries(data.icons || {})) {
+            if (!iconObj || !iconObj.body) continue;
+            svgMemCache[`${prefix}:${n}`] = {
+              body: iconObj.body,
+              w: iconObj.width || defW,
+              h: iconObj.height || defH
+            };
+          }
+          if (persist) persistSvgCache();
+        } catch (_) {}
+      })());
+    }
+  }
+  if (tasks.length) await Promise.all(tasks);
+}
+
+let hydrateTimer = null;
+const pendingHydrate = new Set();
+function scheduleSvgHydrate(id) {
+  pendingHydrate.add(id);
+  if (hydrateTimer) return;
+  hydrateTimer = setTimeout(async () => {
+    hydrateTimer = null;
+    const batch = [...pendingHydrate];
+    pendingHydrate.clear();
+    await batchFetchSvgs(batch, true);
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('[data-svg-slot]').forEach(el => {
+      const sid = el.dataset.svgSlot;
+      const entry = svgMemCache[sid];
+      if (!entry) return;
+      const sz = Number(el.dataset.svgSize) || 20;
+      el.outerHTML = `<svg class="food-svg-icon" viewBox="0 0 ${entry.w} ${entry.h}" width="${sz}" height="${sz}" aria-hidden="true">${entry.body}</svg>`;
+    });
+  }, 60);
+}
+
 export function renderIcon(icon, size = 20) {
   const raw = String(icon || '🍽️').trim();
   if (raw.startsWith('svg:')) {
-    const parts = raw.slice(4).split(':');
-    if (parts.length === 2) {
-      const prefix = parts[0].replace(/[^a-z0-9-]/gi, '');
-      const name = parts[1].replace(/[^a-z0-9-]/gi, '');
-      if (prefix && name) {
-        const s = Math.max(12, Math.min(48, Number(size) || 20));
-        return `<img class="food-svg-icon" src="https://api.iconify.design/${prefix}/${name}.svg?color=%23e2e8f0" alt="" width="${s}" height="${s}" loading="lazy" />`;
-      }
+    const id = raw.slice(4);
+    const s = Math.max(12, Math.min(48, Number(size) || 20));
+    const cached = svgMemCache[id];
+    if (cached && cached.body) {
+      return `<svg class="food-svg-icon" viewBox="0 0 ${cached.w} ${cached.h}" width="${s}" height="${s}" aria-hidden="true">${cached.body}</svg>`;
     }
+    scheduleSvgHydrate(id);
+    return `<span class="food-svg-slot" data-svg-slot="${esc(id)}" data-svg-size="${s}" style="display:inline-grid;place-items:center;width:${s}px;height:${s}px;font-size:${Math.round(s * 0.8)}px;">🍽️</span>`;
   }
   return esc(raw || '🍽️');
 }
@@ -544,7 +641,12 @@ export function normalizeImportedData(rawObj) {
   return {
     schemaVersion: 3,
     ingredients: mergedIngredients,
-    foods: Array.isArray(p.foods) ? p.foods : [],
+    foods: Array.isArray(p.foods) ? p.foods.map(f => ({
+      ...f,
+      mealTypes: Array.isArray(f.mealTypes)
+        ? f.mealTypes.filter(t => ['breakfast', 'lunch', 'dinner', 'snack'].includes(t))
+        : []
+    })) : [],
     targets: (() => { const t = { ...base.targets, ...(p.targets || {}) }; delete t.monoFat; delete t.polyFat; return t; })(),
     profile: { ...base.profile, ...(p.profile || {}) },
     days: normalizedDays,

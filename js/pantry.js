@@ -5,33 +5,16 @@ import {
 } from './store.js';
 
 let pantryFilter = 'all'; // 'all' | 'low'
+const expandedPantryIds = new Set(); // tracks which pantry cards have their Adjust drawer open
+const pantryFracSign = new Map(); // ingId -> 1 or -1 for the .25/.33/.5/.67/.75 ticker
 
-// Kitchen fraction ladder per whole unit: 0, .25, .33, .50, .67, .75
-const FRAC_STOPS = [0, 0.25, 0.33, 0.5, 0.67, 0.75];
-
-export function stepPantryFraction(current, dir) {
-  const cur = Math.max(0, Math.round((Number(current) || 0) * 100) / 100);
-  const eps = 0.005;
-  const base = Math.floor(cur);
-  if (dir > 0) {
-    for (let b = base; b <= base + 1; b++) {
-      for (const s of FRAC_STOPS) {
-        const cand = Math.round((b + s) * 100) / 100;
-        if (cand > cur + eps) return cand;
-      }
-    }
-    return Math.round((base + 1) * 100) / 100;
-  } else {
-    if (cur <= eps) return 0;
-    for (let b = base; b >= Math.max(0, base - 1); b--) {
-      for (let i = FRAC_STOPS.length - 1; i >= 0; i--) {
-        const cand = Math.round((b + FRAC_STOPS[i]) * 100) / 100;
-        if (cand < cur - eps) return Math.max(0, cand);
-      }
-    }
-    return 0;
-  }
-}
+const FRAC_BUTTONS = [
+  { val: 0.25, label: '.25' },
+  { val: 0.33, label: '.33' },
+  { val: 0.5,  label: '.5'  },
+  { val: 0.67, label: '.67' },
+  { val: 0.75, label: '.75' }
+];
 
 document.querySelectorAll('[data-pantry-subtab]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -211,72 +194,111 @@ function renderPantryStock() {
     const srv = Math.max(0, Math.round((Number(ing.pantryServings) || 0) * 100) / 100);
     const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
     const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 0;
-    const halfSpc = spc > 1 ? Math.round((spc / 2) * 100) / 100 : 0;
-    const conts = spc > 0 ? (srv / spc) : null;
+    const conts = spc > 0 ? Math.round((srv / spc) * 100) / 100 : null;
     const isOut = srv <= 0;
     const isLow = srv <= thresh;
     const onList = isIngOnShoppingList(ing.id);
-    const statusCls = isOut ? 'pantry-out' : (isLow ? 'pantry-low' : 'pantry-ok');
-    const contMeta = conts !== null ? ` · ${conts.toFixed(2)} cont` : '';
-    const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv`;
+    const isOpen = expandedPantryIds.has(ing.id);
+    const sign = pantryFracSign.get(ing.id) || 1;
+    const signChar = sign > 0 ? '+' : '−';
 
-    const quickRow = spc > 1 ? `
-        <div class="pantry-quick-row">
-          <button type="button" class="pantry-quick-btn neg" data-pantry-delta="-${spc}" data-ing-id="${ing.id}" title="Remove 1 full container">−${fmtVal(spc, 1)}srv</button>
-          <button type="button" class="pantry-quick-btn neg" data-pantry-delta="-${halfSpc}" data-ing-id="${ing.id}" title="Remove half container">−${fmtVal(halfSpc, 1)}srv</button>
-          <button type="button" class="pantry-quick-btn pos" data-pantry-delta="${halfSpc}" data-ing-id="${ing.id}" title="Add half container">+${fmtVal(halfSpc, 1)}srv</button>
-          <button type="button" class="pantry-quick-btn pos" data-pantry-delta="${spc}" data-ing-id="${ing.id}" title="Add 1 full container">+${fmtVal(spc, 1)}srv</button>
-        </div>` : '';
+    const statusCls = isOut ? 'pantry-out' : (isLow ? 'pantry-low' : 'pantry-ok');
+    const statusLabel = isOut ? 'Out' : (isLow ? 'Low' : 'In Stock');
+    const statusPillCls = isOut ? 'pantry-status-out' : (isLow ? 'pantry-status-low' : 'pantry-status-ok');
+    const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv${spc > 0 ? ` · ${fmtVal(spc, 1)} srv/cont` : ''}`;
+
+    const contDisplay = conts !== null ? fmtVal(conts, 2) : '—';
+    const srvDisplay = fmtVal(srv, 2);
+
+    const drawerHtml = isOpen ? `
+      <div class="pantry-adjust-drawer">
+        ${spc > 0 ? `
+          <div class="pantry-adj-row">
+            <span class="pantry-adj-label">Containers</span>
+            <div class="pantry-adj-btns">
+              <button type="button" class="pantry-adj-btn neg" data-pantry-delta="-${spc}" data-ing-id="${ing.id}">−1</button>
+              <button type="button" class="pantry-adj-btn pos" data-pantry-delta="${spc}" data-ing-id="${ing.id}">+1</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="pantry-adj-row">
+          <span class="pantry-adj-label">Servings</span>
+          <div class="pantry-adj-btns">
+            <button type="button" class="pantry-adj-btn neg" data-pantry-delta="-1" data-ing-id="${ing.id}">−1</button>
+            <input class="pantry-srv-input num" type="number" step="any" inputmode="decimal" min="0" value="${srvDisplay}" data-pantry-set="${ing.id}" aria-label="Exact servings" />
+            <button type="button" class="pantry-adj-btn pos" data-pantry-delta="1" data-ing-id="${ing.id}">+1</button>
+          </div>
+        </div>
+        <div class="pantry-adj-row pantry-frac-row">
+          <button type="button" class="pantry-sign-toggle ${sign > 0 ? 'pos' : 'neg'}" data-pantry-sign="${ing.id}" title="Toggle add/subtract for fraction buttons">${sign > 0 ? '+ Add' : '− Sub'}</button>
+          <div class="pantry-frac-btns">
+            ${FRAC_BUTTONS.map(fb => `<button type="button" class="pantry-frac-btn ${sign > 0 ? 'pos' : 'neg'} num" data-pantry-delta="${sign * fb.val}" data-ing-id="${ing.id}">${signChar}${fb.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="pantry-adj-foot">
+          <div class="pantry-thresh-wrap">
+            <span>Low alert ≤</span>
+            <input class="pantry-thresh-input num" type="number" step="any" inputmode="decimal" min="0" value="${fmtVal(thresh, 2)}" data-pantry-thresh="${ing.id}" aria-label="Low stock threshold in servings" />
+            <span>servings</span>
+          </div>
+        </div>
+      </div>
+    ` : '';
 
     return `
-      <div class="pantry-card ${statusCls}">
-        <div class="pantry-card-head">
-          <div class="pantry-card-info">
+      <div class="pantry-card pantry-card-qol ${statusCls}">
+        <div class="pantry-qol-top">
+          <div class="pantry-qol-title-wrap">
             <div class="pantry-card-name">${esc(ing.name)}</div>
-            <div class="pantry-card-sub num">${unitMeta}${contMeta}</div>
+            <div class="pantry-card-sub num">${unitMeta}</div>
           </div>
-          <div class="pantry-controls">
-            <div class="pantry-stepper">
-              <button type="button" class="pantry-step-btn" data-pantry-frac="-1" data-ing-id="${ing.id}" title="Previous fraction step">−</button>
-              <input class="pantry-srv-input num" type="number" step="any" inputmode="decimal" min="0" value="${srv.toFixed(2)}" data-pantry-set="${ing.id}" aria-label="Servings in stock" />
-              <button type="button" class="pantry-step-btn" data-pantry-frac="1" data-ing-id="${ing.id}" title="Next fraction step">+</button>
-            </div>
-            <button type="button" class="pantry-zero-btn" data-pantry-zero="${ing.id}" title="Mark empty & add to Shopping List">0</button>
+          <span class="pantry-status-pill ${statusPillCls}">${statusLabel}</span>
+        </div>
+
+        <div class="pantry-counts-row">
+          <div class="pantry-count-box">
+            <div class="pantry-count-val num">${contDisplay}</div>
+            <div class="pantry-count-lbl">Containers</div>
+          </div>
+          <div class="pantry-count-box">
+            <div class="pantry-count-val num">${srvDisplay}</div>
+            <div class="pantry-count-lbl">Servings</div>
           </div>
         </div>
-        ${quickRow}
-        <div class="pantry-card-foot">
-          <div class="pantry-thresh-wrap">
-            <span>Low ≤</span>
-            <input class="pantry-thresh-input num" type="number" step="any" inputmode="decimal" min="0" value="${fmtVal(thresh, 2)}" data-pantry-thresh="${ing.id}" aria-label="Low stock threshold in servings" />
-            <span>srv</span>
-          </div>
-          <div class="pantry-foot-actions">
-            ${onList
-              ? `<span class="pantry-onlist-pill">On List ✓</span>`
-              : `<button type="button" class="pantry-mini-btn" data-pantry-tolist="${ing.id}">+ List</button>`}
-          </div>
+
+        <div class="pantry-qol-actions">
+          ${onList
+            ? `<span class="pantry-onlist-pill">✓ On List</span>`
+            : `<button type="button" class="pantry-action-btn" data-pantry-tolist="${ing.id}">+ List</button>`}
+          <button type="button" class="pantry-action-btn pantry-zero-action" data-pantry-zero="${ing.id}" title="Mark empty & add to Shopping List">0 Out</button>
+          <button type="button" class="pantry-action-btn pantry-expand-btn${isOpen ? ' open' : ''}" data-pantry-toggle="${ing.id}" aria-expanded="${String(isOpen)}">Adjust ${isOpen ? '▴' : '▾'}</button>
         </div>
+
+        ${drawerHtml}
       </div>
     `;
   }).join('');
 
-  // Fractional ladder steppers (.25, .33, .50, .67, .75, 1.00...)
-  listEl.querySelectorAll('[data-pantry-frac]').forEach(btn => {
+  // Expand / collapse adjust drawer
+  listEl.querySelectorAll('[data-pantry-toggle]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const ing = getIngredient(btn.dataset.ingId);
-      if (!ing) return;
-      const dir = Number(btn.dataset.pantryFrac) || 0;
-      const prev = Number(ing.pantryServings) || 0;
-      const next = stepPantryFraction(prev, dir);
-      ing.pantryServings = next;
-      if (dir < 0) syncLowStockToShoppingList(ing.id);
-      saveState();
-      renderPantryTab();
+      const id = btn.dataset.pantryToggle;
+      if (expandedPantryIds.has(id)) expandedPantryIds.delete(id);
+      else expandedPantryIds.add(id);
+      renderPantryStock();
     });
   });
 
-  // Quick +/- half & full container buttons
+  // Toggle + / - mode for fraction ticker
+  listEl.querySelectorAll('[data-pantry-sign]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.pantrySign;
+      pantryFracSign.set(id, (pantryFracSign.get(id) || 1) > 0 ? -1 : 1);
+      renderPantryStock();
+    });
+  });
+
+  // Quick +/- container, serving, and fraction buttons
   listEl.querySelectorAll('[data-pantry-delta]').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.ingId;

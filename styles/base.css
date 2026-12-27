@@ -495,3 +495,22 @@ button, input, select, textarea {
 .icon-btn:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border-strong); }
 
 .food-svg-icon { display: inline-block; vertical-align: -0.18em; object-fit: contain; flex-shrink: 0; }
+
+/* Highlight Daily XP tab to lean into NutriXP theme */
+.tab-btn.tab-xp-hero {
+  color: #6ee7b7;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.10));
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  font-weight: 750;
+}
+.tab-btn.tab-xp-hero svg { color: #34d399; }
+.tab-btn.tab-xp-hero:hover {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.tab-btn.tab-xp-hero.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.24));
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.26);
+}

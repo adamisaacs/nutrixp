@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.8.2';
+export const APP_VERSION = '0.9.0';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';
@@ -93,18 +93,25 @@ export const ICONS = [
   '💊','🧪','🍽️','🥄','🍴','🥢','🫙','🧺','🫘','🫛','🫚','🧂','🧊','🥣','🫕','🥘','🍲','🫔','🥙','🧆','🫓','🥐','🥯','🥖','🥨','🧇','🥞','🧈','🍯','🥫'
 ];
 
-// Open-source Iconify packs (MIT / Apache 2.0 / CC-BY) for hundreds of food icons
-export const ICONIFY_FOOD_PREFIXES = 'fluent-emoji,noto,openmoji,twemoji,mdi,game-icons,tabler,lucide';
+export const MEAL_TYPES = [
+  { id: 'breakfast', label: 'Breakfast' },
+  { id: 'lunch',     label: 'Lunch' },
+  { id: 'dinner',    label: 'Dinner' },
+  { id: 'snack',     label: 'Snack' }
+];
+
+// Open-source food icon datasets (MIT / Apache 2.0 / CC-BY) loaded via Iconify Collection + Batch JSON API
+export const ICONIFY_FOOD_PREFIXES = 'fluent-emoji-flat,noto,openmoji,twemoji,emojione,mdi,game-icons,tabler';
 export const ICON_PACKS = [
-  { id: 'emoji',     label: 'Emoji',     query: null },
-  { id: 'meals',     label: 'Meals',     query: 'food meal bowl burger pizza taco pasta' },
-  { id: 'fruit',     label: 'Fruit',     query: 'fruit apple berry banana orange melon' },
-  { id: 'veggies',   label: 'Veggies',   query: 'vegetable salad carrot broccoli corn mushroom' },
-  { id: 'protein',   label: 'Protein',   query: 'meat steak chicken fish egg shrimp' },
-  { id: 'drinks',    label: 'Drinks',    query: 'coffee tea drink juice milk smoothie bottle' },
-  { id: 'breakfast', label: 'Breakfast', query: 'breakfast bread pancake waffle cereal toast' },
-  { id: 'snacks',    label: 'Snacks',    query: 'cheese nut cookie cake chocolate snack' },
-  { id: 'kitchen',   label: 'Kitchen',   query: 'pot pan blender spice honey jar bowl' }
+  { id: 'emoji',             label: 'Emoji',    prefix: null },
+  { id: 'fluent-emoji-flat', label: 'Fluent',   prefix: 'fluent-emoji-flat' },
+  { id: 'noto',              label: 'Noto',     prefix: 'noto' },
+  { id: 'openmoji',          label: 'OpenMoji', prefix: 'openmoji' },
+  { id: 'twemoji',           label: 'Twemoji',  prefix: 'twemoji' },
+  { id: 'emojione',          label: 'EmojiOne', prefix: 'emojione' },
+  { id: 'mdi',               label: 'MDI',      prefix: 'mdi' },
+  { id: 'game-icons',        label: 'Game',     prefix: 'game-icons' },
+  { id: 'tabler',            label: 'Tabler',   prefix: 'tabler' }
 ];
 
 export const PROFILE_FIELDS = [

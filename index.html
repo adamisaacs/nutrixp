@@ -47,14 +47,14 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
           Profile
         </button>
+        <button class="tab-btn tab-xp-hero" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
+          Daily XP
+          <span class="tab-flair-badge" id="dailyFlairBadge" aria-hidden="true"></span>
+        </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="foods">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
           Foods
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
-          Daily
-          <span class="tab-flair-badge" id="dailyFlairBadge" aria-hidden="true"></span>
         </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="pantry">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
@@ -300,6 +300,8 @@
           </div>
         </div>
         <div class="coll-body" id="sortedFoodsBody">
+          <div class="meal-filter-bar" id="foodMealFilterBar" role="group" aria-label="Filter by meal type"></div>
+          <div class="rec-time-banner hidden" id="recTimeBanner"></div>
           <div class="foods-grid" id="foodsGrid"></div>
         </div>
       </div>
@@ -724,7 +726,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.8.2</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.0</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -813,8 +815,13 @@
       </div>
     </div>
 
+    <div class="field" style="margin-bottom:10px;">
+      <label>Meal Type (Optional — powers time-of-day ★ Recommended)</label>
+      <div class="meal-filter-bar" id="builderMealTypes" style="margin-bottom:0;"></div>
+    </div>
+
     <div class="icon-picker-tools">
-      <input id="iconSearchInput" class="icon-search-input" type="search" placeholder="Search 200,000+ open-source food icons (e.g. salmon, oats, taco, coffee)..." />
+      <input id="iconSearchInput" class="icon-search-input" type="search" placeholder="Search open-source food icons (e.g. salmon, oats, taco, coffee)..." />
       <div class="icon-pack-pills" id="builderIconPacks"></div>
     </div>
     <div class="icon-picker" id="iconPicker"></div>

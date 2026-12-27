@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrixp-pwa-v0.8.2';
+const CACHE_NAME = 'nutrixp-pwa-v0.9.0';
 const ASSETS = [
   './',
   './index.html',
@@ -42,9 +42,11 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  const req = new URL(event.request.url).origin === self.location.origin
-    ? new Request(event.request, { cache: 'no-cache' })
-    : event.request;
+  const reqUrl = new URL(event.request.url);
+  // Never intercept cross-origin APIs (Iconify, Cloudflare Worker, etc.)
+  if (reqUrl.origin !== self.location.origin) return;
+
+  const req = new Request(event.request, { cache: 'no-cache' });
   event.respondWith(
     fetch(req)
       .then(res => {
@@ -54,6 +56,9 @@ self.addEventListener('fetch', event => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then(cached => cached || caches.match('./index.html')))
+      .catch(() => caches.match(event.request).then(cached => {
+        if (cached) return cached;
+        return event.request.mode === 'navigate' ? caches.match('./index.html') : new Response('', { status: 504 });
+      }))
   );
 });

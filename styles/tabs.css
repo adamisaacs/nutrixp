@@ -2668,3 +2668,245 @@
 .shop-plus1-btn:hover {
   background: rgba(16, 185, 129, 0.22);
 }
+
+/* ==================== MEAL-TYPE FILTER & TAGS (v0.9.0) ==================== */
+.meal-filter-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.meal-filter-bar::-webkit-scrollbar { display: none; }
+.meal-pill {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all var(--ease);
+}
+.meal-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.meal-pill.active {
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  color: #6ee7b7;
+}
+.food-meal-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  vertical-align: middle;
+}
+.rec-time-banner {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+/* ==================== QOL AT-A-GLANCE PANTRY CARDS (v0.9.0) ==================== */
+.pantry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.pantry-card-qol {
+  padding: 15px 15px 13px;
+  border-radius: var(--r-lg);
+  gap: 12px;
+}
+.pantry-qol-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pantry-qol-title-wrap { min-width: 0; flex: 1; }
+.pantry-card-qol .pantry-card-name {
+  font-size: 15.5px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.pantry-card-qol .pantry-card-sub {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.pantry-status-pill {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.pantry-status-ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+.pantry-status-low { background: rgba(251, 191, 36, 0.14); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.35); }
+.pantry-status-out { background: rgba(244, 63, 94, 0.14); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+
+.pantry-counts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pantry-count-box {
+  background: rgba(9, 12, 18, 0.55);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  text-align: center;
+}
+.pantry-count-val {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+.pantry-count-lbl {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.pantry-qol-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.pantry-action-btn {
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease);
+}
+.pantry-action-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.pantry-zero-action {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.3);
+  background: rgba(244, 63, 94, 0.08);
+}
+.pantry-zero-action:hover { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.55); }
+.pantry-expand-btn.open {
+  border-color: var(--sky);
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.1);
+}
+.pantry-card-qol .pantry-onlist-pill {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border-radius: var(--r-sm);
+}
+
+.pantry-adjust-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.pantry-adj-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pantry-adj-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.pantry-adj-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pantry-adj-btn {
+  height: 32px;
+  min-width: 48px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pantry-adj-btn.neg { color: #fda4af; border-color: rgba(244, 63, 94, 0.28); background: rgba(244, 63, 94, 0.08); }
+.pantry-adj-btn.pos { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.1); }
+.pantry-card-qol .pantry-srv-input {
+  width: 64px;
+  height: 32px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pantry-frac-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pantry-sign-toggle {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pantry-sign-toggle.pos { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.38); }
+.pantry-sign-toggle.neg { color: #fda4af; background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.38); }
+.pantry-frac-btns {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  justify-content: flex-end;
+}
+.pantry-frac-btn {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pantry-frac-btn.pos { color: #6ee7b7; }
+.pantry-frac-btn.neg { color: #fda4af; }
+.pantry-adj-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}

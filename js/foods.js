@@ -1,9 +1,9 @@
 import {
-  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS, ICON_PACKS, ICONIFY_FOOD_PREFIXES
+  ALL_UNITS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, ICONS, MEAL_TYPES, ICON_PACKS, ICONIFY_FOOD_PREFIXES
 } from './constants.js';
 import {
-  store, saveState, ensureDay, toDateKey, getLogicalTodayKey, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
-  uid, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, emptyNutrients,
+  store, saveState, ensureDay, toDateKey, getLogicalTodayKey, getTimeOfDayMealTypes, parseDateKey, shiftDateKey, nowTime, fmtTime12, fmtDateLabel,
+  uid, fmtVal, fmtMoney, esc, renderIcon, getCachedSvg, setCachedSvg, batchFetchSvgs, normalizeQty, emptyNutrients,
   defaultUnitsPerServing, getIngredient, getIngCostPerServing,
   calcItemServings, calcItemNutrients, calcFoodNutrients, calcFoodCost,
   createEntrySnapshot, getEntryDisplay, getEntryNutrients, getEntryCost,
@@ -209,7 +209,11 @@ if (foodRecToggleBtn) {
   });
 }
 
-function getRecommendedFoods(entries) {
+function getMealFilter() {
+  return store.state?.ui?.foodMealFilter || 'all';
+}
+
+function getRecommendedFoods(entries, mealFilter = 'all') {
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
   const bioMet = countBioGoalsMet(totals, hasLogs);
@@ -237,12 +241,23 @@ function getRecommendedFoods(entries) {
     return { picks: [], reason: 'goals-met' };
   }
 
+  const tod = getTimeOfDayMealTypes();
+  const activeMealTypes = mealFilter !== 'all' ? [mealFilter] : tod.types;
   const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
   const scored = [];
   let skippedEaten = 0;
 
   for (const f of store.state.foods) {
     if (eatenFoodIds.has(f.id)) { skippedEaten++; continue; }
+    const fMeals = Array.isArray(f.mealTypes) ? f.mealTypes : [];
+    let timeMatch = 1; // untagged foods stay eligible below exact matches
+    if (mealFilter !== 'all') {
+      if (!fMeals.includes(mealFilter)) continue;
+      timeMatch = 2;
+    } else if (fMeals.length > 0) {
+      if (!fMeals.some(mt => activeMealTypes.includes(mt))) continue;
+      timeMatch = 2;
+    }
     const fn = calcFoodNutrients(f);
     // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
     let safe = true;
@@ -281,6 +296,7 @@ function getRecommendedFoods(entries) {
         n: fn,
         cost: calcFoodCost(f),
         score,
+        timeMatch,
         inStock: pantry.inStock,
         missing: pantry.missing,
         topFills: contributions.slice(0, 2)
@@ -288,10 +304,11 @@ function getRecommendedFoods(entries) {
     }
   }
 
-  // Prioritize meals you currently have all ingredients for, then highest gap-fill score
-  scored.sort((a, b) => (Number(b.inStock) - Number(a.inStock)) || (b.score - a.score));
+  // Prioritize time-of-day match + in-stock pantry meals, then highest gap-fill score
+  scored.sort((a, b) => (b.timeMatch - a.timeMatch) || (Number(b.inStock) - Number(a.inStock)) || (b.score - a.score));
   return {
     picks: scored,
+    todLabel: mealFilter !== 'all' ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter} picks` : tod.label,
     reason: scored.length ? 'ok' : (skippedEaten > 0 ? 'all-eaten' : 'no-match')
   };
 }
@@ -413,9 +430,33 @@ export function renderFoodsTab() {
     opt.classList.toggle('active', !recOnly && opt.dataset.sort === sortMode);
   });
 
+  const mealFilter = getMealFilter();
+  const mealBar = document.getElementById('foodMealFilterBar');
+  if (mealBar) {
+    const opts = [{ id: 'all', label: 'All' }, ...MEAL_TYPES];
+    mealBar.innerHTML = opts.map(m => {
+      const cnt = m.id === 'all'
+        ? store.state.foods.length
+        : store.state.foods.filter(f => Array.isArray(f.mealTypes) && f.mealTypes.includes(m.id)).length;
+      return `<button type="button" class="meal-pill${mealFilter === m.id ? ' active' : ''}" data-meal-filter="${m.id}">${m.label}${cnt > 0 && m.id !== 'all' ? ` <span class="num" style="opacity:.7;">${cnt}</span>` : ''}</button>`;
+    }).join('');
+    mealBar.querySelectorAll('[data-meal-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        store.state.ui.foodMealFilter = btn.dataset.mealFilter;
+        saveState();
+        renderFoodsTab();
+      });
+    });
+  }
+
+  const recBanner = document.getElementById('recTimeBanner');
   const grid = document.getElementById('foodsGrid');
   if (recOnly) {
-    const { picks, reason } = getRecommendedFoods(entries);
+    const { picks, todLabel, reason } = getRecommendedFoods(entries, mealFilter);
+    if (recBanner) {
+      recBanner.textContent = `★ ${todLabel}`;
+      recBanner.classList.remove('hidden');
+    }
     document.getElementById('sortedFoodsCountPill').textContent = String(picks.length);
     if (picks.length === 0) {
       const msg = reason === 'goals-met'
@@ -449,7 +490,7 @@ export function renderFoodsTab() {
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
-              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}</div>
             </div>
           </div>
           <div class="food-rec-fills num">★ ${fillTxt}</div>
@@ -465,8 +506,12 @@ export function renderFoodsTab() {
       `;
     }).join('');
   } else {
-    document.getElementById('sortedFoodsCountPill').textContent = String(store.state.foods.length);
-    const sortedFoods = getSortedFoods();
+    if (recBanner) recBanner.classList.add('hidden');
+    const allSorted = getSortedFoods();
+    const sortedFoods = mealFilter === 'all'
+      ? allSorted
+      : allSorted.filter(({ food }) => Array.isArray(food.mealTypes) && food.mealTypes.includes(mealFilter));
+    document.getElementById('sortedFoodsCountPill').textContent = String(sortedFoods.length);
     const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
       const myEntries = entries.filter(e => e.foodId === food.id);
       const count = normalizeQty(myEntries.reduce((a, e) => a + (normalizeQty(e.qty) || 1), 0));
@@ -478,7 +523,7 @@ export function renderFoodsTab() {
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
               <div class="food-card-name">${esc(food.name)}</div>
-              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}</div>
+              <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}</div>
             </div>
           </div>
 
@@ -740,7 +785,7 @@ document.getElementById('dupIngBtn').addEventListener('click', () => {
 export const builderBackdrop = document.getElementById('builderModalBackdrop');
 function openBuilder(foodId = null) {
   const existing = foodId ? store.state.foods.find(f => f.id === foodId) : null;
-  store.builderState = { editFoodId: existing ? existing.id : null, name: existing ? existing.name : '', icon: existing ? (existing.icon || '🍽️') : '🍽️', items: existing ? JSON.parse(JSON.stringify(existing.items || [])) : [] };
+  store.builderState = { editFoodId: existing ? existing.id : null, name: existing ? existing.name : '', icon: existing ? (existing.icon || '🍽️') : '🍽️', mealTypes: existing && Array.isArray(existing.mealTypes) ? [...existing.mealTypes] : [], items: existing ? JSON.parse(JSON.stringify(existing.items || [])) : [] };
   document.getElementById('builderTitle').textContent = existing ? 'Edit Food' : 'Add New Food';
   document.getElementById('bName').value = store.builderState.name;
   document.getElementById('selectedEmojiDisplay').innerHTML = renderIcon(store.builderState.icon, 24);
@@ -754,7 +799,7 @@ function openBuilder(foodId = null) {
     if (iconSearchEl) iconSearchEl.value = '';
     renderIconPicker();
   });
-  renderIconPicker(); renderIngSearch(); renderSelectedIngs();
+  renderBuilderMealTypes(); renderIconPicker(); renderIngSearch(); renderSelectedIngs();
   builderBackdrop.classList.add('open');
 }
 export function closeBuilder() { builderBackdrop.classList.remove('open'); }
@@ -763,6 +808,23 @@ document.getElementById('cancelBuilderBtn').addEventListener('click', closeBuild
 document.getElementById('toggleCustomIngBtn').addEventListener('click', () => openIngModal(null, 'builder'));
 builderBackdrop.addEventListener('click', ev => { if (ev.target === builderBackdrop) closeBuilder(); });
 
+function renderBuilderMealTypes() {
+  const wrap = document.getElementById('builderMealTypes');
+  if (!wrap) return;
+  const sel = new Set(store.builderState.mealTypes || []);
+  wrap.innerHTML = MEAL_TYPES.map(m =>
+    `<button type="button" class="meal-pill${sel.has(m.id) ? ' active' : ''}" data-bmeal="${m.id}">${m.label}</button>`
+  ).join('');
+  wrap.querySelectorAll('[data-bmeal]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.bmeal;
+    const cur = new Set(store.builderState.mealTypes || []);
+    if (cur.has(id)) cur.delete(id); else cur.add(id);
+    store.builderState.mealTypes = [...cur];
+    renderBuilderMealTypes();
+  }));
+}
+
+const collectionFoodCache = new Map();
 const iconSearchCache = new Map();
 let builderIconPack = 'emoji';
 let builderIconTimer = null;
@@ -770,31 +832,73 @@ let qlIconPack = 'emoji';
 let qlIconTimer = null;
 let qlSelectedIcon = '🥡';
 
-async function fetchOpenSourceIcons(query, limit = 64) {
+const FOOD_CAT_RE = /food|drink|fruit|veg|meal|dish|kitchen|bake|cook|coffee|tea|beverage|sweet|candy|snack|bread|meat|fish|dairy/i;
+
+async function fetchCollectionFoodIcons(prefix) {
+  if (!prefix) return ICONS;
+  if (collectionFoodCache.has(prefix)) return collectionFoodCache.get(prefix);
+  try {
+    const res = await fetch(`https://api.iconify.design/collection?prefix=${encodeURIComponent(prefix)}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const names = [];
+    const seen = new Set();
+    const cats = data.categories || {};
+    for (const [catName, list] of Object.entries(cats)) {
+      if (FOOD_CAT_RE.test(catName) && Array.isArray(list)) {
+        for (const n of list) {
+          if (!seen.has(n)) { seen.add(n); names.push(n); }
+        }
+      }
+    }
+    if (!names.length && Array.isArray(data.uncategorized)) {
+      for (const n of data.uncategorized.slice(0, 120)) {
+        if (!seen.has(n)) { seen.add(n); names.push(n); }
+      }
+    }
+    const ids = names.map(n => `svg:${prefix}:${n}`);
+    if (ids.length) collectionFoodCache.set(prefix, ids);
+    return ids;
+  } catch (_) {
+    return [];
+  }
+}
+
+async function searchOpenSourceIcons(query, activePrefix = null, limit = 72) {
   const q = String(query || '').trim().toLowerCase();
   if (!q) return [];
-  const cacheKey = `${q}|${limit}`;
+  const cacheKey = `${activePrefix || 'all'}|${q}|${limit}`;
   if (iconSearchCache.has(cacheKey)) return iconSearchCache.get(cacheKey);
-  const terms = q.split(/\s+/).filter(Boolean);
-  const queries = terms.length > 2 ? terms.slice(0, 4) : [q];
+
   const seen = new Set();
   const out = [];
-  const perLimit = Math.max(16, Math.ceil(limit / queries.length));
-  await Promise.all(queries.map(async term => {
-    try {
-      const url = `https://api.iconify.design/search?query=${encodeURIComponent(term)}&prefixes=${encodeURIComponent(ICONIFY_FOOD_PREFIXES)}&limit=${perLimit}`;
-      const res = await fetch(url);
-      if (!res.ok) return;
+  // 1. Instant filter across any already-loaded open-source food collections
+  for (const [pref, list] of collectionFoodCache.entries()) {
+    if (activePrefix && pref !== activePrefix) continue;
+    for (const id of list) {
+      if (id.toLowerCase().includes(q) && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  // 2. Single clean Iconify search request across open-source food icon sets
+  try {
+    const prefixes = activePrefix || ICONIFY_FOOD_PREFIXES;
+    const url = `https://api.iconify.design/search?query=${encodeURIComponent(q)}&prefixes=${encodeURIComponent(prefixes)}&limit=${limit}`;
+    const res = await fetch(url);
+    if (res.ok) {
       const data = await res.json();
       for (const id of (data.icons || [])) {
         const val = `svg:${id}`;
         if (!seen.has(val)) { seen.add(val); out.push(val); }
       }
-    } catch (_) {}
-  }));
-  const finalList = out.slice(0, limit);
-  if (finalList.length) iconSearchCache.set(cacheKey, finalList);
-  return finalList;
+    }
+  } catch (_) {}
+
+  const sliced = out.slice(0, limit);
+  if (sliced.length) iconSearchCache.set(cacheKey, sliced);
+  return sliced;
 }
 
 function renderIconPacksBar(containerId, activeId, onPick) {
@@ -809,17 +913,28 @@ function renderIconPacksBar(containerId, activeId, onPick) {
   }));
 }
 
-function renderIconGrid(box, items, selectedVal, onSelect, size = 22) {
+async function renderSvgGrid(box, items, selectedVal, onSelect, size = 22) {
   if (!box) return;
-  if (!items.length) {
+  const svgIds = items.filter(ic => ic.startsWith('svg:'));
+  if (svgIds.length) {
+    await batchFetchSvgs(svgIds, false);
+  }
+  // Only render emojis + SVGs whose inline body actually loaded (zero broken images!)
+  const valid = items.filter(ic => !ic.startsWith('svg:') || !!getCachedSvg(ic.slice(4)));
+  if (!valid.length) {
     box.innerHTML = '<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">No icons found — try another food keyword (e.g. salmon, oats, avocado, steak, taco)</div>';
     return;
   }
-  box.innerHTML = items.map(ic =>
+  box.innerHTML = valid.map(ic =>
     `<button type="button" class="emoji-opt${selectedVal === ic ? ' selected' : ''}" data-ic="${esc(ic)}" title="${esc(ic.startsWith('svg:') ? ic.slice(4) : ic)}">${renderIcon(ic, size)}</button>`
   ).join('');
   box.querySelectorAll('.emoji-opt').forEach(btn => btn.addEventListener('click', () => {
-    onSelect(btn.dataset.ic);
+    const val = btn.dataset.ic;
+    if (val.startsWith('svg:')) {
+      const entry = getCachedSvg(val.slice(4));
+      if (entry) setCachedSvg(val.slice(4), entry, true); // persist picked SVG offline!
+    }
+    onSelect(val);
   }));
 }
 
@@ -832,20 +947,20 @@ async function renderIconPicker() {
     document.getElementById('selectedEmojiDisplay').innerHTML = renderIcon(val, 24);
     box.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('selected', b.dataset.ic === val));
   };
-  if (q) {
-    box.innerHTML = '<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source icons...</div>';
-    const svgs = await fetchOpenSourceIcons(q, 64);
-    renderIconGrid(box, svgs, store.builderState.icon, pickHandler, 22);
-    return;
-  }
   const pack = ICON_PACKS.find(pk => pk.id === builderIconPack) || ICON_PACKS[0];
-  if (!pack.query) {
-    renderIconGrid(box, ICONS, store.builderState.icon, pickHandler, 20);
+  if (q) {
+    box.innerHTML = '<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source food icons...</div>';
+    const svgs = await searchOpenSourceIcons(q, pack.prefix, 72);
+    await renderSvgGrid(box, svgs, store.builderState.icon, pickHandler, 22);
     return;
   }
-  box.innerHTML = `<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading ${esc(pack.label)} icons...</div>`;
-  const svgs = await fetchOpenSourceIcons(pack.query, 72);
-  renderIconGrid(box, svgs.length ? svgs : ICONS, store.builderState.icon, pickHandler, 22);
+  if (!pack.prefix) {
+    await renderSvgGrid(box, ICONS, store.builderState.icon, pickHandler, 20);
+    return;
+  }
+  box.innerHTML = `<div style="grid-column:1/-1;padding:12px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading all ${esc(pack.label)} food icons...</div>`;
+  const allPack = await fetchCollectionFoodIcons(pack.prefix);
+  await renderSvgGrid(box, allPack.slice(0, 120), store.builderState.icon, pickHandler, 22);
 }
 
 const iconSearchInp = document.getElementById('iconSearchInput');
@@ -953,7 +1068,7 @@ document.getElementById('saveFoodBtn').addEventListener('click', () => {
   const name = document.getElementById('bName').value.trim();
   if (!name) { toast('Please name your food'); return; }
   if (store.builderState.items.length === 0) { toast('Add at least one ingredient'); return; }
-  const payload = { id: store.builderState.editFoodId || uid('food'), name, icon: store.builderState.icon, items: JSON.parse(JSON.stringify(store.builderState.items)) };
+  const payload = { id: store.builderState.editFoodId || uid('food'), name, icon: store.builderState.icon, mealTypes: [...(store.builderState.mealTypes || [])], items: JSON.parse(JSON.stringify(store.builderState.items)) };
   if (store.builderState.editFoodId) {
     const idx = store.state.foods.findIndex(f => f.id === store.builderState.editFoodId);
     if (idx >= 0) store.state.foods[idx] = payload;
@@ -989,20 +1104,20 @@ async function renderQuickLogIcons() {
     if (inp) inp.value = val;
     box.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('selected', b.dataset.ic === val));
   };
-  if (q) {
-    box.innerHTML = '<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source icons...</div>';
-    const svgs = await fetchOpenSourceIcons(q, 48);
-    renderIconGrid(box, svgs, qlSelectedIcon, pickHandler, 20);
-    return;
-  }
   const pack = ICON_PACKS.find(pk => pk.id === qlIconPack) || ICON_PACKS[0];
-  if (!pack.query) {
-    renderIconGrid(box, ICONS, qlSelectedIcon, pickHandler, 19);
+  if (q) {
+    box.innerHTML = '<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Searching open-source food icons...</div>';
+    const svgs = await searchOpenSourceIcons(q, pack.prefix, 60);
+    await renderSvgGrid(box, svgs, qlSelectedIcon, pickHandler, 20);
     return;
   }
-  box.innerHTML = `<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading ${esc(pack.label)} icons...</div>`;
-  const svgs = await fetchOpenSourceIcons(pack.query, 56);
-  renderIconGrid(box, svgs.length ? svgs : ICONS, qlSelectedIcon, pickHandler, 20);
+  if (!pack.prefix) {
+    await renderSvgGrid(box, ICONS, qlSelectedIcon, pickHandler, 19);
+    return;
+  }
+  box.innerHTML = `<div style="grid-column:1/-1;padding:10px;text-align:center;font-size:11.5px;color:var(--text-dim);">Loading all ${esc(pack.label)} food icons...</div>`;
+  const allPack = await fetchCollectionFoodIcons(pack.prefix);
+  await renderSvgGrid(box, allPack.slice(0, 90), qlSelectedIcon, pickHandler, 20);
 }
 const qlIconSearchInp = document.getElementById('qlIconSearchInput');
 if (qlIconSearchInp) {

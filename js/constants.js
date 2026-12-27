@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.7.2';
 export const STORAGE_KEY = 'nutrixp_v3_state';
 
 export const ALL_UNITS = ['g', 'oz', 'lb', 'ml', 'fl oz', 'tsp', 'tbsp', 'cup', 'scoop', 'slice', 'piece', 'serving'];
@@ -6,14 +6,12 @@ export const WEIGHT_TO_G = { g: 1, oz: 28.349523, lb: 453.59237 };
 export const VOL_TO_ML   = { ml: 1, tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.5735, cup: 236.588 };
 
 export const NUTRIENTS = [
-  // Macros & Label Fats/Carbs (12) — scored:true counted in the 15-goal FDA Label Score
+  // Macros & Label Fats/Carbs (10) — all 15 FDA mandatory label nutrients
   { key:'calories',     label:'Calories',            unit:'kcal', group:'macro', dec:0, min:2000, target:2500, warn:null, max:null, scored:true },
   { key:'protein',      label:'Protein',             unit:'g',    group:'macro', dec:1, min:50,   target:120,  warn:null, max:null, scored:true },
   { key:'totalFat',     label:'Total Fat',           unit:'g',    group:'macro', dec:1, min:45,   target:78,   warn:null, max:null, scored:true },
   { key:'satFat',       label:'Saturated Fat',       unit:'g',    group:'macro', dec:1, min:null, target:20,   warn:16,   max:20,   isLimit:true, scored:true },
   { key:'transFat',     label:'Trans Fat',           unit:'g',    group:'macro', dec:1, min:null, target:0,    warn:1,    max:2,    isLimit:true, scored:true },
-  { key:'monoFat',      label:'Monounsaturated Fat', unit:'g',    group:'macro', dec:1, min:20,   target:30,   warn:null, max:null, scored:false },
-  { key:'polyFat',      label:'Polyunsaturated Fat', unit:'g',    group:'macro', dec:1, min:12,   target:18,   warn:null, max:null, scored:false },
   { key:'cholesterol',  label:'Cholesterol',         unit:'mg',   group:'macro', dec:0, min:null, target:300,  warn:240,  max:300,  isLimit:true, scored:true },
   { key:'totalCarbs',   label:'Total Carbs',         unit:'g',    group:'macro', dec:1, min:130,  target:275,  warn:null, max:null, scored:true },
   { key:'fiber',        label:'Dietary Fiber',       unit:'g',    group:'macro', dec:1, min:28,   target:32,   warn:null, max:null, scored:true },

@@ -508,7 +508,7 @@ export function normalizeImportedData(rawObj) {
     schemaVersion: 3,
     ingredients: mergedIngredients,
     foods: Array.isArray(p.foods) ? p.foods : [],
-    targets: { ...base.targets, ...(p.targets || {}) },
+    targets: (() => { const t = { ...base.targets, ...(p.targets || {}) }; delete t.monoFat; delete t.polyFat; return t; })(),
     profile: { ...base.profile, ...(p.profile || {}) },
     days: normalizedDays,
     weightLogs: Array.isArray(p.weightLogs)

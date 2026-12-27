@@ -116,7 +116,15 @@ function confirmDeleteIngredient(id) {
     ? `Removes "${ing.name}" from your library and from ${affectedFoods.length} saved food${affectedFoods.length === 1 ? '' : 's'}. Past logged entries stay intact via snapshots.`
     : 'Removes this ingredient from your library. Past logged entries stay intact via snapshots.';
   openConfirm(`Delete "${ing.name}"?`, msg, () => {
-    store.state.ingredients = store.state.ingredients.filter(i => i.id !== id);
+    const ingIdx = store.state.ingredients.findIndex(i => i.id === id);
+    if (ingIdx < 0) return;
+    const ingSnapshot = JSON.parse(JSON.stringify(store.state.ingredients[ingIdx]));
+    const affectedSnapshots = store.state.foods
+      .filter(f => (f.items || []).some(it => it.ingId === id))
+      .map(f => ({ id: f.id, items: JSON.parse(JSON.stringify(f.items || [])) }));
+    const builderItemsSnap = JSON.parse(JSON.stringify(store.builderState.items || []));
+
+    store.state.ingredients.splice(ingIdx, 1);
     store.state.foods = store.state.foods.map(f => ({
       ...f,
       items: (f.items || []).filter(it => it.ingId !== id)
@@ -126,9 +134,29 @@ function confirmDeleteIngredient(id) {
     if (store.ingModalState.editIngId === id) closeIngModal();
     if (builderBackdrop.classList.contains('open')) { renderIngSearch(); renderSelectedIngs(); }
     store.render(false);
-    toast(affectedFoods.length > 0
-      ? `Ingredient deleted (updated ${affectedFoods.length} food${affectedFoods.length === 1 ? '' : 's'})`
-      : 'Ingredient deleted');
+    const delMsg = affectedSnapshots.length > 0
+      ? `Deleted "${ingSnapshot.name}" (updated ${affectedSnapshots.length} food${affectedSnapshots.length === 1 ? '' : 's'})`
+      : `Deleted "${ingSnapshot.name}"`;
+    toast(delMsg, {
+      undoLabel: 'Undo',
+      onUndo: () => {
+        if (!store.state.ingredients.some(i => i.id === ingSnapshot.id)) {
+          store.state.ingredients.splice(Math.min(ingIdx, store.state.ingredients.length), 0, JSON.parse(JSON.stringify(ingSnapshot)));
+        }
+        affectedSnapshots.forEach(snap => {
+          const targetFood = store.state.foods.find(f => f.id === snap.id);
+          if (targetFood) targetFood.items = JSON.parse(JSON.stringify(snap.items));
+        });
+        if (builderBackdrop.classList.contains('open')) {
+          store.builderState.items = JSON.parse(JSON.stringify(builderItemsSnap));
+          renderIngSearch();
+          renderSelectedIngs();
+        }
+        saveState();
+        store.render(false);
+        toast(`Restored "${ingSnapshot.name}"`);
+      }
+    });
   });
 }
 
@@ -162,9 +190,24 @@ function getSortedFoods() {
   return withMeta;
 }
 
+const FOOD_MEAL_LABELS = {
+  all: 'All',
+  breakfast: 'B',
+  lunch: 'L',
+  dinner: 'D',
+  snack: 'S'
+};
+
 function closeFoodSortMenu() {
   const menu = document.getElementById('foodSortMenu');
   const btn = document.getElementById('foodSortBtn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function closeFoodMealMenu() {
+  const menu = document.getElementById('foodMealFilterMenu');
+  const btn = document.getElementById('foodMealFilterBtn');
   if (menu) menu.classList.add('hidden');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
@@ -181,6 +224,7 @@ document.getElementById('sortedFoodsToggle').addEventListener('click', () => {
 });
 document.getElementById('foodSortBtn').addEventListener('click', ev => {
   ev.stopPropagation();
+  closeFoodMealMenu();
   const menu = document.getElementById('foodSortMenu');
   const isOpen = !menu.classList.contains('hidden');
   menu.classList.toggle('hidden', isOpen);
@@ -196,8 +240,30 @@ document.querySelectorAll('#foodSortMenu .sort-opt').forEach(opt => {
     renderFoodsTab();
   });
 });
+const foodMealFilterBtn = document.getElementById('foodMealFilterBtn');
+if (foodMealFilterBtn) {
+  foodMealFilterBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    closeFoodSortMenu();
+    const menu = document.getElementById('foodMealFilterMenu');
+    if (!menu) return;
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    ev.currentTarget.setAttribute('aria-expanded', String(!isOpen));
+  });
+}
+document.querySelectorAll('#foodMealFilterMenu .sort-opt').forEach(opt => {
+  opt.addEventListener('click', ev => {
+    ev.stopPropagation();
+    store.state.ui.foodMealFilter = opt.dataset.mealFilter || 'all';
+    saveState();
+    closeFoodMealMenu();
+    renderFoodsTab();
+  });
+});
 document.addEventListener('click', ev => {
-  if (!ev.target.closest('.sort-wrap')) closeFoodSortMenu();
+  if (!ev.target.closest('#foodSortWrap')) closeFoodSortMenu();
+  if (!ev.target.closest('#foodMealWrap')) closeFoodMealMenu();
 });
 
 const foodRecToggleBtn = document.getElementById('foodRecToggleBtn');
@@ -324,23 +390,33 @@ export function renderFoodsTab() {
   const day = store.state.days[store.currentDate];
   const entries = (day && day.modules && day.modules.nutrition && day.modules.nutrition.entries) || [];
 
-  // 1. TODAY'S LOG (top collapsible section, shown once >=1 entry exists)
+  // 1. TODAY'S LOG (always visible so + Quick Log lives at its bottom)
   const logSection = document.getElementById('todayLogSection');
   const logOpen = store.state.ui.logSectionOpen !== false;
-  logSection.classList.toggle('hidden', entries.length === 0);
+  const isEmpty = entries.length === 0;
+  logSection.classList.remove('hidden');
+  logSection.classList.toggle('is-empty', isEmpty);
   logSection.classList.toggle('collapsed', !logOpen);
   document.getElementById('todayLogToggle').setAttribute('aria-expanded', String(logOpen));
   document.getElementById('todayLogBody').classList.toggle('hidden', !logOpen);
 
-  if (entries.length > 0) {
-    const todayKey = getLogicalTodayKey();
-    const logLabel = store.currentDate === todayKey
-      ? "Today's Log"
-      : store.currentDate === shiftDateKey(todayKey, -1)
-        ? "Yesterday's Log"
-        : `${parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} Log`;
-    document.getElementById('todayLogTitle').textContent = logLabel;
-    document.getElementById('logCountPill').textContent = String(entries.length);
+  const todayKey = getLogicalTodayKey();
+  const logLabel = store.currentDate === todayKey
+    ? "Today's Log"
+    : store.currentDate === shiftDateKey(todayKey, -1)
+      ? "Yesterday's Log"
+      : `${parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} Log`;
+  document.getElementById('todayLogTitle').textContent = logLabel;
+  document.getElementById('logCountPill').textContent = String(entries.length);
+  const summaryPill = document.getElementById('logSummaryPill');
+  const clearBtn = document.getElementById('clearDayBtn');
+  if (summaryPill) summaryPill.classList.toggle('hidden', isEmpty);
+  if (clearBtn) clearBtn.classList.toggle('hidden', isEmpty);
+
+  if (isEmpty) {
+    document.getElementById('todayLogRows').innerHTML =
+      '<div class="log-empty-hint">Nothing logged yet — tap a food below or use + Quick Log for a one-off meal.</div>';
+  } else {
 
     let totalKcal = 0, totalCost = 0;
     const ordered = entries.map((e, idx) => ({ e, idx }))
@@ -431,23 +507,13 @@ export function renderFoodsTab() {
   });
 
   const mealFilter = getMealFilter();
-  const mealBar = document.getElementById('foodMealFilterBar');
-  if (mealBar) {
-    const opts = [{ id: 'all', label: 'All' }, ...MEAL_TYPES];
-    mealBar.innerHTML = opts.map(m => {
-      const cnt = m.id === 'all'
-        ? store.state.foods.length
-        : store.state.foods.filter(f => Array.isArray(f.mealTypes) && f.mealTypes.includes(m.id)).length;
-      return `<button type="button" class="meal-pill${mealFilter === m.id ? ' active' : ''}" data-meal-filter="${m.id}">${m.label}${cnt > 0 && m.id !== 'all' ? ` <span class="num" style="opacity:.7;">${cnt}</span>` : ''}</button>`;
-    }).join('');
-    mealBar.querySelectorAll('[data-meal-filter]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        store.state.ui.foodMealFilter = btn.dataset.mealFilter;
-        saveState();
-        renderFoodsTab();
-      });
-    });
-  }
+  const mealLbl = document.getElementById('foodMealFilterLabel');
+  if (mealLbl) mealLbl.textContent = FOOD_MEAL_LABELS[mealFilter] || 'All';
+  const mealBtn = document.getElementById('foodMealFilterBtn');
+  if (mealBtn) mealBtn.classList.toggle('is-filtered', mealFilter !== 'all');
+  document.querySelectorAll('#foodMealFilterMenu .sort-opt').forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.mealFilter === mealFilter);
+  });
 
   const recBanner = document.getElementById('recTimeBanner');
   const grid = document.getElementById('foodsGrid');
@@ -588,31 +654,94 @@ export function logFood(foodId, qty = 1) {
   toast(`Logged ${f.name}${q !== 1 ? ` (×${fmtVal(q, 2)})` : ''}`);
 }
 export function decFood(foodId) {
-  const list = ensureDay(store.currentDate).modules.nutrition.entries;
+  const dk = store.currentDate;
+  const list = ensureDay(dk).modules.nutrition.entries;
+  let removed = null;
+  let removedIdx = -1;
   for (let i = list.length - 1; i >= 0; i--) {
     if (list[i].foodId === foodId) {
-      const removed = list.splice(i, 1)[0];
-      applyEntryPantryDelta(removed, -(normalizeQty(removed.qty) || 1));
+      removedIdx = i;
+      removed = JSON.parse(JSON.stringify(list.splice(i, 1)[0]));
       break;
     }
   }
-  saveState(); store.render(false);
+  if (!removed) return;
+  const qty = normalizeQty(removed.qty) || 1;
+  applyEntryPantryDelta(removed, -qty);
+  saveState();
+  store.render(false);
+  const name = getEntryDisplay(removed).name;
+  toast(`Removed ${name}`, {
+    undoLabel: 'Undo',
+    onUndo: () => {
+      const targetList = ensureDay(dk).modules.nutrition.entries;
+      if (targetList.some(e => e.id === removed.id)) return;
+      const copy = JSON.parse(JSON.stringify(removed));
+      targetList.splice(Math.min(removedIdx, targetList.length), 0, copy);
+      applyEntryPantryDelta(copy, qty);
+      saveState();
+      store.render(false);
+      toast(`Restored ${name}`);
+    }
+  });
 }
 export function removeEntry(entryId) {
-  const day = ensureDay(store.currentDate);
-  const target = day.modules.nutrition.entries.find(e => e.id === entryId);
-  if (target) applyEntryPantryDelta(target, -(normalizeQty(target.qty) || 1));
-  day.modules.nutrition.entries = day.modules.nutrition.entries.filter(e => e.id !== entryId);
-  saveState(); store.render(false);
+  const dk = store.currentDate;
+  const list = ensureDay(dk).modules.nutrition.entries;
+  const idx = list.findIndex(e => e.id === entryId);
+  if (idx < 0) return;
+  const removed = JSON.parse(JSON.stringify(list.splice(idx, 1)[0]));
+  const qty = normalizeQty(removed.qty) || 1;
+  applyEntryPantryDelta(removed, -qty);
+  saveState();
+  store.render(false);
+  const name = getEntryDisplay(removed).name;
+  toast(`Removed ${name}`, {
+    undoLabel: 'Undo',
+    onUndo: () => {
+      const targetList = ensureDay(dk).modules.nutrition.entries;
+      if (targetList.some(e => e.id === removed.id)) return;
+      const copy = JSON.parse(JSON.stringify(removed));
+      targetList.splice(Math.min(idx, targetList.length), 0, copy);
+      applyEntryPantryDelta(copy, qty);
+      saveState();
+      store.render(false);
+      toast(`Restored ${name}`);
+    }
+  });
 }
 document.getElementById('clearDayBtn').addEventListener('click', () => {
-  openConfirm('Clear Logged Entries?', 'Removes all logged food entries for ' + fmtDateLabel(store.currentDate) + ' and refunds their ingredients to Pantry.', () => {
-    const day = ensureDay(store.currentDate);
-    for (const e of (day.modules.nutrition.entries || [])) {
+  const dk = store.currentDate;
+  openConfirm('Clear Logged Entries?', 'Removes all logged food entries for ' + fmtDateLabel(dk) + ' and refunds their ingredients to Pantry.', () => {
+    const day = ensureDay(dk);
+    const backup = JSON.parse(JSON.stringify(day.modules.nutrition.entries || []));
+    if (backup.length === 0) return;
+    for (const e of backup) {
       applyEntryPantryDelta(e, -(normalizeQty(e.qty) || 1));
     }
     day.modules.nutrition.entries = [];
-    saveState(); store.render(false); toast('Day cleared & pantry refunded');
+    saveState();
+    store.render(false);
+    toast(`Cleared ${backup.length} entr${backup.length === 1 ? 'y' : 'ies'} & refunded pantry`, {
+      undoLabel: 'Undo',
+      onUndo: () => {
+        const targetList = ensureDay(dk).modules.nutrition.entries;
+        const existingIds = new Set(targetList.map(e => e.id));
+        const restored = [];
+        for (const e of backup) {
+          if (!existingIds.has(e.id)) {
+            const copy = JSON.parse(JSON.stringify(e));
+            restored.push(copy);
+            applyEntryPantryDelta(copy, normalizeQty(copy.qty) || 1);
+          }
+        }
+        if (restored.length === 0) return;
+        day.modules.nutrition.entries = [...restored, ...targetList];
+        saveState();
+        store.render(false);
+        toast(`Restored ${restored.length} entr${restored.length === 1 ? 'y' : 'ies'}`);
+      }
+    });
   });
 });
 
@@ -1081,11 +1210,28 @@ document.getElementById('saveFoodBtn').addEventListener('click', () => {
 });
 
 document.getElementById('deleteFoodBtn').addEventListener('click', () => {
-  const id = store.builderState.editFoodId, f = store.state.foods.find(x => x.id === id);
+  const id = store.builderState.editFoodId;
+  const f = store.state.foods.find(x => x.id === id);
   if (!f) return;
   openConfirm(`Delete "${f.name}"?`, 'Removes this food from your list. Past logged entries remain intact via snapshots.', () => {
-    store.state.foods = store.state.foods.filter(x => x.id !== id);
-    saveState(); closeBuilder(); store.render(false); toast('Food deleted');
+    const delIdx = store.state.foods.findIndex(x => x.id === id);
+    if (delIdx < 0) return;
+    const foodSnapshot = JSON.parse(JSON.stringify(store.state.foods[delIdx]));
+    store.state.foods.splice(delIdx, 1);
+    saveState();
+    closeBuilder();
+    store.render(false);
+    toast(`Deleted "${foodSnapshot.name}"`, {
+      undoLabel: 'Undo',
+      onUndo: () => {
+        if (!store.state.foods.some(x => x.id === foodSnapshot.id)) {
+          store.state.foods.splice(Math.min(delIdx, store.state.foods.length), 0, JSON.parse(JSON.stringify(foodSnapshot)));
+        }
+        saveState();
+        store.render(false);
+        toast(`Restored "${foodSnapshot.name}"`);
+      }
+    });
   });
 });
 

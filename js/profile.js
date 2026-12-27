@@ -309,10 +309,25 @@ export function renderWeightLogPanel() {
     }).join('');
     chipsEl.querySelectorAll('[data-del-wt]').forEach(btn => {
       btn.addEventListener('click', () => {
-        store.state.weightLogs = store.state.weightLogs.filter(x => x.date !== btn.dataset.delWt);
+        const delDate = btn.dataset.delWt;
+        const idx = store.state.weightLogs.findIndex(x => x.date === delDate);
+        if (idx < 0) return;
+        const removed = JSON.parse(JSON.stringify(store.state.weightLogs[idx]));
+        store.state.weightLogs.splice(idx, 1);
         saveState();
         store.render(false);
-        toast('Body log removed');
+        toast('Body log removed', {
+          undoLabel: 'Undo',
+          onUndo: () => {
+            if (!store.state.weightLogs.some(x => x.date === removed.date)) {
+              store.state.weightLogs.splice(Math.min(idx, store.state.weightLogs.length), 0, JSON.parse(JSON.stringify(removed)));
+              store.state.weightLogs.sort((a, b) => a.date.localeCompare(b.date));
+            }
+            saveState();
+            store.render(false);
+            toast('Body log restored');
+          }
+        });
       });
     });
   }

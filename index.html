@@ -47,8 +47,8 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
           Profile
         </button>
-        <button class="tab-btn tab-xp-hero" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
           Daily XP
           <span class="tab-flair-badge" id="dailyFlairBadge" aria-hidden="true"></span>
         </button>
@@ -255,7 +255,7 @@
     </div>
 
     <div id="foodsSubView">
-      <div class="log-section hidden" id="todayLogSection">
+      <div class="log-section" id="todayLogSection">
         <div class="section-head">
           <button type="button" class="coll-toggle" id="todayLogToggle" aria-expanded="true" aria-controls="todayLogBody">
             <svg class="coll-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -263,12 +263,15 @@
             <span class="count-pill num" id="logCountPill">0</span>
           </button>
           <div class="log-head-right">
-            <span class="log-summary-pill num" id="logSummaryPill">0 kcal</span>
-            <button type="button" class="btn" id="clearDayBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Clear Day</button>
+            <span class="log-summary-pill num hidden" id="logSummaryPill">0 kcal</span>
+            <button type="button" class="btn hidden" id="clearDayBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Clear Day</button>
           </div>
         </div>
         <div class="coll-body" id="todayLogBody">
           <div class="log-rows" id="todayLogRows"></div>
+        </div>
+        <div class="log-footer" id="todayLogFooter">
+          <button type="button" class="btn log-quick-btn" id="openQuickLogBtn" title="Log a one-off meal without saving it to Foods">+ Quick Log</button>
         </div>
       </div>
 
@@ -279,28 +282,39 @@
             <span>Sorted Foods</span>
             <span class="count-pill num" id="sortedFoodsCountPill">0</span>
           </button>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div class="foods-head-controls">
             <button type="button" class="rec-filter-btn" id="foodRecToggleBtn" aria-pressed="false" title="Filter to Recommended meals for remaining daily goals">★</button>
-            <button type="button" class="btn" id="openQuickLogBtn" style="height:30px;font-size:11.5px;padding:0 9px;" title="Log a one-off meal without saving it to Foods">+ Quick</button>
-            <div class="sort-wrap">
-            <button type="button" class="sort-btn" id="foodSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort foods">
-              <span id="foodSortLabel">A–Z</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
-            </button>
-            <div class="sort-menu hidden" id="foodSortMenu" role="menu">
-              <button type="button" class="sort-opt" data-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
-              <button type="button" class="sort-opt" data-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
-              <button type="button" class="sort-opt" data-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
-              <button type="button" class="sort-opt" data-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
-              <button type="button" class="sort-opt" data-sort="cost-asc" role="menuitem"><span>Cost (Low → High)</span></button>
-              <button type="button" class="sort-opt" data-sort="cost-desc" role="menuitem"><span>Cost (High → Low)</span></button>
-              <button type="button" class="sort-opt" data-sort="recent" role="menuitem"><span>Recently Added</span></button>
+            <div class="sort-wrap" id="foodMealWrap">
+              <button type="button" class="sort-btn meal-filter-btn" id="foodMealFilterBtn" aria-haspopup="menu" aria-expanded="false" title="Filter by meal type">
+                <span id="foodMealFilterLabel">All</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              </button>
+              <div class="sort-menu hidden" id="foodMealFilterMenu" role="menu">
+                <button type="button" class="sort-opt" data-meal-filter="all" role="menuitem"><span>All Meals</span></button>
+                <button type="button" class="sort-opt" data-meal-filter="breakfast" role="menuitem"><span>Breakfast (B)</span></button>
+                <button type="button" class="sort-opt" data-meal-filter="lunch" role="menuitem"><span>Lunch (L)</span></button>
+                <button type="button" class="sort-opt" data-meal-filter="dinner" role="menuitem"><span>Dinner (D)</span></button>
+                <button type="button" class="sort-opt" data-meal-filter="snack" role="menuitem"><span>Snack (S)</span></button>
+              </div>
             </div>
+            <div class="sort-wrap" id="foodSortWrap">
+              <button type="button" class="sort-btn" id="foodSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort foods">
+                <span id="foodSortLabel">A–Z</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+              </button>
+              <div class="sort-menu hidden" id="foodSortMenu" role="menu">
+                <button type="button" class="sort-opt" data-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+                <button type="button" class="sort-opt" data-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
+                <button type="button" class="sort-opt" data-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
+                <button type="button" class="sort-opt" data-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
+                <button type="button" class="sort-opt" data-sort="cost-asc" role="menuitem"><span>Cost (Low → High)</span></button>
+                <button type="button" class="sort-opt" data-sort="cost-desc" role="menuitem"><span>Cost (High → Low)</span></button>
+                <button type="button" class="sort-opt" data-sort="recent" role="menuitem"><span>Recently Added</span></button>
+              </div>
             </div>
           </div>
         </div>
         <div class="coll-body" id="sortedFoodsBody">
-          <div class="meal-filter-bar" id="foodMealFilterBar" role="group" aria-label="Filter by meal type"></div>
           <div class="rec-time-banner hidden" id="recTimeBanner"></div>
           <div class="foods-grid" id="foodsGrid"></div>
         </div>
@@ -726,7 +740,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.0</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.1</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

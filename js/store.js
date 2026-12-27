@@ -871,6 +871,8 @@ export function toast(msg, opts = null) {
     btn.className = 'toast-undo-btn';
     btn.textContent = opts.undoLabel;
     btn.addEventListener('click', () => {
+      if (dismissed) return;
+      btn.disabled = true;
       dismiss();
       opts.onUndo();
     });

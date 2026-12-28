@@ -1,5 +1,5 @@
 import {
-  NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
+  NUTRIENTS, NUTRIENT_MAP, NUTRIENT_INFO, SCORED_NUTRIENTS
 } from './constants.js';
 import {
   store, saveState, defaultTargets, fmtVal, esc, normalizeQty, renderIcon,
@@ -11,6 +11,29 @@ import {
 document.getElementById('xpSearchInput').addEventListener('input', () => {
   if (store.activeTab === 'xp') renderXpTab(calcDayNutrients(store.currentDate));
 });
+const expandedNutrientInfo = new Set();
+
+function renderNutrientInfoBlurb(nu, t) {
+  const info = NUTRIENT_INFO[nu.key];
+  if (!info) return '';
+  const parts = [];
+  if (t.min !== null && t.min !== undefined && t.min > 0) parts.push(`Min ${fmtVal(t.min, nu.dec)}${nu.unit}`);
+  if (t.target !== null && t.target !== undefined) parts.push(`${nu.isLimit ? 'Goal ≤' : 'Goal '}${fmtVal(t.target, nu.dec)}${nu.unit}`);
+  if (t.warn !== null && t.warn !== undefined && t.warn > 0) parts.push(`Warn ${fmtVal(t.warn, nu.dec)}${nu.unit}`);
+  if (t.max !== null && t.max !== undefined && t.max > 0) parts.push(`Max ${fmtVal(t.max, nu.dec)}${nu.unit}`);
+  const rangeStr = parts.join(' · ');
+  return `
+    <div class="dbar-info-blurb" data-nutr-blurb="${nu.key}">
+      <div class="dbar-info-role">${esc(info.role)}</div>
+      ${rangeStr ? `<div class="dbar-info-range num"><strong>Your targets:</strong> ${esc(rangeStr)}</div>` : ''}
+      <div class="dbar-info-grid">
+        <div class="dbar-info-col low"><strong>${nu.isLimit ? 'Under limit' : 'Too low'}:</strong> ${esc(info.low)}</div>
+        <div class="dbar-info-col high"><strong>${nu.isLimit ? 'Over limit' : 'Surplus / high'}:</strong> ${esc(info.high)}</div>
+      </div>
+    </div>
+  `;
+}
+
 document.getElementById('xpCompactToggle').addEventListener('click', () => {
   store.state.ui.xpCompact = !store.state.ui.xpCompact;
   saveState();
@@ -54,6 +77,10 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
     const overCls = isRedOver ? ' over-clickable' : '';
     const whyPill = isRedOver ? '<span class="over-why-pill">Why?</span>' : '';
 
+    const infoOpen = expandedNutrientInfo.has(nu.key);
+    const infoBtn = `<button type="button" class="xp-info-btn${infoOpen ? ' active' : ''}" data-nutr-info="${nu.key}" aria-expanded="${infoOpen}" title="About ${nu.label}" aria-label="About ${nu.label}">?</button>`;
+    const infoBlurbHtml = infoOpen ? renderNutrientInfoBlurb(nu, t) : '';
+
     if (compact) {
       const pctLabel = st.over && (nu.isLimit || (t.max && val > t.max)) ? `>${rawPct}%` : `${rawPct}%`;
       const compactBadge = st.goalMet
@@ -62,15 +89,19 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
           ? '<span class="dc-check" title="Minimum met">✓</span>'
           : '<span class="dc-dot"></span>';
       return `
-        <div class="dbar-compact-row ${st.cardCls}${revCls}${overCls}"${overAttr} title="${nu.label}: ${leftText} (${st.label})${isRedOver ? ' — tap to see top culprits' : ''}">
-          <div class="dc-left">
-            ${compactBadge}
-            <span class="dc-name">${nu.label}</span>${revTag}${whyPill}
+        <div class="dbar-compact-wrap${infoOpen ? ' info-open' : ''}">
+          <div class="dbar-compact-row ${st.cardCls}${revCls}${overCls}"${overAttr} title="${nu.label}: ${leftText} (${st.label})${isRedOver ? ' — tap to see top culprits' : ''}">
+            <div class="dc-left">
+              ${compactBadge}
+              <span class="dc-name">${nu.label}</span>${revTag}${whyPill}
+            </div>
+            <div class="dc-right num">
+              <span class="dc-val">${leftText}</span>
+              <span class="dc-pct ${st.txtCls}">${pctLabel}</span>
+              ${infoBtn}
+            </div>
           </div>
-          <div class="dc-right num">
-            <span class="dc-val">${leftText}</span>
-            <span class="dc-pct ${st.txtCls}">${pctLabel}</span>
-          </div>
+          ${infoBlurbHtml}
         </div>
       `;
     }
@@ -114,6 +145,7 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
             ${cardBadge}
             ${nu.label}${revTag}${whyPill}
           </span>
+          ${infoBtn}
         </div>
         <div class="dbar-track ${st.trackCls}">
           <div class="dbar-fill ${st.fillCls}" style="width:${fillPct}%;"></div>
@@ -127,6 +159,7 @@ function renderXpGroup(containerId, hdrId, list, totals, compact, hasLogs) {
           <span>${guidance}</span>
           <span class="${st.txtCls}">${st.label}</span>
         </div>
+        ${infoBlurbHtml}
       </div>
     `;
   }).join('');
@@ -237,9 +270,24 @@ export function renderXpTab(totals) {
   renderXpGroup('macrosXpList',     'hdr-macro',      NUTRIENTS.filter(n => n.group === 'macro' && match(n)), totals, compact, hasLogs);
   renderXpGroup('coreMicrosXpList', 'hdr-core-micro', NUTRIENTS.filter(n => n.group === 'micro' && match(n)), totals, compact, hasLogs);
 
+  document.querySelectorAll('#tab-xp [data-nutr-info]').forEach(btn => {
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const k = btn.dataset.nutrInfo;
+      if (expandedNutrientInfo.has(k)) expandedNutrientInfo.delete(k);
+      else expandedNutrientInfo.add(k);
+      renderXpTab(calcDayNutrients(store.currentDate));
+    });
+  });
   document.querySelectorAll('#tab-xp [data-over-nutr]').forEach(el => {
-    el.addEventListener('click', () => openCulpritModal(el.dataset.overNutr));
-    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openCulpritModal(el.dataset.overNutr); } });
+    el.addEventListener('click', ev => {
+      if (ev.target.closest('[data-nutr-info]') || ev.target.closest('[data-nutr-blurb]')) return;
+      openCulpritModal(el.dataset.overNutr);
+    });
+    el.addEventListener('keydown', ev => {
+      if (ev.target.closest('[data-nutr-info]')) return;
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openCulpritModal(el.dataset.overNutr); }
+    });
   });
 }
 

@@ -190,14 +190,51 @@ function getSortedFoods() {
   return withMeta;
 }
 
+const MEAL_FILTER_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const FOOD_MEAL_LABELS = {
   all: 'All',
   breakfast: 'B',
   lunch: 'L',
   dinner: 'D',
   snack: 'S',
-  'in-pantry': 'Pantry'
+  'in-pantry': 'Pantry',
+  'not-eaten': 'Uneaten'
 };
+
+function getActiveFoodFilters() {
+  const ui = store.state?.ui || {};
+  if (Array.isArray(ui.foodFilters)) {
+    return ui.foodFilters.filter(k => k && k !== 'all' && FOOD_MEAL_LABELS[k]);
+  }
+  const legacy = ui.foodMealFilter;
+  if (legacy && legacy !== 'all' && FOOD_MEAL_LABELS[legacy]) return [legacy];
+  return [];
+}
+
+function formatFoodFilterLabel(filters) {
+  if (!filters.length) return 'All';
+  if (filters.length === 1) return FOOD_MEAL_LABELS[filters[0]] || 'Filter';
+  const onlyMeals = filters.every(f => MEAL_FILTER_KEYS.includes(f));
+  if (onlyMeals) return filters.map(f => FOOD_MEAL_LABELS[f]).join('·');
+  return `${filters.length} active`;
+}
+
+function matchesFoodFilters(food, filters, eatenFoodIds) {
+  if (!filters.length) return true;
+  const mealSel = filters.filter(f => MEAL_FILTER_KEYS.includes(f));
+  if (mealSel.length > 0) {
+    const fMeals = Array.isArray(food.mealTypes) ? food.mealTypes : [];
+    if (!mealSel.some(m => fMeals.includes(m))) return false;
+  }
+  if (filters.includes('in-pantry')) {
+    const ps = getFoodPantryStatus(food);
+    if (ps.hasItems && !ps.inStock) return false;
+  }
+  if (filters.includes('not-eaten')) {
+    if (eatenFoodIds.has(food.id)) return false;
+  }
+  return true;
+}
 
 function closeFoodSortMenu() {
   const menu = document.getElementById('foodSortMenu');
@@ -256,9 +293,21 @@ if (foodMealFilterBtn) {
 document.querySelectorAll('#foodMealFilterMenu .sort-opt').forEach(opt => {
   opt.addEventListener('click', ev => {
     ev.stopPropagation();
-    store.state.ui.foodMealFilter = opt.dataset.mealFilter || 'all';
+    const key = opt.dataset.mealFilter || 'all';
+    if (key === 'all') {
+      store.state.ui.foodFilters = [];
+      store.state.ui.foodMealFilter = 'all';
+      saveState();
+      closeFoodMealMenu();
+      renderFoodsTab();
+      return;
+    }
+    const cur = new Set(getActiveFoodFilters());
+    if (cur.has(key)) cur.delete(key);
+    else cur.add(key);
+    store.state.ui.foodFilters = [...cur];
+    store.state.ui.foodMealFilter = cur.size === 1 ? [...cur][0] : 'all';
     saveState();
-    closeFoodMealMenu();
     renderFoodsTab();
   });
 });
@@ -277,7 +326,7 @@ if (foodRecToggleBtn) {
 }
 
 function getMealFilter() {
-  return store.state?.ui?.foodMealFilter || 'all';
+  return getActiveFoodFilters();
 }
 
 function getFoodQualityBadges(n) {
@@ -314,7 +363,7 @@ function shortNutrLabel(nu) {
     .replace('Added ', 'Add ');
 }
 
-function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') {
+function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') {
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
   const calEff = getEffectiveTarget('calories');
@@ -362,31 +411,28 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
     }
   }
 
+  const filters = Array.isArray(activeFilters)
+    ? activeFilters.filter(k => k && k !== 'all')
+    : (activeFilters && activeFilters !== 'all' ? [activeFilters] : []);
+  const eatenFoodIds = new Set(Object.keys(eatenCounts));
   const tod = getTimeOfDayMealTypes();
-  const isPantryFilter = mealFilter === 'in-pantry';
-  const isExplicitMeal = mealFilter !== 'all' && !isPantryFilter;
-  const activeMealTypes = isExplicitMeal ? [mealFilter] : tod.types;
+  const mealSel = filters.filter(f => MEAL_FILTER_KEYS.includes(f));
+  const isExplicitMeal = mealSel.length > 0;
+  const activeMealTypes = isExplicitMeal ? mealSel : tod.types;
+  const effectiveFilters = recMode === 'pantry' && !filters.includes('in-pantry')
+    ? [...filters, 'in-pantry']
+    : filters;
 
   // Determine candidate pool with guaranteed graceful fallback (never empty if foods exist)
   let pool = [...store.state.foods];
   let fallbackNote = '';
-  if (isExplicitMeal) {
-    const matching = pool.filter(f => Array.isArray(f.mealTypes) && f.mealTypes.includes(mealFilter));
+  if (effectiveFilters.length > 0) {
+    const matching = pool.filter(f => matchesFoodFilters(f, effectiveFilters, eatenFoodIds));
     if (matching.length > 0) {
       pool = matching;
     } else {
-      const mLabel = MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter;
-      fallbackNote = `No ${mLabel} foods saved — showing best available across all meals`;
-    }
-  } else if (isPantryFilter || recMode === 'pantry') {
-    const ready = pool.filter(f => {
-      const ps = getFoodPantryStatus(f);
-      return !ps.hasItems || ps.inStock;
-    });
-    if (ready.length > 0) {
-      pool = ready;
-    } else {
-      fallbackNote = 'No pantry-ready foods in stock — showing all saved foods ranked';
+      const fNames = effectiveFilters.map(k => MEAL_TYPES.find(m => m.id === k)?.label || (k === 'in-pantry' ? 'In Pantry' : k === 'not-eaten' ? "Haven't Eaten Today" : k)).join(' + ');
+      fallbackNote = `No foods match "${fNames}" — showing best available across all saved foods`;
     }
   }
 
@@ -528,7 +574,7 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
     }
 
     if (eatenQty > 0) {
-      score -= 0.45;
+      score -= (4.5 + eatenQty * 0.5);
       if (cons.length < 4) cons.push(`Already had today${eatenQty > 1 ? ` (×${fmtVal(eatenQty, 1)})` : ''}`);
     } else {
       score += 0.15;
@@ -543,7 +589,7 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
       if (cons.length < 4) cons.push(`Pricier (${fmtMoney(cost)})`);
     }
 
-    if (mealFilter === 'all') {
+    if (!isExplicitMeal) {
       if (matchesTod) {
         score += 0.36;
       } else if (fMeals.length === 0) {
@@ -566,7 +612,10 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
     // Classify fit tier for scannable badge
     let tier = 'good';
     let tierLabel = 'Good Fit';
-    if (unmet.length === 0 || isOverCal) {
+    if (eatenQty > 0) {
+      tier = 'tradeoff';
+      tierLabel = 'Repeat';
+    } else if (unmet.length === 0 || isOverCal) {
       if (limitHitCount === 0 && !calOverage) { tier = 'best'; tierLabel = 'Clean Pick'; }
       else if (limitHitCount === 0 && calAdd <= 300) { tier = 'light'; tierLabel = 'Least Damage'; }
       else { tier = 'tradeoff'; tierLabel = 'Trade-off'; }
@@ -598,8 +647,8 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
     });
   }
 
-  // Always ranked best -> worst by net score
-  scored.sort((a, b) => (b.score - a.score) || (Number(b.stockReady) - Number(a.stockReady)) || a.food.name.localeCompare(b.food.name));
+  // Always rank uneaten foods above repeats, then best -> worst by net score
+  scored.sort((a, b) => (Number(a.eatenQty > 0) - Number(b.eatenQty > 0)) || (b.score - a.score) || (Number(b.stockReady) - Number(a.stockReady)) || a.food.name.localeCompare(b.food.name));
 
   // Build crisp live context summary for the banner
   const topNeeds = [...unmet]
@@ -620,7 +669,7 @@ function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') 
 
   return {
     picks: scored,
-    todLabel: isPantryFilter ? 'In Pantry' : (isExplicitMeal ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter}` : tod.label),
+    todLabel: filters.length > 0 ? filters.map(k => MEAL_TYPES.find(m => m.id === k)?.label || (k === 'in-pantry' ? 'In Pantry' : k === 'not-eaten' ? 'Uneaten' : k)).join(' · ') : tod.label,
     contextSummary: `${calPart} · ${needPart}${limitPart}`,
     fallbackNote,
     reason: 'ok'
@@ -756,13 +805,16 @@ export function renderFoodsTab() {
     opt.classList.toggle('active', !recOnly && opt.dataset.sort === sortMode);
   });
 
-  const mealFilter = getMealFilter();
+  const activeFilters = getActiveFoodFilters();
   const mealLbl = document.getElementById('foodMealFilterLabel');
-  if (mealLbl) mealLbl.textContent = FOOD_MEAL_LABELS[mealFilter] || 'All';
+  if (mealLbl) mealLbl.textContent = formatFoodFilterLabel(activeFilters);
   const mealBtn = document.getElementById('foodMealFilterBtn');
-  if (mealBtn) mealBtn.classList.toggle('is-filtered', mealFilter !== 'all');
+  if (mealBtn) mealBtn.classList.toggle('is-filtered', activeFilters.length > 0);
   document.querySelectorAll('#foodMealFilterMenu .sort-opt').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.mealFilter === mealFilter);
+    const k = opt.dataset.mealFilter;
+    const on = k === 'all' ? activeFilters.length === 0 : activeFilters.includes(k);
+    opt.classList.toggle('active', on);
+    if (opt.getAttribute('role') === 'menuitemcheckbox') opt.setAttribute('aria-checked', String(on));
   });
 
   const recBanner = document.getElementById('recTimeBanner');
@@ -770,7 +822,7 @@ export function renderFoodsTab() {
   grid.classList.toggle('rec-mode', recOnly);
   if (recOnly) {
     const recMode = store.state.ui.recMode || 'balanced';
-    const { picks, todLabel, contextSummary, fallbackNote } = getRecommendedFoods(entries, mealFilter, recMode);
+    const { picks, todLabel, contextSummary, fallbackNote } = getRecommendedFoods(entries, activeFilters, recMode);
     if (recBanner) {
       const modePills = REC_MODES.map(m =>
         `<button type="button" class="rec-mode-pill${m.id === recMode ? ' active' : ''}" data-rec-mode="${m.id}">${m.label}</button>`
@@ -860,15 +912,11 @@ export function renderFoodsTab() {
     }).join('');
   } else {
     if (recBanner) recBanner.classList.add('hidden');
+    const eatenIdsToday = new Set(entries.map(e => e.foodId).filter(Boolean));
     const allSorted = getSortedFoods();
-    const sortedFoods = mealFilter === 'all'
+    const sortedFoods = activeFilters.length === 0
       ? allSorted
-      : mealFilter === 'in-pantry'
-        ? allSorted.filter(({ food }) => {
-            const ps = getFoodPantryStatus(food);
-            return !ps.hasItems || ps.inStock;
-          })
-        : allSorted.filter(({ food }) => Array.isArray(food.mealTypes) && food.mealTypes.includes(mealFilter));
+      : allSorted.filter(({ food }) => matchesFoodFilters(food, activeFilters, eatenIdsToday));
     document.getElementById('sortedFoodsCountPill').textContent = String(sortedFoods.length);
     const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
       const myEntries = entries.filter(e => e.foodId === food.id);

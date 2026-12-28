@@ -3304,3 +3304,123 @@
   border-color: var(--emerald);
   background: var(--emerald-soft);
 }
+
+/* ==================== v0.9.10 NUTRIENT ? INFO & MULTI-FILTER CHECKBOXES ==================== */
+.xp-info-btn {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--ease);
+}
+.xp-info-btn:hover,
+.xp-info-btn.active {
+  color: var(--text);
+  border-color: var(--sky);
+  background: var(--sky-soft);
+}
+
+.dbar-compact-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dbar-compact-wrap.info-open {
+  grid-column: 1 / -1;
+}
+
+.dbar-info-blurb {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-input) 92%, var(--sky) 8%);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 70%, var(--sky) 30%);
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dbar-compact-wrap .dbar-info-blurb {
+  margin-top: 0;
+}
+.dbar-info-role {
+  color: var(--text);
+  font-weight: 600;
+}
+.dbar-info-range {
+  font-size: 10.5px;
+  color: #7dd3fc;
+}
+.dbar-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 480px) {
+  .dbar-info-grid { grid-template-columns: 1fr; }
+}
+.dbar-info-col {
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.38;
+}
+.dbar-info-col.low {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+.dbar-info-col.high {
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.2);
+}
+.dbar-info-col strong {
+  color: var(--text);
+}
+
+.filter-multi-menu {
+  min-width: 212px;
+}
+.filter-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+.filter-chk-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.fchk-box {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-input);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.filter-chk-opt.active .fchk-box {
+  background: var(--emerald);
+  border-color: var(--emerald);
+}
+.filter-chk-opt.active .fchk-box::after {
+  content: "✓";
+  color: #04150d;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1;
+}

@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.9b" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.9b" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.9b" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.10" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.10" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.10" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -283,23 +283,26 @@
         <div class="section-head">
           <button type="button" class="coll-toggle" id="sortedFoodsToggle" aria-expanded="true" aria-controls="sortedFoodsBody">
             <svg class="coll-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            <span>Sorted Foods</span>
+            <span>Foods</span>
             <span class="count-pill num" id="sortedFoodsCountPill">0</span>
           </button>
           <div class="foods-head-controls">
             <button type="button" class="rec-filter-btn" id="foodRecToggleBtn" aria-pressed="false" title="Filter to Recommended meals for remaining daily goals">★</button>
             <div class="sort-wrap" id="foodMealWrap">
-              <button type="button" class="sort-btn meal-filter-btn" id="foodMealFilterBtn" aria-haspopup="menu" aria-expanded="false" title="Filter by meal type">
+              <button type="button" class="sort-btn meal-filter-btn" id="foodMealFilterBtn" aria-haspopup="menu" aria-expanded="false" title="Filter foods">
                 <span id="foodMealFilterLabel">All</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
               </button>
-              <div class="sort-menu hidden" id="foodMealFilterMenu" role="menu">
-                <button type="button" class="sort-opt" data-meal-filter="all" role="menuitem"><span>All Meals</span></button>
-                <button type="button" class="sort-opt" data-meal-filter="breakfast" role="menuitem"><span>Breakfast (B)</span></button>
-                <button type="button" class="sort-opt" data-meal-filter="lunch" role="menuitem"><span>Lunch (L)</span></button>
-                <button type="button" class="sort-opt" data-meal-filter="dinner" role="menuitem"><span>Dinner (D)</span></button>
-                <button type="button" class="sort-opt" data-meal-filter="snack" role="menuitem"><span>Snack (S)</span></button>
-                <button type="button" class="sort-opt" data-meal-filter="in-pantry" role="menuitem"><span>In Pantry</span></button>
+              <div class="sort-menu filter-multi-menu hidden" id="foodMealFilterMenu" role="menu">
+                <button type="button" class="sort-opt filter-reset-opt" data-meal-filter="all" role="menuitem"><span>All Foods (Clear)</span></button>
+                <div class="filter-menu-sep"></div>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="breakfast" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Breakfast (B)</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="lunch" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Lunch (L)</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="dinner" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Dinner (D)</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Snack (S)</span></button>
+                <div class="filter-menu-sep"></div>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="in-pantry" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>In Pantry</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="not-eaten" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Haven't Eaten Today</span></button>
               </div>
             </div>
             <div class="sort-wrap" id="foodSortWrap">
@@ -756,7 +759,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.9</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.10</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

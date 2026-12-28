@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.9';
+export const APP_VERSION = '0.9.10';
 
 export const APP_THEMES = [
   { id: 'midnight-emerald', name: 'Midnight Emerald', themeColor: '#0c1322', swatches: ['#141e33', '#10b981', '#38bdf8'] },
@@ -40,6 +40,84 @@ export const NUTRIENTS = [
   { key:'iron',         label:'Iron',                unit:'mg',   group:'micro', dec:1, min:6,    target:8,    warn:35,   max:45,   scored:true },
   { key:'potassium',    label:'Potassium',           unit:'mg',   group:'micro', dec:0, min:2600, target:3400, warn:null, max:null, scored:true }
 ];
+
+export const NUTRIENT_INFO = {
+  calories: {
+    role: 'Total daily energy fueling your basal metabolism, training, recovery, and brain function.',
+    low: 'Sustained deficits drive fat loss, but dropping too low hurts recovery, mood, sleep, and muscle retention.',
+    high: 'Sustained surpluses drive weight gain—useful for lean bulking with enough protein, or stored as body fat if excessive.'
+  },
+  protein: {
+    role: 'Builds and repairs muscle tissue, enzymes, and immune cells while maximizing satiety.',
+    low: 'Too little protein slows training recovery, increases muscle loss in a deficit, and leaves you hungrier.',
+    high: 'Surplus protein is safe for healthy kidneys and supports lean mass, though excess calories still count toward your daily total.'
+  },
+  totalFat: {
+    role: 'Essential for hormone production (including testosterone), brain health, and absorbing vitamins A, D, E, and K.',
+    low: 'Dropping too low can disrupt hormones, dry out skin, and tank energy and fat-soluble vitamin absorption.',
+    high: 'Fat is calorie-dense (9 kcal/g), so overshooting can easily push total calories above target.'
+  },
+  satFat: {
+    role: 'Structural dietary fat found in dairy, meat, and tropical oils; your body makes all it needs without high intake.',
+    low: 'Staying under your optimal goal keeps LDL cholesterol lower and supports long-term cardiovascular health.',
+    high: 'Regularly exceeding the cap raises LDL ("bad") cholesterol and cardiovascular risk.'
+  },
+  transFat: {
+    role: 'Industrial partially hydrogenated oils (and trace amounts in ruminant dairy/meat) with zero physiological need.',
+    low: 'As close to 0g as possible is ideal.',
+    high: 'Even small amounts raise LDL, lower HDL ("good") cholesterol, and drive systemic inflammation.'
+  },
+  cholesterol: {
+    role: 'Used to build cell membranes and steroid hormones; your liver already synthesizes most of what you need.',
+    low: 'Staying below the target is ideal, especially if you are a dietary cholesterol hyper-responder.',
+    high: 'High intake paired with saturated fat can elevate ApoB/LDL particles in sensitive individuals.'
+  },
+  totalCarbs: {
+    role: 'Primary fast-burning fuel for high-intensity climbing, workouts, glycogen replenishment, and brain function.',
+    low: 'Too few carbs can flatten workout intensity, slow glycogen recovery, and cause brain fog.',
+    high: 'Excess carbs beyond glycogen needs simply contribute to calorie surplus and larger blood-sugar swings if low in fiber.'
+  },
+  fiber: {
+    role: 'Feeds beneficial gut bacteria, slows glucose spikes, lowers LDL cholesterol, and keeps digestion and satiety steady.',
+    low: 'Low fiber leads to sluggish digestion, sharper energy crashes after meals, and weaker fullness.',
+    high: 'High fiber is generally great, though jumping up too fast without enough water can cause bloating.'
+  },
+  totalSugars: {
+    role: 'Combines natural sugars (fruit, milk) with added sugars for quick energy.',
+    low: 'Keeping total sugar moderate steadies energy and blood glucose throughout the day.',
+    high: 'Very high sugar intake—especially from refined sources—spikes blood glucose and crowds out nutrient-dense foods.'
+  },
+  addedSugars: {
+    role: 'Refined sugars and syrups added during processing; provides quick calories with no micronutrients or fiber.',
+    low: 'Staying under your optimal cap minimizes blood-sugar spikes, cravings, and dental/metabolic wear.',
+    high: 'Exceeding the limit drives insulin spikes, energy crashes, liver fat accumulation, and empty calories.'
+  },
+  sodium: {
+    role: 'Essential electrolyte regulating fluid balance, blood volume, nerve firing, and muscle contractions (especially when sweating).',
+    low: 'Going too low can cause headaches, fatigue, dizziness, and muscle cramping during active days.',
+    high: 'Consistently exceeding the 2,300mg max promotes water retention and elevates blood pressure (offset partly by potassium).'
+  },
+  vitD: {
+    role: 'Hormone-like vitamin essential for calcium absorption, bone density, immune defense, and mood.',
+    low: 'Deficiency is very common (especially indoors or in winter) and leads to fatigue, weak immunity, and lower bone strength.',
+    high: 'Fat-soluble—normal food intake won\'t cause toxicity, but mega-dose supplements above the 100mcg max can raise blood calcium.'
+  },
+  calcium: {
+    role: 'Key mineral for bone and tooth density, muscle contraction, nerve signaling, and blood clotting.',
+    low: 'Chronic shortfalls force your body to pull calcium from bones, weakening long-term bone density.',
+    high: 'Exceeding the 2,500mg upper limit (usually via heavy supplements) raises kidney stone risk and blocks iron/zinc absorption.'
+  },
+  iron: {
+    role: 'Core component of hemoglobin and myoglobin that carries oxygen to your muscles and brain.',
+    low: 'Deficiency causes fatigue, poor endurance, shortness of breath, and reduced work capacity.',
+    high: 'Your body has no easy way to excrete excess iron—going over the 45mg upper limit can cause GI distress and organ iron overload.'
+  },
+  potassium: {
+    role: 'Primary intracellular electrolyte that counterbalances sodium, lowers blood pressure, and powers nerve and muscle function.',
+    low: 'Low potassium increases blood pressure sensitivity to sodium, fatigue, and muscle cramping.',
+    high: 'High potassium from whole foods is strongly protective for heart health (only restricted in kidney disease).'
+  }
+};
 
 export const NUTRIENT_MAP = Object.fromEntries(NUTRIENTS.map(n => [n.key, n]));
 export const SCORED_NUTRIENTS = NUTRIENTS.filter(n => n.scored);

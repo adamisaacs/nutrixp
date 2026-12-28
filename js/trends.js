@@ -138,7 +138,7 @@ function renderWeightTrendChart() {
   const rangeLbl = store.wtChartRange === 'all' ? 'All-Time' : `${store.wtChartRange}D`;
 
   statsEl.innerHTML = `
-    <div class="stat-tile"><div class="stat-label">21D EWMA Trend</div><div class="stat-val num" style="color:#fbbf24;">${latestTrend ? fmtVal(latestTrend, 1) + ' lb' : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">21D EWMA Trend</div><div class="stat-val num" style="color:var(--txt-amber);">${latestTrend ? fmtVal(latestTrend, 1) + ' lb' : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">Latest Weigh-In</div><div class="stat-val num">${latestWt ? fmtVal(latestWt, 1) + ' lb' : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">${rangeLbl} Trend Δ</div><div class="stat-val num" style="color:var(--sky);">${trendDelta !== null ? `${trendDelta >= 0 ? '+' : ''}${trendDelta.toFixed(1)} lb` : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">Weekly Rate</div><div class="stat-val num" style="color:var(--emerald);">${ad.ready ? `${ad.weeklyRate >= 0 ? '+' : ''}${ad.weeklyRate.toFixed(2)} lb/wk` : 'Locked'}</div></div>
@@ -175,7 +175,7 @@ function renderWeightTrendChart() {
   for (let s = 0; s <= 4; s++) {
     const v = minV + (spanV / 4) * s;
     const y = yAt(v);
-    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10.5">${v.toFixed(1)}</text>`;
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="10.5">${v.toFixed(1)}</text>`;
   }
 
   const pts = visible.map(w => {
@@ -195,12 +195,12 @@ function renderWeightTrendChart() {
   const tickStep = Math.max(1, Math.ceil(pts.length / maxTicks));
   const dots = pts.map((p, i) => {
     const showLbl = i === 0 || i === pts.length - 1 || (i % tickStep === 0 && (pts.length - 1 - i) >= Math.ceil(tickStep / 2));
-    const lbl = showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-size="10">${p.short}</text>` : '';
+    const lbl = showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--chart-axis)" font-size="10">${p.short}</text>` : '';
     return `
       <g class="wt-pt" data-idx="${i}" style="cursor:pointer;">
         <circle cx="${p.x.toFixed(1)}" cy="${p.yRaw.toFixed(1)}" r="13" fill="transparent"/>
-        <circle cx="${p.x.toFixed(1)}" cy="${p.yRaw.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#0b0f19" stroke-width="1.5"/>
-        <circle cx="${p.x.toFixed(1)}" cy="${p.yEw.toFixed(1)}" r="3" fill="#fbbf24" stroke="#0b0f19" stroke-width="1.2"/>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.yRaw.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="var(--bg-card)" stroke-width="1.5"/>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.yEw.toFixed(1)}" r="3" fill="#fbbf24" stroke="var(--bg-card)" stroke-width="1.2"/>
         ${lbl}
       </g>
     `;
@@ -215,8 +215,8 @@ function renderWeightTrendChart() {
       const cals = hasDayLogs(p.date) ? calcDayNutrients(p.date).calories : 0;
       tip.innerHTML = `
         <div style="font-weight:700;">${p.short}</div>
-        <div class="num" style="color:#fcd34d;font-weight:700;">Trend (EWMA): ${fmtVal(p.ew, 1)} lb</div>
-        <div class="num" style="color:#7dd3fc;">Scale: ${fmtVal(p.weight, 1)} lb</div>
+        <div class="num" style="color:var(--txt-amber);font-weight:700;">Trend (EWMA): ${fmtVal(p.ew, 1)} lb</div>
+        <div class="num" style="color:var(--txt-sky);">Scale: ${fmtVal(p.weight, 1)} lb</div>
         <div class="num" style="color:var(--text-muted);font-size:10.5px;">Intake: ${cals > 0 ? fmtVal(cals, 0) + ' kcal' : 'No logs'}</div>
       `;
       tip.style.left = `${Math.min(Math.max(8, p.x - 78), Math.max(8, W - 186))}px`;
@@ -409,8 +409,8 @@ function renderRecapsTab() {
     <div class="stat-tile"><div class="stat-label">Avg Protein</div><div class="stat-val num" style="color:var(--sky);">${fmtVal(avgPro, 0)}g/d</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${fmtVal(totalPro, 0)}g total</div></div>
     <div class="stat-tile"><div class="stat-label">Money Spent</div><div class="stat-val num" style="color:var(--emerald);">${fmtMoney(totalCost)}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${totalCal > 0 && totalCost > 0 ? fmtMoney((totalCost / totalCal) * 1000) + ' / 1k kcal' : 'Add prices to track'}</div></div>
     <div class="stat-tile"><div class="stat-label">Calorie Trend</div><div class="stat-val num" style="color:${calTrendColor};">${calTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">1st half vs. 2nd half</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num"><span style="color:#6ee7b7;">${avgBio.toFixed(1)}</span> <span style="color:#fbbf24;">(${avgBioGoal.toFixed(1)})</span> / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Avg min (goal) met / day</div></div>
-    <div class="stat-tile"><div class="stat-label">Weight Trend</div><div class="stat-val num" style="color:#fbbf24;">${wtTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${wtInPeriod.length} weigh-in${wtInPeriod.length === 1 ? '' : 's'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num"><span style="color:var(--txt-emerald);">${avgBio.toFixed(1)}</span> <span style="color:var(--txt-amber);">(${avgBioGoal.toFixed(1)})</span> / ${SCORED_NUTRIENTS.length}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">Avg min (goal) met / day</div></div>
+    <div class="stat-tile"><div class="stat-label">Weight Trend</div><div class="stat-val num" style="color:var(--txt-amber);">${wtTrendTxt}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${wtInPeriod.length} weigh-in${wtInPeriod.length === 1 ? '' : 's'}</div></div>
     ${(() => {
       let gCals = 0, gCalN = 0, gSteps = 0, gStepN = 0, gHrv = 0, gHrvN = 0, gRhr = 0, gRhrN = 0, gInt = 0;
       for (let i = 0; i < b.totalDays; i++) {
@@ -425,7 +425,7 @@ function renderRecapsTab() {
       if (!gCalN && !gStepN && !gHrvN) return '';
       return `
         <div class="stat-tile"><div class="stat-label">⌚ Watch Burn &amp; Steps</div><div class="stat-val num" style="color:var(--sky);">${gCalN ? fmtVal(gCals / gCalN, 0) + ' kcal/d' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${gStepN ? fmtVal(gSteps / gStepN, 0) + ' steps/d' : '—'} · ${gInt}m intensity</div></div>
-        <div class="stat-tile"><div class="stat-label">⌚ Avg HRV &amp; RHR</div><div class="stat-val num" style="color:#6ee7b7;">${gHrvN ? Math.round(gHrv / gHrvN) + ' ms' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">RHR: ${gRhrN ? Math.round(gRhr / gRhrN) + ' bpm' : '—'}</div></div>
+        <div class="stat-tile"><div class="stat-label">⌚ Avg HRV &amp; RHR</div><div class="stat-val num" style="color:var(--txt-emerald);">${gHrvN ? Math.round(gHrv / gHrvN) + ' ms' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">RHR: ${gRhrN ? Math.round(gRhr / gRhrN) + ' bpm' : '—'}</div></div>
       `;
     })()}
   `;
@@ -594,10 +594,10 @@ function renderHeatmapTab() {
     } else {
       detailBar.innerHTML = `
         <strong>${dStr}</strong>
-        <span class="num"><span style="color:#6ee7b7;">Bio: ${c.bio}</span> <span style="color:#fde047;">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}${c.bioOver > 0 ? ` <span style="color:#fda4af;">· ${c.bioOver} over</span>` : ''}</span>
+        <span class="num"><span style="color:var(--txt-emerald);">Bio: ${c.bio}</span> <span style="color:var(--txt-gold);">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}${c.bioOver > 0 ? ` <span style="color:var(--txt-rose);">· ${c.bioOver} over</span>` : ''}</span>
         <span class="num">Cal: ${fmtVal(c.cal, 0)} kcal</span>
-        <span class="num" style="color:#7dd3fc;">Pro: ${fmtVal(c.pro, 0)}g</span>
-        <span class="num" style="color:#fcd34d;">Spend: ${fmtMoney(c.cost)}</span>
+        <span class="num" style="color:var(--txt-sky);">Pro: ${fmtVal(c.pro, 0)}g</span>
+        <span class="num" style="color:var(--txt-amber);">Spend: ${fmtMoney(c.cost)}</span>
       `;
     }
     detailBar.classList.remove('hidden');
@@ -623,12 +623,12 @@ function renderHeatmapTab() {
     return fmtMoney(v);
   };
 
-  const avgOverTxt = loggedCount && bioOverSum > 0 ? ` <span style="color:#fda4af;font-size:12px;">· ${(bioOverSum / loggedCount).toFixed(1)} over</span>` : '';
+  const avgOverTxt = loggedCount && bioOverSum > 0 ? ` <span style="color:var(--txt-rose);font-size:12px;">· ${(bioOverSum / loggedCount).toFixed(1)} over</span>` : '';
   document.getElementById('hmStatsGrid').innerHTML = `
     <div class="stat-tile"><div class="stat-label">Logged (12 Wks)</div><div class="stat-val num">${loggedCount} / 84d</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${loggedCount ? `<span style="color:#6ee7b7;">${(bioSum / loggedCount).toFixed(1)}</span> <span style="color:#fde047;">(${(bioGoalSum / loggedCount).toFixed(1)})</span>` : '—'} / ${SCORED_NUTRIENTS.length}${avgOverTxt}</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${loggedCount ? `<span style="color:var(--txt-emerald);">${(bioSum / loggedCount).toFixed(1)}</span> <span style="color:var(--txt-gold);">(${(bioGoalSum / loggedCount).toFixed(1)})</span>` : '—'} / ${SCORED_NUTRIENTS.length}${avgOverTxt}</div></div>
     <div class="stat-tile"><div class="stat-label">Strongest Day</div><div class="stat-val num" style="color:var(--sky);">${bestDow ? `${bestDow.name} (${fmtDow(bestDow.avg)})` : '—'}</div></div>
-    <div class="stat-tile"><div class="stat-label">Weakest Day</div><div class="stat-val num" style="color:#fcd34d;">${worstDow ? `${worstDow.name} (${fmtDow(worstDow.avg)})` : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Weakest Day</div><div class="stat-val num" style="color:var(--txt-amber);">${worstDow ? `${worstDow.name} (${fmtDow(worstDow.avg)})` : '—'}</div></div>
   `;
 
   document.getElementById('hmDowBars').innerHTML = avgs.map(a => {
@@ -754,7 +754,7 @@ function renderTimingTab() {
   if (loggedDays === 0) {
     statsEl.innerHTML = `
       <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
-      <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:var(--txt-amber);">—</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
       <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">—</div><div style="font-size:10.5px;color:var(--text-dim);">Overnight fast</div></div>
       <div class="stat-tile"><div class="stat-label">After 8 PM Share</div><div class="stat-val num">—</div><div style="font-size:10.5px;color:var(--text-dim);">of daily ${timingMetric === 'protein' ? 'protein' : 'calories'}</div></div>
     `;
@@ -768,7 +768,7 @@ function renderTimingTab() {
       const m = hr * 60;
       const x = xAtM0(m);
       const lbl = fmtHourShort(hr);
-      g0 += `<line x1="${x.toFixed(1)}" y1="${padT0}" x2="${x.toFixed(1)}" y2="${H1 - padB0}" stroke="#1e293b" stroke-width="1"/><text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="#64748b" font-size="10">${lbl}</text>`;
+      g0 += `<line x1="${x.toFixed(1)}" y1="${padT0}" x2="${x.toFixed(1)}" y2="${H1 - padB0}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="10">${lbl}</text>`;
     });
     winSvg.innerHTML = g0;
 
@@ -778,12 +778,12 @@ function renderTimingTab() {
     let g2 = '';
     for (let s = 0; s <= 3; s++) {
       const y = pT0 + cH0 - (s / 3) * cH0;
-      g2 += `<line x1="${pL0}" y1="${y.toFixed(1)}" x2="${W2 - pR0}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/>`;
+      g2 += `<line x1="${pL0}" y1="${y.toFixed(1)}" x2="${W2 - pR0}" y2="${y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"/>`;
     }
     for (let i = 0; i < 12; i++) {
       const hr = (cutoffH + i * 2) % 24, cx = pL0 + (i + 0.5) * (cW0 / 12);
       const lbl = fmtHourShort(hr);
-      g2 += `<text x="${cx.toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="#64748b" font-size="9.5">${lbl}</text>`;
+      g2 += `<text x="${cx.toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9.5">${lbl}</text>`;
     }
     curveSvg.innerHTML = g2;
     insightsEl.innerHTML = '';
@@ -806,7 +806,7 @@ function renderTimingTab() {
 
   statsEl.innerHTML = `
     <div class="stat-tile"><div class="stat-label">Avg First Bite</div><div class="stat-val num" style="color:var(--sky);">${fmtMinsTo12(avgFirst)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:#fbbf24;">${fmtMinsTo12(avgLast)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Last Bite</div><div class="stat-val num" style="color:var(--txt-amber);">${fmtMinsTo12(avgLast)}</div><div style="font-size:10.5px;color:var(--text-dim);">14-day running avg</div></div>
     <div class="stat-tile"><div class="stat-label">Avg Eating Window</div><div class="stat-val num" style="color:var(--emerald);">${avgWinHrs.toFixed(1)} hrs</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">~${overnightFastHrs.toFixed(1)}h overnight fast</div></div>
     <div class="stat-tile"><div class="stat-label">After 8 PM Share</div><div class="stat-val num" style="color:${eveSharePct > 55 ? '#fcd34d' : 'var(--text)'};">${eveSharePct}%</div><div style="font-size:10.5px;color:var(--text-dim);">of daily ${isPro ? 'protein' : 'calories'}</div></div>
   `;
@@ -828,7 +828,7 @@ function renderTimingTab() {
     const lbl = fmtHourShort(hr);
     const isMidnight = m === 1440 && cutoffH > 0;
     grid1 += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H1 - padB}" stroke="${isMidnight ? '#334155' : '#1e293b'}" stroke-width="1"${isMidnight ? ' stroke-dasharray="3 3"' : ''}/>
-      <text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="#64748b" font-size="10">${lbl}</text>`;
+      <text x="${x.toFixed(1)}" y="${H1 - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="10">${lbl}</text>`;
   });
 
   const avgFirstX = xAtM(avgFirst);
@@ -841,13 +841,13 @@ function renderTimingTab() {
   const rowsSvg = days.map((d, idx) => {
     const cy = padT + idx * rowH + rowH / 2;
     const showLbl = idx % 2 === 0 || idx === 13;
-    const lbl = showLbl ? `<text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9.5">${d.short}</text>` : '';
+    const lbl = showLbl ? `<text x="${padL - 8}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="9.5">${d.short}</text>` : '';
     if (!d.timed.length) return lbl;
     const x1 = xAtM(d.firstM);
     const x2 = Math.max(x1 + 3, xAtM(d.lastM));
     const dots = d.timed.map(item => {
       const r = Math.min(5.5, Math.max(2.4, Math.sqrt(Math.max(10, item.cal) / 55)));
-      return `<circle cx="${xAtM(item.mins).toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#34d399" stroke="#090c12" stroke-width="1"/>`;
+      return `<circle cx="${xAtM(item.mins).toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#34d399" stroke="var(--bg-card)" stroke-width="1"/>`;
     }).join('');
     return `
       <g class="tm-row" data-tm-idx="${idx}" style="cursor:pointer;">
@@ -867,9 +867,9 @@ function renderTimingTab() {
       const hrs = ((d.lastM - d.firstM) / 60).toFixed(1);
       winTip.innerHTML = `
         <div style="font-weight:700;">${d.short} (${d.timed.length} entries)</div>
-        <div class="num" style="color:#7dd3fc;">First: ${fmtMinsTo12(d.firstM)}</div>
-        <div class="num" style="color:#fcd34d;">Last: ${fmtMinsTo12(d.lastM)}</div>
-        <div class="num" style="color:#6ee7b7;">Window: ${hrs} hrs</div>
+        <div class="num" style="color:var(--txt-sky);">First: ${fmtMinsTo12(d.firstM)}</div>
+        <div class="num" style="color:var(--txt-amber);">Last: ${fmtMinsTo12(d.lastM)}</div>
+        <div class="num" style="color:var(--txt-emerald);">Window: ${hrs} hrs</div>
       `;
       winTip.style.left = `${Math.min(Math.max(8, xAtM((d.firstM + d.lastM) / 2) - 70), Math.max(8, W1 - 170))}px`;
       winTip.style.top = '8px';
@@ -899,8 +899,8 @@ function renderTimingTab() {
   for (let s = 0; s <= 3; s++) {
     const v = (maxB / 3) * s;
     const y = pT + cH - (v / maxB) * cH;
-    grid2 += `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W2 - pR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1"/>
-      <text x="${pL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10">${Math.round(v)}</text>`;
+    grid2 += `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W2 - pR}" y2="${y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1"/>
+      <text x="${pL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="10">${Math.round(v)}</text>`;
   }
 
   const bars2 = bAvgs.map((b, i) => {
@@ -914,7 +914,7 @@ function renderTimingTab() {
       <g class="tm-bar" data-b-idx="${i}" style="cursor:pointer;">
         <rect x="${x.toFixed(1)}" y="${pT}" width="${bw.toFixed(1)}" height="${cH}" fill="transparent"/>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, bh).toFixed(1)}" rx="4" fill="${fill}" fill-opacity="${b.val > 0 ? '0.82' : '0.12'}"/>
-        <text x="${(x + bw / 2).toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="#64748b" font-size="9.5">${lbl}</text>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${H2 - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9.5">${lbl}</text>
       </g>
     `;
   }).join('');
@@ -1100,7 +1100,7 @@ export function renderTrendsTab() {
   let grid = '';
   for (let s = 0; s <= 4; s++) {
     const val = Math.round((yMax / 4) * s), y = yAt(val);
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="11">${val}%</text>`;
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--chart-axis)" font-size="11">${val}%</text>`;
   }
 
   let refs = '';
@@ -1142,7 +1142,7 @@ export function renderTrendsTab() {
     ${coords.map((c, i) => `
       <g class="chart-pt" data-idx="${i}" style="cursor:pointer;">
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${hitR.toFixed(1)}" fill="transparent"/>
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${dotR}" fill="${!c.hasLog ? '#334155' : (maxPct && c.pct > maxPct ? '#f43f5e' : (!nu.isLimit && c.pct >= 100 ? '#10b981' : '#38bdf8'))}" stroke="#090c12" stroke-width="1.8"/>
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${dotR}" fill="${!c.hasLog ? '#334155' : (maxPct && c.pct > maxPct ? '#f43f5e' : (!nu.isLimit && c.pct >= 100 ? '#10b981' : '#38bdf8'))}" stroke="var(--bg-card)" stroke-width="1.8"/>
       </g>
     `).join('')}
     ${labelsHtml}
@@ -1152,7 +1152,7 @@ export function renderTrendsTab() {
   svg.querySelectorAll('.chart-pt').forEach(g => {
     const show = () => {
       const c = coords[parseInt(g.dataset.idx, 10)];
-      tip.innerHTML = `<div style="font-weight:700;">${c.dateLabel}</div><div class="num" style="color:#7dd3fc;">${fmtVal(c.val, nu.dec)} ${nu.unit} · <strong>${c.pct}% ${pctUnit}</strong></div>`;
+      tip.innerHTML = `<div style="font-weight:700;">${c.dateLabel}</div><div class="num" style="color:var(--txt-sky);">${fmtVal(c.val, nu.dec)} ${nu.unit} · <strong>${c.pct}% ${pctUnit}</strong></div>`;
       tip.style.left = `${Math.min(Math.max(8, c.x - 68), Math.max(8, W - 168))}px`;
       tip.style.top = `${Math.min(Math.max(8, c.y - 58), Math.max(8, H - 54))}px`;
       tip.classList.add('visible');

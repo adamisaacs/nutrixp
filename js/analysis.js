@@ -86,8 +86,8 @@ export function renderAnalysisTab() {
       </div>
       <div style="margin-top:8px;">
         <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);" class="num">
-          <span style="color:#6ee7b7;">Potassium ${Math.round(useK).toLocaleString()} mg (${kShare}%)</span>
-          <span style="color:#fda4af;">Sodium ${Math.round(useNa).toLocaleString()} mg (${100 - kShare}%)</span>
+          <span style="color:var(--txt-emerald);">Potassium ${Math.round(useK).toLocaleString()} mg (${kShare}%)</span>
+          <span style="color:var(--txt-rose);">Sodium ${Math.round(useNa).toLocaleString()} mg (${100 - kShare}%)</span>
         </div>
         <div class="an-ratio-track">
           <div style="width:${kShare}%;background:linear-gradient(90deg,#059669,#34d399);"></div>
@@ -122,8 +122,8 @@ export function renderAnalysisTab() {
     cfPill.textContent = cfRatio !== null ? `${cfRatio.toFixed(1)} : 1` : '—';
     const neededFib = Math.max(0, Math.round((useCarb / 10) - useFib));
     const foodRows = [
-      ...passFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:#6ee7b7;font-weight:750;">${x.ratio.toFixed(1)}:1 ✓</span></div>`),
-      ...worstFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:#fcd34d;font-weight:750;">${Number.isFinite(x.ratio) ? x.ratio.toFixed(1) + ':1' : 'No fiber'}</span></div>`)
+      ...passFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:var(--txt-emerald);font-weight:750;">${x.ratio.toFixed(1)}:1 ✓</span></div>`),
+      ...worstFoods.slice(0, 2).map(x => `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:var(--txt-amber);font-weight:750;">${Number.isFinite(x.ratio) ? x.ratio.toFixed(1) + ':1' : 'No fiber'}</span></div>`)
     ].join('');
 
     cfBody.innerHTML = `
@@ -219,7 +219,7 @@ export function renderAnalysisTab() {
         <div class="stat-tile"><div class="stat-label">Lean Body Mass</div><div class="stat-val num" style="color:var(--emerald);">${navy.lbmLb ? fmtVal(navy.lbmLb, 1) + ' lb' : '—'}</div><div class="num" style="font-size:10.5px;color:var(--text-dim);">${navy.normFfmi ? 'Norm. FFMI: ' + navy.normFfmi.toFixed(1) : 'Log weight'}</div></div>
       </div>
       <div class="an-badge-box" style="margin-top:8px;">
-        <strong>Katch-McArdle Lean-Mass TDEE:</strong> ${navy.katchTdee ? `<strong class="num" style="color:#6ee7b7;">${navy.katchTdee.toLocaleString()} kcal</strong> (BMR ${navy.katchBmr.toLocaleString()} kcal)` : 'Add weight to compute'}${tdeeDiff !== null ? ` — ${tdeeDiff >= 0 ? '+' : ''}${tdeeDiff} kcal vs. Mifflin-St Jeor` : ''}.
+        <strong>Katch-McArdle Lean-Mass TDEE:</strong> ${navy.katchTdee ? `<strong class="num" style="color:var(--txt-emerald);">${navy.katchTdee.toLocaleString()} kcal</strong> (BMR ${navy.katchBmr.toLocaleString()} kcal)` : 'Add weight to compute'}${tdeeDiff !== null ? ` — ${tdeeDiff >= 0 ? '+' : ''}${tdeeDiff} kcal vs. Mifflin-St Jeor` : ''}.
         <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Latest inputs: Waist ${fmtVal(navy.waist, 1)}" · Neck ${fmtVal(navy.neck, 1)}" · Height ${Math.floor(navy.heightIn / 12)}'${Math.round(navy.heightIn % 12)}"</div>
       </div>
     `;
@@ -437,12 +437,12 @@ function renderNeatActivityChart(gs) {
     const y = padT + plotH * (1 - frac);
     const tv = maxVal * frac;
     html += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>`;
-    html += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#7487a6" font-size="9.5">${fmtTick(tv)}</text>`;
+    html += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="9.5">${fmtTick(tv)}</text>`;
   }
 
   if (baseline && baseline > 0) {
     const by = yOf(baseline);
-    html += `<line x1="${padL}" y1="${by.toFixed(1)}" x2="${W - padR}" y2="${by.toFixed(1)}" stroke="#fcd34d" stroke-dasharray="4 3" stroke-width="1.2" opacity="0.75"/>`;
+    html += `<line x1="${padL}" y1="${by.toFixed(1)}" x2="${W - padR}" y2="${by.toFixed(1)}" stroke="var(--txt-amber)" stroke-dasharray="4 3" stroke-width="1.2" opacity="0.75"/>`;
   }
 
   const slotW = plotW / Math.max(1, pts.length);
@@ -461,7 +461,7 @@ function renderNeatActivityChart(gs) {
       html += `<rect data-neat-idx="${idx}" x="${(cx - barW / 2).toFixed(1)}" y="${(padT + plotH - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" fill="rgba(148,163,184,0.18)"/>`;
     }
     if (idx % labelEvery === 0 || idx === pts.length - 1) {
-      html += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#7487a6" font-size="9">${esc(p.lbl)}</text>`;
+      html += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9">${esc(p.lbl)}</text>`;
     }
   });
 
@@ -725,7 +725,7 @@ export function renderChartLab() {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
   if ((clState.type === 'scatter' || clState.type === 'split') && pairs.length < 2) {
-    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#7487a6" font-size="12.5">Not enough paired days yet (${pairs.length}/2 needed) — widen range or pick another pair</text>`;
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--chart-axis)" font-size="12.5">Not enough paired days yet (${pairs.length}/2 needed) — widen range or pick another pair</text>`;
     return;
   }
 
@@ -749,12 +749,12 @@ export function renderChartLab() {
       const y = padT + plotH * (1 - f);
       const yv = minY + (maxY - minY) * f;
       html += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.13)" stroke-width="1"/>`;
-      html += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#7487a6" font-size="9.5">${esc(mY.short(yv))}</text>`;
+      html += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="9.5">${esc(mY.short(yv))}</text>`;
       const x = padL + plotW * f;
       const xv = minX + (maxX - minX) * f;
-      html += `<text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#7487a6" font-size="9.5">${esc(mX.short(xv))}</text>`;
+      html += `<text x="${x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="var(--chart-axis)" font-size="9.5">${esc(mX.short(xv))}</text>`;
     }
-    html += `<text x="${padL + plotW / 2}" y="${H - 1}" text-anchor="middle" fill="#a3b3cc" font-size="9.5" font-weight="700">${esc(mX.label)}</text>`;
+    html += `<text x="${padL + plotW / 2}" y="${H - 1}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-weight="700">${esc(mX.label)}</text>`;
 
     // OLS trendline
     if (stats.r !== null) {
@@ -790,7 +790,7 @@ export function renderChartLab() {
 
   if (clState.type === 'split') {
     if (pairs.length < 4) {
-      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#7487a6" font-size="12.5">High vs. Low split needs ≥4 paired days (currently ${pairs.length})</text>`;
+      svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--chart-axis)" font-size="12.5">High vs. Low split needs ≥4 paired days (currently ${pairs.length})</text>`;
       return;
     }
     const padL = 56, padR = 30, padT = 26, padB = 42;
@@ -809,16 +809,16 @@ export function renderChartLab() {
       const y = padT + plotH * (1 - f);
       const yv = minY + (maxY - minY) * f;
       html += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.13)" stroke-width="1"/>`;
-      html += `<text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#7487a6" font-size="9.5">${esc(mY.short(yv))}</text>`;
+      html += `<text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-size="9.5">${esc(mY.short(yv))}</text>`;
     }
     html += `<rect x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW}" height="${Math.max(4, base - y1).toFixed(1)}" rx="7" fill="#38bdf8" fill-opacity="0.85"/>`;
     html += `<rect x="${x2.toFixed(1)}" y="${y2.toFixed(1)}" width="${barW}" height="${Math.max(4, base - y2).toFixed(1)}" rx="7" fill="#10b981" fill-opacity="0.9"/>`;
-    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${(y1 - 7).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="800">${esc(mY.fmt(loAvgY))}</text>`;
-    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${(y2 - 7).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="800">${esc(mY.fmt(hiAvgY))}</text>`;
-    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#a3b3cc" font-size="10.5" font-weight="700">Lower ${esc(mX.label.split(' (')[0])}</text>`;
-    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#7487a6" font-size="9.5">&lt; ${esc(mX.short(medX))} (${loN}d)</text>`;
-    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#a3b3cc" font-size="10.5" font-weight="700">Higher ${esc(mX.label.split(' (')[0])}</text>`;
-    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#7487a6" font-size="9.5">≥ ${esc(mX.short(medX))} (${hiN}d)</text>`;
+    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${(y1 - 7).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="800">${esc(mY.fmt(loAvgY))}</text>`;
+    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${(y2 - 7).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="800">${esc(mY.fmt(hiAvgY))}</text>`;
+    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="700">Lower ${esc(mX.label.split(' (')[0])}</text>`;
+    html += `<text x="${(x1 + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9.5">&lt; ${esc(mX.short(medX))} (${loN}d)</text>`;
+    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="700">Higher ${esc(mX.label.split(' (')[0])}</text>`;
+    html += `<text x="${(x2 + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9.5">≥ ${esc(mX.short(medX))} (${hiN}d)</text>`;
     svg.innerHTML = html;
     return;
   }
@@ -826,7 +826,7 @@ export function renderChartLab() {
   // Dual-Axis Time Series Overlay
   const validSeries = series.filter(s => s.x !== null || s.y !== null);
   if (validSeries.length < 2) {
-    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#7487a6" font-size="12.5">Need ≥2 days of data in this range to plot Dual Line</text>`;
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--chart-axis)" font-size="12.5">Need ≥2 days of data in this range to plot Dual Line</text>`;
     return;
   }
   const padL = 46, padR = 46, padT = 22, padB = 28;
@@ -851,8 +851,8 @@ export function renderChartLab() {
   }
 
   // Legend at top
-  html += `<circle cx="${padL + 6}" cy="10" r="3.5" fill="#38bdf8"/><text x="${padL + 14}" y="13" fill="#7dd3fc" font-size="9.5" font-weight="700">${esc(mX.label.split(' (')[0])}</text>`;
-  html += `<circle cx="${W - padR - 92}" cy="10" r="3.5" fill="#f59e0b"/><text x="${W - padR - 84}" y="13" fill="#fcd34d" font-size="9.5" font-weight="700">${esc(mY.label.split(' (')[0])}</text>`;
+  html += `<circle cx="${padL + 6}" cy="10" r="3.5" fill="#38bdf8"/><text x="${padL + 14}" y="13" fill="var(--txt-sky)" font-size="9.5" font-weight="700">${esc(mX.label.split(' (')[0])}</text>`;
+  html += `<circle cx="${W - padR - 92}" cy="10" r="3.5" fill="#f59e0b"/><text x="${W - padR - 84}" y="13" fill="var(--txt-amber)" font-size="9.5" font-weight="700">${esc(mY.label.split(' (')[0])}</text>`;
 
   const buildPath = (prop, yFn) => {
     let d = '';
@@ -873,7 +873,7 @@ export function renderChartLab() {
     if (s.x !== null) html += `<circle data-cl-day="${idx}" cx="${cx.toFixed(1)}" cy="${pyX(s.x).toFixed(1)}" r="3.2" fill="#38bdf8" style="cursor:pointer;"/>`;
     if (s.y !== null) html += `<circle data-cl-day="${idx}" cx="${cx.toFixed(1)}" cy="${pyY(s.y).toFixed(1)}" r="3.2" fill="#f59e0b" style="cursor:pointer;"/>`;
     if (idx % lblStep === 0 || idx === validSeries.length - 1) {
-      html += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#7487a6" font-size="9">${esc(s.lbl)}</text>`;
+      html += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--chart-axis)" font-size="9">${esc(s.lbl)}</text>`;
     }
   });
   svg.innerHTML = html;

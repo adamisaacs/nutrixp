@@ -148,7 +148,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 11px;
-  border-bottom: 1px solid rgba(35, 45, 64, 0.6);
+  border-bottom: 1px solid var(--border);
   font-size: 12.5px;
 }
 
@@ -163,7 +163,7 @@
   padding: 0;
 }
 
-.ing-lib-pick:hover .ing-lib-name { color: #6ee7b7; }
+.ing-lib-pick:hover .ing-lib-name { color: var(--txt-emerald); }
 
 .selected-ings {
   display: flex;
@@ -272,7 +272,7 @@
 .unit-chip.active {
   background: var(--emerald-soft);
   border-color: var(--emerald);
-  color: #6ee7b7;
+  color: var(--txt-emerald);
 }
 
 .conv-grid {
@@ -336,7 +336,7 @@ details.nutr-group:not([open]) summary::after { transform: rotate(-90deg); }
 
 details.nutr-group .ng-body {
   padding: 8px 12px 12px;
-  border-top: 1px solid rgba(35, 45, 64, 0.7);
+  border-top: 1px solid var(--border);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
@@ -363,7 +363,7 @@ details.nutr-group .ng-body {
   gap: 6px;
   align-items: center;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(35, 45, 64, 0.55);
+  border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
 
@@ -393,7 +393,7 @@ details.nutr-group .ng-body {
 }
 
 .toast {
-  background: #141c2c;
+  background: var(--bg-elev);
   border: 1px solid var(--border-strong);
   color: var(--text);
   padding: 9px 14px;
@@ -462,7 +462,7 @@ details.nutr-group .ng-body {
 .icon-pack-pill.active {
   background: var(--emerald-soft);
   border-color: var(--emerald);
-  color: #6ee7b7;
+  color: var(--txt-emerald);
 }
 
 /* ==================== v0.9.13 LOG FOOD CONFIRMATION MODAL ==================== */

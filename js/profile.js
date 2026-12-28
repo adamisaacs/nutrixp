@@ -123,7 +123,7 @@ function renderProfileGarminCard() {
           <span class="garmin-stat-label">Intensity Min</span>
           <button type="button" class="info-tip-btn" data-garmin-tip="intensity" aria-label="Explain Intensity Minutes">?</button>
         </div>
-        <div class="garmin-stat-val num" style="color:#6ee7b7;">${eq} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">eq min</span></div>
+        <div class="garmin-stat-val num" style="color:var(--txt-emerald);">${eq} <span style="font-size:11px;font-weight:600;color:var(--text-muted);">eq min</span></div>
         <div class="garmin-stat-sub num">${mod}m mod · ${vig}m vig (2×)</div>
       </div>
     `);

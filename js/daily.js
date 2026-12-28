@@ -209,7 +209,7 @@ function openCulpritModal(nutrKey) {
         <div class="culprit-row">
           <div class="culprit-top">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span style="font-size:12px;font-weight:800;color:#fda4af;">#${idx + 1}</span>
+              <span style="font-size:12px;font-weight:800;color:var(--txt-rose);">#${idx + 1}</span>
               <span style="font-size:18px;display:inline-flex;align-items:center;">${renderIcon(c.icon, 18)}</span>
               <div style="min-width:0;">
                 <div style="font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
@@ -217,7 +217,7 @@ function openCulpritModal(nutrKey) {
               </div>
             </div>
             <div class="num" style="text-align:right;flex-shrink:0;">
-              <div style="font-size:13px;font-weight:800;color:#fda4af;">+${fmtVal(c.amt, nu.dec)} ${nu.unit}</div>
+              <div style="font-size:13px;font-weight:800;color:var(--txt-rose);">+${fmtVal(c.amt, nu.dec)} ${nu.unit}</div>
               <div style="font-size:10.5px;color:var(--text-muted);">${share}% of today</div>
             </div>
           </div>
@@ -235,8 +235,8 @@ export function renderXpTab(totals) {
   const minPct = bio.total > 0 ? ((bio.minMet / bio.total) * 100).toFixed(2) : '0';
   const goalPct = bio.total > 0 ? ((bio.goalMet / bio.total) * 100).toFixed(2) : '0';
   const overPct = bio.total > 0 ? ((bio.overCount / bio.total) * 100).toFixed(2) : '0';
-  const overSpan = bio.overCount > 0 ? ` <span style="color:#fda4af;">· ${bio.overCount} over</span>` : '';
-  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fef08a;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>${overSpan}`;
+  const overSpan = bio.overCount > 0 ? ` <span style="color:var(--txt-rose);">· ${bio.overCount} over</span>` : '';
+  document.getElementById('bioScoreText').innerHTML = `<span style="color:var(--txt-emerald);">${bio.minMet}</span> <span style="color:var(--txt-gold);">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>${overSpan}`;
   document.getElementById('bioScoreFill').style.width = `${minPct}%`;
   const goalFill = document.getElementById('bioScoreGoalFill');
   if (goalFill) goalFill.style.width = `${goalPct}%`;

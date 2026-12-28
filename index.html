@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.17" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.17" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.17" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.18" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.18" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.18" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -164,7 +164,7 @@
         </div>
         <div class="ov-card">
           <div class="ov-label">Current Streak</div>
-          <div class="ov-value num" id="ovStreak" style="color:#fbbf24;">0 days</div>
+          <div class="ov-value num" id="ovStreak" style="color:var(--txt-amber);">0 days</div>
           <div class="ov-sub">Consecutive days hitting calorie goal</div>
         </div>
         <div class="ov-card">
@@ -220,7 +220,7 @@
       </details>
       <div class="adaptive-box locked" id="adaptiveTdeeBox">
         <div id="adaptiveTdeeInfo" style="font-size:12px;color:var(--text-muted);">Log 2+ weigh-ins across 7+ days and 4+ food days to unlock Real TDEE.</div>
-        <span class="count-pill hidden" id="adaptiveActivePill" style="color:#6ee7b7;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);">✓ Auto-Active</span>
+        <span class="count-pill hidden" id="adaptiveActivePill" style="color:var(--txt-emerald);border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);">✓ Auto-Active</span>
       </div>
       <div class="wt-chips-list" id="wtLogChips"></div>
     </div>
@@ -843,7 +843,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.17</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.18</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -879,7 +879,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         <button type="button" class="btn btn-primary" id="cloudSaveBackupBtn">☁️ Save Cloud Backup</button>
-        <button type="button" class="btn" id="cloudRestoreBackupBtn" style="border-color:rgba(56,189,248,0.45);color:#7dd3fc;">⬇️ Restore from Cloud</button>
+        <button type="button" class="btn" id="cloudRestoreBackupBtn" style="border-color:rgba(56,189,248,0.45);color:var(--txt-sky);">⬇️ Restore from Cloud</button>
         <button type="button" class="btn" id="syncGarminNowBtn">⌚ Sync Garmin Now</button>
         <button type="button" class="btn" id="saveGarminSettingsBtn">Save Settings</button>
       </div>
@@ -985,7 +985,7 @@
     <div class="live-preview">
       <div class="live-macros num">
         <div class="lm-item">Calories<strong id="lpCal" style="color:var(--emerald);">0 kcal</strong></div>
-        <div class="lm-item">Est. Cost<strong id="lpCost" style="color:#fcd34d;">$0.00</strong></div>
+        <div class="lm-item">Est. Cost<strong id="lpCost" style="color:var(--txt-amber);">$0.00</strong></div>
         <div class="lm-item">Protein<strong id="lpPro">0g</strong></div>
         <div class="lm-item">Carbs<strong id="lpCarb">0g</strong></div>
         <div class="lm-item">Fat<strong id="lpFat">0g</strong></div>
@@ -1039,7 +1039,7 @@
     </div>
     <div class="cost-preview-bar">
       <span style="color:var(--text-muted);">Live Cost per Serving</span>
-      <strong class="num" id="imCostPerServing" style="color:#fcd34d;">$0.00</strong>
+      <strong class="num" id="imCostPerServing" style="color:var(--txt-amber);">$0.00</strong>
     </div>
 
     <div class="sub-label" style="margin-top:8px;">
@@ -1210,7 +1210,7 @@
     <div class="modal-head">
       <div>
         <h2 class="modal-title" id="culpritModalTitle">Over Limit Breakdown</h2>
-        <div id="culpritModalSub" style="font-size:12px;color:#fda4af;margin-top:2px;"></div>
+        <div id="culpritModalSub" style="font-size:12px;color:var(--txt-rose);margin-top:2px;"></div>
       </div>
       <button class="icon-btn" id="closeCulpritBtn" aria-label="Close">×</button>
     </div>

@@ -29,9 +29,9 @@ export function renderSpendingTab() {
   document.getElementById('spendKpis').innerHTML = `
     <div class="stat-tile"><div class="stat-label">Month-to-Date</div><div class="stat-val num" style="color:var(--emerald);">${fmtMoney(ms.totalCost)}</div></div>
     <div class="stat-tile"><div class="stat-label">Avg $ / Logged Day</div><div class="stat-val num" style="color:var(--sky);">${ms.loggedDays ? fmtMoney(ms.avgPerDay) : '—'}</div></div>
-    <div class="stat-tile"><div class="stat-label">Projected Monthly</div><div class="stat-val num" style="color:#fcd34d;">${ms.loggedDays ? fmtMoney(ms.projected) : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Projected Monthly</div><div class="stat-val num" style="color:var(--txt-amber);">${ms.loggedDays ? fmtMoney(ms.projected) : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">Cost / 1,000 kcal</div><div class="stat-val num">${ms.costPer1k > 0 ? fmtMoney(ms.costPer1k) : '—'}</div></div>
-    <div class="stat-tile"><div class="stat-label">Cost / 50g Protein</div><div class="stat-val num" style="color:#a78bfa;">${ms.costPer50gPro > 0 ? fmtMoney(ms.costPer50gPro) : '—'}</div></div>
+    <div class="stat-tile"><div class="stat-label">Cost / 50g Protein</div><div class="stat-val num" style="color:var(--txt-violet);">${ms.costPer50gPro > 0 ? fmtMoney(ms.costPer50gPro) : '—'}</div></div>
   `;
 
   const svg = document.getElementById('spendSvg');
@@ -50,7 +50,7 @@ export function renderSpendingTab() {
   for (let s = 0; s <= 4; s++) {
     const v = (yMax / 4) * s;
     const y = padT + innerH - (v / yMax) * innerH;
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1e293b" stroke-width="1"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10.5">$${Math.round(v)}</text>`;
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--chart-axis)" font-size="10.5">$${Math.round(v)}</text>`;
   }
 
   const bars = ms.daily.map((d, i) => {
@@ -63,7 +63,7 @@ export function renderSpendingTab() {
       <g class="s-bar" data-idx="${i}" style="cursor:pointer;">
         <rect x="${(padL + i * slotW).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${innerH}" fill="transparent"/>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${d.cost > 0 ? '0.92' : '0.45'}"/>
-        ${showLbl ? `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#64748b" font-size="10">${d.day}</text>` : ''}
+        ${showLbl ? `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="var(--chart-axis)" font-size="10">${d.day}</text>` : ''}
       </g>
     `;
   }).join('');
@@ -75,7 +75,7 @@ export function renderSpendingTab() {
       const idx = parseInt(g.dataset.idx, 10);
       const d = ms.daily[idx];
       const foodText = d.foods.length ? d.foods.slice(0, 3).join(', ') + (d.foods.length > 3 ? '…' : '') : 'No foods logged';
-      tip.innerHTML = `<div style="font-weight:700;">${label.split(' ')[0]} ${d.day}</div><div class="num" style="color:#6ee7b7;font-weight:700;">${fmtMoney(d.cost)}</div><div style="font-size:10.5px;color:var(--text-muted);max-width:190px;white-space:normal;">${esc(foodText)}</div>`;
+      tip.innerHTML = `<div style="font-weight:700;">${label.split(' ')[0]} ${d.day}</div><div class="num" style="color:var(--txt-emerald);font-weight:700;">${fmtMoney(d.cost)}</div><div style="font-size:10.5px;color:var(--text-muted);max-width:190px;white-space:normal;">${esc(foodText)}</div>`;
       const cx = padL + idx * slotW + slotW / 2;
       tip.style.left = `${Math.min(Math.max(8, cx - 72), Math.max(8, W - 190))}px`;
       tip.style.top = '12px';
@@ -165,7 +165,7 @@ export function renderSpendingTab() {
             <div class="num" style="font-size:11px;color:var(--text-dim);">${fmtVal(dr.servings, 2)} serving${dr.servings === 1 ? '' : 's'} × ${fmtMoney(dr.unitCost)} · ${sharePct}%</div>
           </div>
         </div>
-        <div class="num" style="font-weight:800;color:#fcd34d;">${fmtMoney(dr.totalCost)}</div>
+        <div class="num" style="font-weight:800;color:var(--txt-amber);">${fmtMoney(dr.totalCost)}</div>
       </div>
     `;
     }).join('');

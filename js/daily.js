@@ -249,6 +249,41 @@ export function renderXpTab(totals) {
   const bioCard = document.getElementById('bioScoreCard');
   bioCard.classList.toggle('complete', bio.minMet === bio.total && bio.total > 0);
   bioCard.classList.toggle('complete-gold', bio.goalMet === bio.total && bio.total > 0);
+
+  const donutEl = document.getElementById('dailyMacroDonutStrip');
+  if (donutEl) {
+    const pKcal = Math.max(0, (totals.protein || 0) * 4);
+    const cKcal = Math.max(0, (totals.totalCarbs || 0) * 4);
+    const fKcal = Math.max(0, (totals.totalFat || 0) * 9);
+    const mTot = pKcal + cKcal + fKcal;
+    if (mTot > 0) {
+      const pPct = Math.round((pKcal / mTot) * 100);
+      const cPct = Math.round((cKcal / mTot) * 100);
+      const fPct = Math.max(0, 100 - pPct - cPct);
+      const r = 16;
+      const circ = 2 * Math.PI * r;
+      const pLen = (pKcal / mTot) * circ;
+      const cLen = (cKcal / mTot) * circ;
+      const fLen = (fKcal / mTot) * circ;
+      donutEl.innerHTML = `
+        <svg class="macro-donut-svg" viewBox="0 0 42 42" width="38" height="38" aria-label="Macro calorie split">
+          <circle cx="21" cy="21" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6"/>
+          <circle cx="21" cy="21" r="${r}" fill="none" stroke="#10b981" stroke-width="6" stroke-dasharray="${pLen.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 21 21)"/>
+          <circle cx="21" cy="21" r="${r}" fill="none" stroke="#38bdf8" stroke-width="6" stroke-dasharray="${cLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pLen).toFixed(2)}" transform="rotate(-90 21 21)"/>
+          <circle cx="21" cy="21" r="${r}" fill="none" stroke="#f59e0b" stroke-width="6" stroke-dasharray="${fLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-(pLen + cLen)).toFixed(2)}" transform="rotate(-90 21 21)"/>
+        </svg>
+        <div class="macro-donut-legend num">
+          <span class="md-title">Macro Split</span>
+          <span><i class="md-dot" style="background:#10b981;"></i>Pro <strong>${pPct}%</strong></span>
+          <span><i class="md-dot" style="background:#38bdf8;"></i>Carb <strong>${cPct}%</strong></span>
+          <span><i class="md-dot" style="background:#f59e0b;"></i>Fat <strong>${fPct}%</strong></span>
+        </div>
+      `;
+      donutEl.classList.remove('hidden');
+    } else {
+      donutEl.classList.add('hidden');
+    }
+  }
   const scaleBadge = document.getElementById('dailyScaleBadge');
   if (scaleBadge) {
     const sf = getCalorieScaleFactor();

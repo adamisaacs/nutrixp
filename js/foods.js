@@ -1034,15 +1034,89 @@ export function renderFoodsTab() {
   }
 
   grid.querySelectorAll('[data-log-food]').forEach(card => {
-    card.addEventListener('click', ev => { if (!ev.target.closest('button')) logFood(card.dataset.logFood); });
-    card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); logFood(card.dataset.logFood); } });
+    card.addEventListener('click', ev => { if (!ev.target.closest('button')) openLogConfirm(card.dataset.logFood, 1); });
+    card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openLogConfirm(card.dataset.logFood, 1); } });
   });
-  grid.querySelectorAll('[data-half-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); logFood(btn.dataset.halfFood, 0.5); }));
+  grid.querySelectorAll('[data-half-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); openLogConfirm(btn.dataset.halfFood, 0.5); }));
   grid.querySelectorAll('[data-dec-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); decFood(btn.dataset.decFood); }));
   grid.querySelectorAll('[data-edit-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); openBuilder(btn.dataset.editFood); }));
 }
 
-export function logFood(foodId, qty = 1) {
+let pendingLogFoodId = null;
+const lcBackdrop = document.getElementById('logConfirmBackdrop');
+const lcQtyInput = document.getElementById('lcQtyInput');
+const lcTimeInput = document.getElementById('lcTimeInput');
+
+function updateLogConfirmPreview() {
+  const f = store.state.foods.find(x => x.id === pendingLogFoodId);
+  if (!f) return;
+  const q = normalizeQty(lcQtyInput?.value) || 1;
+  const tStr = (lcTimeInput?.value || nowTime()).trim();
+  const fn = calcFoodNutrients(f);
+  const cost = calcFoodCost(f) * q;
+  const prevEl = document.getElementById('lcFoodPreview');
+  if (prevEl) {
+    prevEl.innerHTML = `
+      <div class="lc-food-icon">${renderIcon(f.icon || '🍽️', 26)}</div>
+      <div style="min-width:0;flex:1;">
+        <div class="lc-food-name">${esc(f.name)}</div>
+        <div class="lc-food-macros num">${fmtVal((fn.calories || 0) * q, 0)} kcal · ${fmtVal((fn.protein || 0) * q, 1)}g P${cost > 0 ? ` · ${fmtMoney(cost)}` : ''}</div>
+      </div>
+    `;
+  }
+  const promptEl = document.getElementById('lcPromptLine');
+  if (promptEl) {
+    const qtyTxt = q === 1 ? '' : `${fmtVal(q, 2)}× `;
+    promptEl.innerHTML = `Log <strong>${qtyTxt}${esc(f.name)}</strong> at <strong>${esc(fmtTime12(tStr))}</strong>?`;
+  }
+  document.querySelectorAll('[data-lc-qty]').forEach(btn => {
+    btn.classList.toggle('active', Math.abs(Number(btn.dataset.lcQty) - q) < 0.001);
+  });
+}
+
+function closeLogConfirm() {
+  pendingLogFoodId = null;
+  if (lcBackdrop) lcBackdrop.classList.remove('open');
+}
+
+function openLogConfirm(foodId, defaultQty = 1) {
+  const f = store.state.foods.find(x => x.id === foodId);
+  if (!f) return;
+  if (!lcBackdrop) { logFood(foodId, defaultQty); return; }
+  pendingLogFoodId = foodId;
+  if (lcQtyInput) lcQtyInput.value = String(defaultQty);
+  if (lcTimeInput) lcTimeInput.value = nowTime();
+  updateLogConfirmPreview();
+  lcBackdrop.classList.add('open');
+}
+
+if (lcQtyInput) lcQtyInput.addEventListener('input', updateLogConfirmPreview);
+if (lcTimeInput) lcTimeInput.addEventListener('input', updateLogConfirmPreview);
+document.querySelectorAll('[data-lc-qty]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (lcQtyInput) lcQtyInput.value = btn.dataset.lcQty;
+    updateLogConfirmPreview();
+  });
+});
+document.getElementById('closeLogConfirmBtn')?.addEventListener('click', closeLogConfirm);
+document.getElementById('cancelLogConfirmBtn')?.addEventListener('click', closeLogConfirm);
+if (lcBackdrop) {
+  lcBackdrop.addEventListener('click', ev => { if (ev.target === lcBackdrop) closeLogConfirm(); });
+}
+document.getElementById('confirmLogFoodBtn')?.addEventListener('click', () => {
+  if (!pendingLogFoodId) return;
+  const fid = pendingLogFoodId;
+  const q = normalizeQty(lcQtyInput?.value) || 1;
+  const tStr = (lcTimeInput?.value || nowTime()).trim();
+  closeLogConfirm();
+  logFood(fid, q, tStr);
+});
+document.addEventListener('keydown', ev => {
+  if (!lcBackdrop || !lcBackdrop.classList.contains('open')) return;
+  if (ev.key === 'Escape') closeLogConfirm();
+});
+
+export function logFood(foodId, qty = 1, customTime = null) {
   const f = store.state.foods.find(x => x.id === foodId);
   if (!f) return;
   const before = captureDayStatus(store.currentDate);
@@ -1052,7 +1126,7 @@ export function logFood(foodId, qty = 1) {
     id: uid('ent'),
     foodId,
     qty: q,
-    timestamp: nowTime(),
+    timestamp: customTime || nowTime(),
     snapshot: createEntrySnapshot(f)
   };
   ensureDay(store.currentDate).modules.nutrition.entries.push(newEntry);

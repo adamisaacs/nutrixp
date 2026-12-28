@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.12" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.12" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.12" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.13" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.13" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.13" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -453,6 +453,7 @@
         <span><i class="bio-leg-dot goal"></i>Goal Met</span>
         <span id="bioOverLegend" class="hidden"><i class="bio-leg-dot over"></i>Over Max</span>
       </div>
+      <div class="macro-donut-strip hidden" id="dailyMacroDonutStrip"></div>
     </div>
 
     <div class="xp-group-title" id="hdr-macro">Macros &amp; Label Fats/Carbs <span class="count-pill num">10</span></div>
@@ -571,13 +572,13 @@
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">7 days across (Sun–Sat) so weekday vs. weekend patterns pop out vertically</div>
           </div>
           <div class="trends-controls">
-            <div class="seg-group seg-group-wrap" role="group" aria-label="Heatmap metric">
-              <button type="button" class="seg-btn active" data-hm-metric="bio">Bio Mins</button>
-              <button type="button" class="seg-btn" data-hm-metric="bio-goals">Bio Goals</button>
-              <button type="button" class="seg-btn" data-hm-metric="bio-overs">Bio Overs</button>
-              <button type="button" class="seg-btn" data-hm-metric="calories">Calories</button>
-              <button type="button" class="seg-btn" data-hm-metric="protein">Protein</button>
-              <button type="button" class="seg-btn" data-hm-metric="spend">Spend</button>
+            <div class="seg-group hm-seg-group" role="group" aria-label="Heatmap metric">
+              <button type="button" class="seg-btn active" data-hm-metric="bio" title="Daily Bio Minimums Met">✓ Mins</button>
+              <button type="button" class="seg-btn" data-hm-metric="bio-goals" title="Daily Bio Goals Met">★ Goals</button>
+              <button type="button" class="seg-btn" data-hm-metric="bio-overs" title="Daily Over-Limit Nutrients">✕ Overs</button>
+              <button type="button" class="seg-btn" data-hm-metric="calories" title="Calories">Cal</button>
+              <button type="button" class="seg-btn" data-hm-metric="protein" title="Protein">Pro</button>
+              <button type="button" class="seg-btn" data-hm-metric="spend" title="Daily Spend">Spend</button>
             </div>
           </div>
         </div>
@@ -726,6 +727,50 @@
           </div>
           <div id="anGarminNeatBody"></div>
         </div>
+
+        <div class="trends-card analysis-card chart-lab-card" id="anChartLabCard">
+          <div class="trends-head" style="margin-bottom:10px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;">📊 Custom Chart Lab &amp; Correlation Explorer</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Pair any two nutrition, body, spend, or Garmin metrics to uncover personal trends</div>
+            </div>
+            <span class="count-pill num" id="chartLabCorrPill">—</span>
+          </div>
+          <div class="cl-presets" id="chartLabPresets"></div>
+          <div class="cl-axis-row">
+            <div class="cl-field">
+              <label for="clMetricX">X-Axis / Driver</label>
+              <select class="select-styled" id="clMetricX"></select>
+            </div>
+            <button type="button" class="icon-btn cl-swap-btn" id="clSwapBtn" title="Swap X and Y metrics" aria-label="Swap X and Y metrics">⇄</button>
+            <div class="cl-field">
+              <label for="clMetricY">Y-Axis / Outcome</label>
+              <select class="select-styled" id="clMetricY"></select>
+            </div>
+          </div>
+          <div class="cl-controls-row">
+            <div class="seg-group" role="group" aria-label="Chart Lab view type">
+              <button type="button" class="seg-btn active" data-cl-type="scatter">Scatter</button>
+              <button type="button" class="seg-btn" data-cl-type="dual">Dual Line</button>
+              <button type="button" class="seg-btn" data-cl-type="split">High vs. Low</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Chart Lab date range">
+              <button type="button" class="seg-btn" data-cl-range="14">14D</button>
+              <button type="button" class="seg-btn active" data-cl-range="30">30D</button>
+              <button type="button" class="seg-btn" data-cl-range="90">90D</button>
+              <button type="button" class="seg-btn" data-cl-range="all">All</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Day alignment">
+              <button type="button" class="seg-btn active" data-cl-lag="0" title="Compare X and Y on the same day">Same Day</button>
+              <button type="button" class="seg-btn" data-cl-lag="1" title="Compare Day N's X against Day N+1's Y (e.g. Late Meal → Next-Morning HRV)">Next Morning</button>
+            </div>
+          </div>
+          <div class="cl-insight-bar" id="chartLabInsight"></div>
+          <div class="chart-shell cl-chart-shell" id="chartLabShell">
+            <svg id="chartLabSvg"></svg>
+            <div class="chart-tooltip" id="chartLabTooltip"></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -807,7 +852,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.12</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.13</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -1181,6 +1226,38 @@
     <div id="culpritList"></div>
     <div class="modal-footer">
       <button type="button" class="btn btn-primary" id="okCulpritBtn" style="margin-left:auto;">Got it</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOG FOOD CONFIRMATION MODAL -->
+<div class="modal-backdrop" id="logConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="lcTitle">
+  <div class="modal" style="max-width:410px;">
+    <div class="modal-head">
+      <h2 class="modal-title" id="lcTitle">Log Food?</h2>
+      <button type="button" class="icon-btn" id="closeLogConfirmBtn" aria-label="Close">×</button>
+    </div>
+    <div class="lc-food-preview" id="lcFoodPreview"></div>
+    <div class="lc-controls-grid">
+      <div class="field">
+        <label for="lcQtyInput">Servings</label>
+        <input id="lcQtyInput" type="number" min="0.1" step="0.25" inputmode="decimal" value="1" />
+      </div>
+      <div class="field">
+        <label for="lcTimeInput">Time</label>
+        <input id="lcTimeInput" type="time" />
+      </div>
+    </div>
+    <div class="lc-qty-chips" role="group" aria-label="Quick serving sizes">
+      <button type="button" class="lc-qty-chip" data-lc-qty="0.5">0.5×</button>
+      <button type="button" class="lc-qty-chip active" data-lc-qty="1">1×</button>
+      <button type="button" class="lc-qty-chip" data-lc-qty="1.5">1.5×</button>
+      <button type="button" class="lc-qty-chip" data-lc-qty="2">2×</button>
+    </div>
+    <div class="lc-prompt-line" id="lcPromptLine"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="cancelLogConfirmBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmLogFoodBtn">Log Food</button>
     </div>
   </div>
 </div>

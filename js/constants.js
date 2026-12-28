@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.12';
+export const APP_VERSION = '0.9.13';
 
 export const APP_THEMES = [
   { id: 'midnight-emerald', name: 'Midnight Emerald', themeColor: '#0c1322', swatches: ['#141e33', '#10b981', '#38bdf8'] },

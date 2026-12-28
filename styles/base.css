@@ -1,5 +1,6 @@
 :root,
 [data-theme="midnight-emerald"] {
+  color-scheme: dark only;
   --bg: #0c1322;
   --bg-elev: #131c30;
   --bg-card: #172238;

@@ -772,13 +772,17 @@ export function calcNavyBodyComp() {
 export function countBioGoals(totals, hasLogs = true, dateKey = null) {
   let minMet = 0;
   let goalMet = 0;
+  let overCount = 0;
   for (const nu of SCORED_NUTRIENTS) {
     const t = getEffectiveTarget(nu.key, dateKey);
     const val = totals[nu.key] || 0;
     if (isMinMet(nu, val, t, hasLogs)) minMet++;
     if (isGoalMet(nu, val, t, hasLogs)) goalMet++;
+    if (t.max !== null && t.max !== undefined && t.max > 0 && val > t.max && (!nu.isLimit || hasLogs)) {
+      overCount++;
+    }
   }
-  return { minMet, goalMet, total: SCORED_NUTRIENTS.length };
+  return { minMet, goalMet, overCount, total: SCORED_NUTRIENTS.length };
 }
 export function countBioGoalsMet(totals, hasLogs = true, dateKey = null) {
   return countBioGoals(totals, hasLogs, dateKey).minMet;

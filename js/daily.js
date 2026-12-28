@@ -199,12 +199,20 @@ function openCulpritModal(nutrKey) {
 export function renderXpTab(totals) {
   const hasLogs = hasDayLogs(store.currentDate);
   const bio = countBioGoals(totals, hasLogs);
-  const minPct = bio.total > 0 ? Math.round((bio.minMet / bio.total) * 100) : 0;
-  const goalPct = bio.total > 0 ? Math.round((bio.goalMet / bio.total) * 100) : 0;
-  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fef08a;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>`;
+  const minPct = bio.total > 0 ? ((bio.minMet / bio.total) * 100).toFixed(2) : '0';
+  const goalPct = bio.total > 0 ? ((bio.goalMet / bio.total) * 100).toFixed(2) : '0';
+  const overPct = bio.total > 0 ? ((bio.overCount / bio.total) * 100).toFixed(2) : '0';
+  const overSpan = bio.overCount > 0 ? ` <span style="color:#fda4af;">· ${bio.overCount} over</span>` : '';
+  document.getElementById('bioScoreText').innerHTML = `<span style="color:#6ee7b7;">${bio.minMet}</span> <span style="color:#fef08a;">(${bio.goalMet})</span> <span style="color:var(--text-dim);">/ ${bio.total}</span>${overSpan}`;
   document.getElementById('bioScoreFill').style.width = `${minPct}%`;
   const goalFill = document.getElementById('bioScoreGoalFill');
   if (goalFill) goalFill.style.width = `${goalPct}%`;
+  const overFill = document.getElementById('bioScoreOverFill');
+  if (overFill) overFill.style.width = `${overPct}%`;
+  const bioBar = document.getElementById('bioScoreBar');
+  if (bioBar) bioBar.classList.toggle('bar-full-over', bio.overCount > 0 && (bio.minMet + bio.overCount) >= bio.total);
+  const overLeg = document.getElementById('bioOverLegend');
+  if (overLeg) overLeg.classList.toggle('hidden', bio.overCount === 0);
   const bioCard = document.getElementById('bioScoreCard');
   bioCard.classList.toggle('complete', bio.minMet === bio.total && bio.total > 0);
   bioCard.classList.toggle('complete-gold', bio.goalMet === bio.total && bio.total > 0);

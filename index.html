@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.8c" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.8c" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.8c" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.9b" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.9b" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.9b" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -394,13 +394,15 @@
         </div>
         <span class="num" style="font-size:13px;font-weight:800;" id="bioScoreText">0 (0) / 15</span>
       </div>
-      <div class="bio-score-bar">
+      <div class="bio-score-bar" id="bioScoreBar">
         <div class="bio-score-fill bio-score-fill-min" id="bioScoreFill" style="width:0%;"></div>
         <div class="bio-score-fill bio-score-fill-goal" id="bioScoreGoalFill" style="width:0%;"></div>
+        <div class="bio-score-fill bio-score-fill-over" id="bioScoreOverFill" style="width:0%;"></div>
       </div>
       <div class="bio-score-legend">
         <span><i class="bio-leg-dot min"></i>Min Met</span>
         <span><i class="bio-leg-dot goal"></i>Goal Met</span>
+        <span id="bioOverLegend" class="hidden"><i class="bio-leg-dot over"></i>Over Max</span>
       </div>
     </div>
 
@@ -754,7 +756,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.8</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.9</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

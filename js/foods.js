@@ -298,126 +298,332 @@ function getFoodQualityBadges(n) {
   };
 }
 
-function getRecommendedFoods(entries, mealFilter = 'all') {
+const REC_MODES = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'goals',    label: 'Hit Goals' },
+  { id: 'light',    label: 'Light / Low-Dmg' },
+  { id: 'protein',  label: 'High Protein' },
+  { id: 'pantry',   label: 'Pantry Ready' }
+];
+
+function shortNutrLabel(nu) {
+  return nu.label
+    .replace('Dietary ', '')
+    .replace('Total ', '')
+    .replace('Saturated ', 'Sat ')
+    .replace('Added ', 'Add ');
+}
+
+function getRecommendedFoods(entries, mealFilter = 'all', recMode = 'balanced') {
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
-  const calTarget = (store.state.targets.calories && store.state.targets.calories.target)
-    ? Number(store.state.targets.calories.target) : 2000;
-
-  // Exclude any saved food already eaten today
-  const eatenFoodIds = new Set(entries.map(e => e.foodId).filter(Boolean));
-
-  // Collect scored target nutrients not yet at full goal (prioritizing below-minimum)
-  const unmet = [];
-  for (const nu of SCORED_NUTRIENTS) {
-    if (nu.isLimit) continue;
-    const t = getEffectiveTarget(nu.key);
-    const st = evaluateStatus(totals[nu.key] || 0, t, false, hasLogs);
-    if (!st.goalMet && t.target > 0) {
-      unmet.push({ nu, gap: Math.max(0, t.target - (totals[nu.key] || 0)), target: t.target, belowMin: !st.minMet });
-    }
-  }
+  const calEff = getEffectiveTarget('calories');
+  const calTarget = Number(calEff?.target) > 0 ? Number(calEff.target) : 2000;
+  const calNow = Number(totals.calories) || 0;
+  const calRem = calTarget - calNow;
+  const isOverCal = calRem <= 0;
 
   if (store.state.foods.length === 0) {
-    return { picks: [], reason: 'no-foods' };
+    return {
+      picks: [],
+      todLabel: 'Recommended',
+      contextSummary: 'Add a few saved foods first so NutriXP can rank your best options.',
+      fallbackNote: '',
+      reason: 'no-foods'
+    };
   }
-  if (unmet.length === 0) {
-    return { picks: [], reason: 'goals-met' };
+
+  // Count how many times each food was already eaten today (soft penalty, never hard-drop)
+  const eatenCounts = {};
+  for (const e of entries) {
+    if (e.foodId) eatenCounts[e.foodId] = (eatenCounts[e.foodId] || 0) + (Number(e.qty) || 1);
   }
 
-  const tod = getTimeOfDayMealTypes();
-  const isPantryFilter = mealFilter === 'in-pantry';
-  const activeMealTypes = (mealFilter !== 'all' && !isPantryFilter) ? [mealFilter] : tod.types;
-  const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
-  const scored = [];
-  let skippedEaten = 0;
-
-  for (const f of store.state.foods) {
-    if (eatenFoodIds.has(f.id)) { skippedEaten++; continue; }
-    const fMeals = Array.isArray(f.mealTypes) ? f.mealTypes : [];
-    if (isPantryFilter) {
-      const psChk = getFoodPantryStatus(f);
-      if (psChk.hasItems && !psChk.inStock) continue;
+  // Collect unmet target nutrients (non-limit) & currently over-limit nutrients
+  const unmet = [];
+  const overLimits = [];
+  for (const nu of SCORED_NUTRIENTS) {
+    const t = getEffectiveTarget(nu.key);
+    const cur = Number(totals[nu.key]) || 0;
+    const st = evaluateStatus(cur, t, !!nu.isLimit, hasLogs);
+    if (nu.isLimit) {
+      if (t.max > 0 && cur > t.max) overLimits.push(shortNutrLabel(nu));
+      continue;
     }
-    let timeMatch = 1; // untagged foods stay eligible below exact matches
-    if (mealFilter !== 'all' && !isPantryFilter) {
-      if (!fMeals.includes(mealFilter)) continue;
-      timeMatch = 2;
-    } else if (fMeals.length > 0) {
-      if (!fMeals.some(mt => activeMealTypes.includes(mt))) continue;
-      timeMatch = 2;
-    }
-    const fn = calcFoodNutrients(f);
-    // Safety check: must not push any max-limited nutrient over its max, nor blow calories > 115%
-    let safe = true;
-    for (const nu of NUTRIENTS) {
-      const t = getEffectiveTarget(nu.key);
-      const add = Number(fn[nu.key]) || 0;
-      if (add <= 0) continue;
-      if (t.max !== null && t.max !== undefined && t.max > 0) {
-        if ((totals[nu.key] || 0) + add > t.max) { safe = false; break; }
-      }
-    }
-    if (!safe) continue;
-    if (calTarget > 0 && (totals.calories || 0) + (fn.calories || 0) > calTarget * 1.15) continue;
-
-    let score = 0;
-    const contributions = [];
-    for (const u of unmet) {
-      const add = Number(fn[u.nu.key]) || 0;
-      if (add <= 0) continue;
-      const filled = Math.min(u.gap, add);
-      const frac = filled / u.target;
-      const w = (PRIORITY_W[u.nu.key] || 0.9) * (u.belowMin ? 1.35 : 1.0);
-      score += frac * w;
-      if (frac >= 0.08) {
-        contributions.push({
-          label: u.nu.label.replace('Dietary ', '').replace('Total ', ''),
-          add, unit: u.nu.unit, dec: u.nu.dec, frac, belowMin: u.belowMin,
-          weighted: frac * w
-        });
-      }
-    }
-    if (score >= 0.14 && contributions.length > 0) {
-      contributions.sort((a, b) => b.weighted - a.weighted);
-      const qBadges = getFoodQualityBadges(fn);
-      const cost = calcFoodCost(f);
-      if (qBadges.knaPass) score += 0.12;
-      if (qBadges.cfPass) score += 0.10;
-      if (cost > 0 && cost <= 3.5) score += 0.06;
-
-      const reasons = contributions.slice(0, 2).map(x =>
-        `+${fmtVal(x.add, x.dec)}${x.unit} ${x.label}${x.belowMin ? ' (min)' : ''}`
-      );
-      if (qBadges.knaPass) reasons.push(`K:Na ${qBadges.kna.toFixed(1)}×`);
-      else if (qBadges.cfPass) reasons.push(`C:F ${qBadges.cf.toFixed(1)}:1`);
-      else if (cost > 0 && cost <= 3.5) reasons.push(`Budget ${fmtMoney(cost)}`);
-
-      const pantry = getFoodPantryStatus(f);
-      const stockReady = pantry.hasItems ? pantry.inStock : true;
-      scored.push({
-        food: f,
-        n: fn,
-        cost,
-        qBadges,
-        score,
-        timeMatch,
-        hasItems: pantry.hasItems,
-        inStock: pantry.inStock,
-        stockReady,
-        missing: pantry.missing,
-        topFills: contributions.slice(0, 2),
-        reasons
+    if (!st.goalMet && t.target > 0) {
+      unmet.push({
+        nu,
+        cur,
+        gap: Math.max(0, t.target - cur),
+        target: t.target,
+        min: Number(t.min) || 0,
+        belowMin: !st.minMet
       });
     }
   }
 
-  // Prioritize time-of-day match + ready/in-stock meals, then highest gap-fill score
-  scored.sort((a, b) => (b.timeMatch - a.timeMatch) || (Number(b.stockReady) - Number(a.stockReady)) || (b.score - a.score));
+  const tod = getTimeOfDayMealTypes();
+  const isPantryFilter = mealFilter === 'in-pantry';
+  const isExplicitMeal = mealFilter !== 'all' && !isPantryFilter;
+  const activeMealTypes = isExplicitMeal ? [mealFilter] : tod.types;
+
+  // Determine candidate pool with guaranteed graceful fallback (never empty if foods exist)
+  let pool = [...store.state.foods];
+  let fallbackNote = '';
+  if (isExplicitMeal) {
+    const matching = pool.filter(f => Array.isArray(f.mealTypes) && f.mealTypes.includes(mealFilter));
+    if (matching.length > 0) {
+      pool = matching;
+    } else {
+      const mLabel = MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter;
+      fallbackNote = `No ${mLabel} foods saved — showing best available across all meals`;
+    }
+  } else if (isPantryFilter || recMode === 'pantry') {
+    const ready = pool.filter(f => {
+      const ps = getFoodPantryStatus(f);
+      return !ps.hasItems || ps.inStock;
+    });
+    if (ready.length > 0) {
+      pool = ready;
+    } else {
+      fallbackNote = 'No pantry-ready foods in stock — showing all saved foods ranked';
+    }
+  }
+
+  const PRIORITY_W = { protein: 1.5, calories: 1.25, fiber: 1.3, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
+  const scored = [];
+
+  for (const f of pool) {
+    const fn = calcFoodNutrients(f);
+    const cost = calcFoodCost(f);
+    const qBadges = getFoodQualityBadges(fn);
+    const pantry = getFoodPantryStatus(f);
+    const stockReady = pantry.hasItems ? pantry.inStock : true;
+    const fMeals = Array.isArray(f.mealTypes) ? f.mealTypes : [];
+    const matchesTod = fMeals.length > 0 && fMeals.some(mt => activeMealTypes.includes(mt));
+    const eatenQty = eatenCounts[f.id] || 0;
+    const calAdd = Number(fn.calories) || 0;
+    const proAdd = Number(fn.protein) || 0;
+
+    let score = 0;
+    const pros = [];
+    const cons = [];
+    let flipsToGoal = 0;
+    let flipsToMin = 0;
+    let limitHitCount = 0;
+    let calOverage = false;
+
+    // 1. Evaluate nutrient gap-filling & Daily XP bar flips
+    const contributions = [];
+    for (const u of unmet) {
+      const add = Number(fn[u.nu.key]) || 0;
+      if (add <= 0) continue;
+      // Don't reward adding calories when already over calorie goal or in light mode
+      if (u.nu.key === 'calories' && (isOverCal || recMode === 'light')) continue;
+      const after = u.cur + add;
+      const t = getEffectiveTarget(u.nu.key);
+      const afterSt = evaluateStatus(after, t, false, true);
+      const hitsGoal = afterSt.goalMet;
+      const hitsMin = u.belowMin && afterSt.minMet;
+      if (hitsGoal) flipsToGoal++;
+      else if (hitsMin) flipsToMin++;
+
+      const filled = Math.min(u.gap, add);
+      const frac = filled / u.target;
+      let w = (PRIORITY_W[u.nu.key] || 0.9) * (u.belowMin ? 1.35 : 1.0);
+      if (recMode === 'goals') w *= 1.35;
+      if (recMode === 'protein' && u.nu.key === 'protein') w *= 2.1;
+      if (recMode === 'light') w *= 0.7;
+
+      score += frac * w;
+      if (hitsGoal) score += (recMode === 'goals' ? 0.55 : 0.25);
+      else if (hitsMin) score += (recMode === 'goals' ? 0.35 : 0.16);
+
+      if (frac >= 0.06 || hitsGoal || hitsMin) {
+        const tag = hitsGoal ? ' (hits ★)' : (hitsMin ? ' (hits ✓)' : '');
+        contributions.push({
+          text: `+${fmtVal(add, u.nu.dec)}${u.nu.unit} ${shortNutrLabel(u.nu)}${tag}`,
+          weight: frac * w + (hitsGoal ? 0.5 : hitsMin ? 0.3 : 0)
+        });
+      }
+    }
+    contributions.sort((a, b) => b.weight - a.weight);
+    for (const c of contributions.slice(0, 3)) pros.push(c.text);
+
+    // 2. Evaluate calorie impact (never hard-dropped!)
+    const calAfter = calNow + calAdd;
+    if (calAdd > 0 && calAfter > calTarget * 1.05) {
+      calOverage = true;
+      const overBy = Math.round(calAfter - calTarget);
+      const calPenScale = recMode === 'light' ? 1.85 : (recMode === 'goals' ? 0.55 : 0.85);
+      const excessFrac = Math.min(1.5, (isOverCal ? calAdd : overBy) / Math.max(400, calTarget * 0.4));
+      score -= excessFrac * calPenScale;
+      cons.push(isOverCal
+        ? `+${Math.round(calAdd)} kcal (already over)`
+        : `+${Math.round(calAdd)} kcal (+${overBy} over)`);
+    } else if (calAdd > 0 && calAdd <= 260 && (isOverCal || calRem <= 400 || recMode === 'light')) {
+      score += (recMode === 'light' ? 0.65 : 0.22);
+      pros.push(`Light (${Math.round(calAdd)} kcal)`);
+    }
+
+    // 3. Evaluate max-limited nutrients (Sodium, Sat Fat, Added Sugar, etc.) — never hard-dropped!
+    const limitCons = [];
+    for (const nu of NUTRIENTS) {
+      const t = getEffectiveTarget(nu.key);
+      const add = Number(fn[nu.key]) || 0;
+      if (add <= 0 || !(t.max > 0)) continue;
+      const cur = Number(totals[nu.key]) || 0;
+      const after = cur + add;
+      const sLbl = shortNutrLabel(nu);
+      if (after > t.max) {
+        limitHitCount++;
+        const addFrac = Math.min(1.5, add / t.max);
+        const penMult = recMode === 'light' ? 1.55 : (recMode === 'goals' ? 0.65 : 0.95);
+        score -= (0.28 + addFrac * 0.95) * penMult;
+        limitCons.push({
+          text: `+${fmtVal(add, nu.dec)}${nu.unit} ${sLbl} (${cur > t.max ? 'already over' : 'over max'})`,
+          sev: addFrac + (cur > t.max ? 0.3 : 0.5)
+        });
+      } else if (nu.isLimit && after > t.max * 0.85 && add / t.max >= 0.12) {
+        score -= 0.12;
+        limitCons.push({
+          text: `${sLbl} near max (${Math.round((after / t.max) * 100)}%)`,
+          sev: 0.2
+        });
+      }
+    }
+    limitCons.sort((a, b) => b.sev - a.sev);
+    for (const lc of limitCons.slice(0, 2)) cons.push(lc.text);
+
+    // 4. Mode-specific bonuses & quality/budget/pantry/time/freshness signals
+    const proCalRatio = calAdd > 0 ? (proAdd * 4) / calAdd : 0;
+    if (recMode === 'protein') {
+      score += (proAdd / 35) * 1.1 + proCalRatio * 0.8;
+    }
+    if (recMode === 'light') {
+      if (calAdd > 0) score += Math.max(0, (380 - calAdd) / 380) * 0.85;
+      if (limitHitCount === 0) score += 0.45;
+    }
+
+    if (proCalRatio >= 0.30 && proAdd >= 15 && pros.length < 4) {
+      pros.push(`High protein (${Math.round(proCalRatio * 100)}% cal)`);
+    }
+    if (qBadges.knaPass) {
+      score += 0.14;
+      if (pros.length < 4) pros.push(`K:Na ${qBadges.kna.toFixed(1)}×`);
+    }
+    if (qBadges.cfPass) {
+      score += 0.12;
+      if (pros.length < 4) pros.push(`C:F ${qBadges.cf.toFixed(1)}:1`);
+    }
+    // Pantry readiness & repeat status first (most actionable drawbacks)
+    if (stockReady) {
+      score += (recMode === 'pantry' ? 0.65 : 0.20);
+      if (pros.length < 2) pros.push(pantry.hasItems ? 'In pantry' : 'No pantry needed');
+    } else {
+      score -= (recMode === 'pantry' ? 0.85 : 0.28);
+      if (cons.length < 4) {
+        cons.push(`Missing ${pantry.missing[0] || 'items'}${pantry.missing.length > 1 ? ` +${pantry.missing.length - 1}` : ''}`);
+      }
+    }
+
+    if (eatenQty > 0) {
+      score -= 0.45;
+      if (cons.length < 4) cons.push(`Already had today${eatenQty > 1 ? ` (×${fmtVal(eatenQty, 1)})` : ''}`);
+    } else {
+      score += 0.15;
+    }
+
+    // Cost & time-of-day soft preferences
+    if (cost > 0 && cost <= 3.5) {
+      score += 0.08;
+      if (pros.length < 4) pros.push(`Budget ${fmtMoney(cost)}`);
+    } else if (cost >= 9.0) {
+      score -= 0.08;
+      if (cons.length < 4) cons.push(`Pricier (${fmtMoney(cost)})`);
+    }
+
+    if (mealFilter === 'all') {
+      if (matchesTod) {
+        score += 0.36;
+      } else if (fMeals.length === 0) {
+        score += 0.12;
+      } else {
+        score -= 0.10;
+        const tagLbl = fMeals.map(m => MEAL_TYPES.find(x => x.id === m)?.label || m).join('/');
+        if (cons.length < 4) cons.push(`Tagged ${tagLbl}`);
+      }
+    }
+
+    // Guarantee at least 1 helpful positive even when all daily goals are already met
+    if (pros.length === 0) {
+      if (limitHitCount === 0 && !calOverage) pros.push('Clean macros (no limits hit)');
+      else if (proAdd >= 10) pros.push(`${fmtVal(proAdd, 0)}g Protein`);
+      else if (calAdd > 0) pros.push(`${Math.round(calAdd)} kcal option`);
+      else pros.push('Saved food ready to log');
+    }
+
+    // Classify fit tier for scannable badge
+    let tier = 'good';
+    let tierLabel = 'Good Fit';
+    if (unmet.length === 0 || isOverCal) {
+      if (limitHitCount === 0 && !calOverage) { tier = 'best'; tierLabel = 'Clean Pick'; }
+      else if (limitHitCount === 0 && calAdd <= 300) { tier = 'light'; tierLabel = 'Least Damage'; }
+      else { tier = 'tradeoff'; tierLabel = 'Trade-off'; }
+    } else if (limitHitCount === 0 && !calOverage && (contributions.length > 0 || flipsToGoal > 0 || flipsToMin > 0)) {
+      tier = 'best';
+      tierLabel = 'Best Fit';
+    } else if (limitHitCount > 0 || calOverage) {
+      tier = 'tradeoff';
+      tierLabel = 'Trade-off';
+    }
+
+    scored.push({
+      food: f,
+      n: fn,
+      cost,
+      qBadges,
+      score,
+      tier,
+      tierLabel,
+      flipsToGoal,
+      flipsToMin,
+      eatenQty,
+      hasItems: pantry.hasItems,
+      inStock: pantry.inStock,
+      stockReady,
+      missing: pantry.missing,
+      pros: pros.slice(0, 4),
+      cons: cons.slice(0, 4)
+    });
+  }
+
+  // Always ranked best -> worst by net score
+  scored.sort((a, b) => (b.score - a.score) || (Number(b.stockReady) - Number(a.stockReady)) || a.food.name.localeCompare(b.food.name));
+
+  // Build crisp live context summary for the banner
+  const topNeeds = [...unmet]
+    .sort((a, b) => (Number(b.belowMin) - Number(a.belowMin)) || ((PRIORITY_W[b.nu.key] || 0.9) - (PRIORITY_W[a.nu.key] || 0.9)))
+    .filter(u => u.nu.key !== 'calories')
+    .slice(0, 3)
+    .map(u => shortNutrLabel(u.nu));
+
+  const calPart = isOverCal
+    ? `Over cal (+${Math.round(Math.abs(calRem))})`
+    : `${Math.round(calRem).toLocaleString()} kcal left`;
+  const needPart = topNeeds.length > 0
+    ? `Needs ${topNeeds.join(', ')}`
+    : 'All macro/micro goals met';
+  const limitPart = overLimits.length > 0
+    ? ` · Watch ${overLimits.slice(0, 2).join(', ')}`
+    : '';
+
   return {
     picks: scored,
-    todLabel: isPantryFilter ? 'In Pantry picks' : (mealFilter !== 'all' ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter} picks` : tod.label),
-    reason: scored.length ? 'ok' : (skippedEaten > 0 ? 'all-eaten' : 'no-match')
+    todLabel: isPantryFilter ? 'In Pantry' : (isExplicitMeal ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter}` : tod.label),
+    contextSummary: `${calPart} · ${needPart}${limitPart}`,
+    fallbackNote,
+    reason: 'ok'
   };
 }
 
@@ -561,25 +767,37 @@ export function renderFoodsTab() {
 
   const recBanner = document.getElementById('recTimeBanner');
   const grid = document.getElementById('foodsGrid');
+  grid.classList.toggle('rec-mode', recOnly);
   if (recOnly) {
-    const { picks, todLabel, reason } = getRecommendedFoods(entries, mealFilter);
+    const recMode = store.state.ui.recMode || 'balanced';
+    const { picks, todLabel, contextSummary, fallbackNote } = getRecommendedFoods(entries, mealFilter, recMode);
     if (recBanner) {
-      recBanner.textContent = `★ ${todLabel}`;
+      const modePills = REC_MODES.map(m =>
+        `<button type="button" class="rec-mode-pill${m.id === recMode ? ' active' : ''}" data-rec-mode="${m.id}">${m.label}</button>`
+      ).join('');
+      recBanner.innerHTML = `
+        <div class="rec-banner-head">
+          <span class="rec-banner-title">★ ${esc(todLabel)}</span>
+          <span class="rec-banner-meta num">${esc(contextSummary)}</span>
+        </div>
+        ${fallbackNote ? `<div class="rec-fallback-note">${esc(fallbackNote)}</div>` : ''}
+        <div class="rec-mode-bar" role="group" aria-label="Recommendation focus">${modePills}</div>
+      `;
       recBanner.classList.remove('hidden');
+      recBanner.querySelectorAll('[data-rec-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          store.state.ui.recMode = btn.dataset.recMode;
+          saveState();
+          renderFoodsTab();
+        });
+      });
     }
     document.getElementById('sortedFoodsCountPill').textContent = String(picks.length);
     if (picks.length === 0) {
-      const msg = reason === 'goals-met'
-        ? 'All daily nutrient goals are met — nothing left to fill today!'
-        : reason === 'all-eaten'
-          ? 'No other uneaten saved foods match your remaining gaps without exceeding limits.'
-          : reason === 'no-foods'
-            ? 'Add a few saved foods first so NutriXP can recommend gap-fillers.'
-            : 'No saved foods fit your remaining daily targets without exceeding a limit.';
       grid.innerHTML = `
         <div class="rec-empty-card">
           <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;">★ Recommended Meals</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">${msg}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">Add a few saved foods first so NutriXP can rank your best options anytime you're hungry.</div>
           <button type="button" class="btn" id="showAllFoodsBtn" style="height:30px;font-size:12px;padding:0 12px;">Show All Foods</button>
         </div>
       `;
@@ -588,17 +806,29 @@ export function renderFoodsTab() {
       return;
     }
 
-    grid.innerHTML = picks.map(({ food, n, cost, qBadges, reasons, hasItems, inStock, stockReady, missing }) => {
+    grid.innerHTML = picks.map(({ food, n, cost, qBadges, tier, tierLabel, flipsToGoal, flipsToMin, pros, cons, hasItems, inStock, stockReady, missing }, idx) => {
       const proSpan = `<span class="food-pro-pill">· ${fmtVal(n.protein || 0, 0)}g P</span>`;
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
-      const fillTxt = reasons.join(' · ');
       const stockTag = !hasItems
         ? '<span style="color:var(--text-dim);">No pantry needed</span>'
         : inStock
           ? '<span class="food-stock-ok">✓ In pantry</span>'
           : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
+      const flipParts = [];
+      if (flipsToGoal > 0) flipParts.push(`+${flipsToGoal} ★`);
+      if (flipsToMin > 0) flipParts.push(`+${flipsToMin} ✓`);
+      const flipBadge = flipParts.length ? `<span class="rec-flip-pill num" title="Daily XP bars completed by 1 serving">${flipParts.join(' ')}</span>` : '';
+      const prosHtml = pros.map(p => `<div class="rec-pc-item pro"><span>+</span><span>${esc(p)}</span></div>`).join('');
+      const consHtml = cons.length
+        ? cons.map(c => `<div class="rec-pc-item con"><span>−</span><span>${esc(c)}</span></div>`).join('')
+        : `<div class="rec-pc-item clean"><span>✓</span><span>No major drawbacks</span></div>`;
       return `
-        <div class="food-card rec-pick-card${stockReady ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
+        <div class="food-card rec-pick-card rec-tier-${tier}${stockReady ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
+          <div class="rec-card-badges">
+            <span class="rec-rank-pill num">#${idx + 1}</span>
+            <span class="rec-tier-pill ${tier}">${esc(tierLabel)}</span>
+            ${flipBadge}
+          </div>
           <div class="food-card-top">
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
@@ -606,10 +836,20 @@ export function renderFoodsTab() {
               <div class="food-card-kcal num">${fmtVal(n.calories, 0)} kcal ${proSpan}${priceSpan}${(Array.isArray(food.mealTypes) && food.mealTypes.length) ? ` <span class="food-meal-tag">${food.mealTypes.map(m => m[0].toUpperCase()).join('·')}</span>` : ''}${qBadges.pillsHtml}</div>
             </div>
           </div>
-          <div class="food-rec-fills num">★ ${fillTxt}</div>
+          <div class="rec-procon-grid">
+            <div class="rec-pc-col rec-pc-pros">
+              <div class="rec-pc-hdr">Positives</div>
+              ${prosHtml}
+            </div>
+            <div class="rec-pc-col rec-pc-cons">
+              <div class="rec-pc-hdr">Drawbacks</div>
+              ${consHtml}
+            </div>
+          </div>
           <div class="food-card-bottom">
             <div class="food-log-info">${stockTag}</div>
             <div class="food-card-actions">
+              <button type="button" class="rec-half-btn num" data-half-food="${food.id}" title="Log half serving (0.5×)">½×</button>
               <button type="button" class="icon-btn" data-edit-food="${food.id}" title="Edit food">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </button>
@@ -683,6 +923,7 @@ export function renderFoodsTab() {
     card.addEventListener('click', ev => { if (!ev.target.closest('button')) logFood(card.dataset.logFood); });
     card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); logFood(card.dataset.logFood); } });
   });
+  grid.querySelectorAll('[data-half-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); logFood(btn.dataset.halfFood, 0.5); }));
   grid.querySelectorAll('[data-dec-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); decFood(btn.dataset.decFood); }));
   grid.querySelectorAll('[data-edit-food]').forEach(btn => btn.addEventListener('click', ev => { ev.stopPropagation(); openBuilder(btn.dataset.editFood); }));
 }

@@ -195,7 +195,8 @@ const FOOD_MEAL_LABELS = {
   breakfast: 'B',
   lunch: 'L',
   dinner: 'D',
-  snack: 'S'
+  snack: 'S',
+  'in-pantry': 'Pantry'
 };
 
 function closeFoodSortMenu() {
@@ -325,7 +326,8 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
   }
 
   const tod = getTimeOfDayMealTypes();
-  const activeMealTypes = mealFilter !== 'all' ? [mealFilter] : tod.types;
+  const isPantryFilter = mealFilter === 'in-pantry';
+  const activeMealTypes = (mealFilter !== 'all' && !isPantryFilter) ? [mealFilter] : tod.types;
   const PRIORITY_W = { protein: 1.45, calories: 1.35, fiber: 1.25, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
   const scored = [];
   let skippedEaten = 0;
@@ -333,8 +335,12 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
   for (const f of store.state.foods) {
     if (eatenFoodIds.has(f.id)) { skippedEaten++; continue; }
     const fMeals = Array.isArray(f.mealTypes) ? f.mealTypes : [];
+    if (isPantryFilter) {
+      const psChk = getFoodPantryStatus(f);
+      if (psChk.hasItems && !psChk.inStock) continue;
+    }
     let timeMatch = 1; // untagged foods stay eligible below exact matches
-    if (mealFilter !== 'all') {
+    if (mealFilter !== 'all' && !isPantryFilter) {
       if (!fMeals.includes(mealFilter)) continue;
       timeMatch = 2;
     } else if (fMeals.length > 0) {
@@ -410,7 +416,7 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
   scored.sort((a, b) => (b.timeMatch - a.timeMatch) || (Number(b.stockReady) - Number(a.stockReady)) || (b.score - a.score));
   return {
     picks: scored,
-    todLabel: mealFilter !== 'all' ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter} picks` : tod.label,
+    todLabel: isPantryFilter ? 'In Pantry picks' : (mealFilter !== 'all' ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter} picks` : tod.label),
     reason: scored.length ? 'ok' : (skippedEaten > 0 ? 'all-eaten' : 'no-match')
   };
 }
@@ -617,7 +623,12 @@ export function renderFoodsTab() {
     const allSorted = getSortedFoods();
     const sortedFoods = mealFilter === 'all'
       ? allSorted
-      : allSorted.filter(({ food }) => Array.isArray(food.mealTypes) && food.mealTypes.includes(mealFilter));
+      : mealFilter === 'in-pantry'
+        ? allSorted.filter(({ food }) => {
+            const ps = getFoodPantryStatus(food);
+            return !ps.hasItems || ps.inStock;
+          })
+        : allSorted.filter(({ food }) => Array.isArray(food.mealTypes) && food.mealTypes.includes(mealFilter));
     document.getElementById('sortedFoodsCountPill').textContent = String(sortedFoods.length);
     const cardsHtml = sortedFoods.map(({ food, n, cost }) => {
       const myEntries = entries.filter(e => e.foodId === food.id);

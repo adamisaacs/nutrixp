@@ -1,8 +1,8 @@
-import { APP_VERSION, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER } from './constants.js';
+import { APP_VERSION, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER, APP_THEMES } from './constants.js';
 import {
   store, saveState, getLogicalTodayKey, getLateMealCutoffMins, fmtLateCutoffLabel,
   defaultSettings, getGarminPin, setGarminPin, syncGarminData,
-  saveCloudBackup, restoreCloudBackup, openConfirm, toast
+  saveCloudBackup, restoreCloudBackup, openConfirm, toast, applyTheme
 } from './store.js';
 
 export function syncSettingsInputs() {
@@ -19,9 +19,34 @@ export function syncSettingsInputs() {
   if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
   if (cutoffEl) cutoffEl.value = String(Number.isFinite(Number(st.dayCutoffHour)) ? Number(st.dayCutoffHour) : 4);
   if (lateEl) lateEl.value = String(getLateMealCutoffMins());
+  renderThemePicker();
+}
+
+function renderThemePicker() {
+  const grid = document.getElementById('settingsThemeGrid');
+  if (!grid) return;
+  const activeId = store.state?.settings?.theme || 'midnight-emerald';
+  grid.innerHTML = APP_THEMES.map(t => `
+    <button type="button" class="theme-card${t.id === activeId ? ' active' : ''}" data-theme-pick="${t.id}" aria-pressed="${t.id === activeId}">
+      <span class="theme-swatches">${t.swatches.map(c => `<span class="theme-dot" style="background:${c};"></span>`).join('')}</span>
+      <span class="theme-name">${t.name}</span>
+    </button>
+  `).join('');
+  grid.querySelectorAll('[data-theme-pick]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextId = btn.dataset.themePick;
+      if (!store.state.settings) store.state.settings = defaultSettings();
+      store.state.settings.theme = nextId;
+      const picked = applyTheme(nextId);
+      saveState();
+      renderThemePicker();
+      toast(`Theme: ${picked.name}`);
+    });
+  });
 }
 
 export function renderSettingsStatus() {
+  renderThemePicker();
   const vp = document.getElementById('appVersionPill');
   if (vp) vp.textContent = `v${APP_VERSION}`;
 

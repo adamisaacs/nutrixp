@@ -1145,8 +1145,8 @@
 }
 
 .bio-score-fill-goal {
-  background: linear-gradient(90deg, #eab308, #fde047, #fef08a);
-  box-shadow: 0 0 14px rgba(253, 224, 71, 0.55);
+  background: linear-gradient(90deg, #facc15, #fef08a, #fef9c3);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
   z-index: 2;
 }
 
@@ -1281,8 +1281,8 @@
 }
 
 .dc-pct.status-txt-optimal { color: #6ee7b7; }
-.dc-pct.status-txt-gold    { color: #fef08a; }
-.dc-pct.status-txt-warn    { color: #fcd34d; }
+.dc-pct.status-txt-gold    { color: #fef9c3; }
+.dc-pct.status-txt-warn    { color: #fb923c; }
 .dc-pct.status-txt-over    { color: #fda4af; }
 
 .dc-check {
@@ -1346,8 +1346,8 @@
 
 .dbar-card.compact { padding: 9px 11px; }
 .dbar-card.state-optimal { border-color: rgba(16, 185, 129, 0.42); }
-.dbar-card.state-gold { border-color: rgba(253, 224, 71, 0.55); }
-.dbar-card.state-warn { border-color: rgba(245, 158, 11, 0.45); }
+.dbar-card.state-gold { border-color: rgba(254, 240, 138, 0.72); box-shadow: 0 0 14px rgba(250, 204, 21, 0.16); }
+.dbar-card.state-warn { border-color: rgba(249, 115, 22, 0.55); }
 .dbar-card.state-over {
   border-color: rgba(244, 63, 94, 0.6);
   box-shadow: 0 0 14px rgba(244, 63, 94, 0.16);
@@ -1394,10 +1394,10 @@
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 .dbar-fill.fill-gold {
-  background: linear-gradient(90deg, #eab308, #fde047, #fef08a);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 0 12px rgba(253, 224, 71, 0.25);
+  background: linear-gradient(90deg, #facc15, #fef08a, #fef9c3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 0 14px rgba(250, 204, 21, 0.45);
 }
-.dbar-fill.fill-warn { background: linear-gradient(90deg, #d97706, #f59e0b); }
+.dbar-fill.fill-warn { background: linear-gradient(90deg, #ea580c, #f97316); }
 
 .dbar-min-tick {
   position: absolute;
@@ -1467,8 +1467,8 @@
 }
 
 .dbar-meta .status-txt-optimal { color: #6ee7b7; font-weight: 650; }
-.dbar-meta .status-txt-gold { color: #fef08a; font-weight: 700; }
-.dbar-meta .status-txt-warn    { color: #fcd34d; font-weight: 650; }
+.dbar-meta .status-txt-gold { color: #fef9c3; font-weight: 750; }
+.dbar-meta .status-txt-warn    { color: #fb923c; font-weight: 650; }
 .dbar-meta .status-txt-over    { color: #fda4af; font-weight: 700; }
 
 /* ==================== TAB 3: TRENDS & SPENDING ==================== */

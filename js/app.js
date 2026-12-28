@@ -1,6 +1,6 @@
 import {
   store, getLogicalTodayKey, shiftDateKey, fmtDateLabel, fmtVal,
-  calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm, syncGarminData, toast
+  calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm, syncGarminData, toast, applyTheme
 } from './store.js';
 import { syncProfileInputs, renderProfileDerived } from './profile.js';
 import {
@@ -18,6 +18,7 @@ import { syncSettingsInputs, renderSettingsStatus } from './settings.js';
 import { renderPantryTab, updatePantryTabBadge } from './pantry.js';
 
 function render(syncInputs = false) {
+  if (syncInputs) applyTheme();
   const today = getLogicalTodayKey();
   document.getElementById('dateLabelBtn').textContent = fmtDateLabel(store.currentDate);
   document.getElementById('nextDayBtn').disabled = store.currentDate >= today;
@@ -291,5 +292,6 @@ if (topGarminBtn) {
   });
 }
 
-// Initial render
+// Apply saved theme & initial render
+applyTheme();
 render(true);

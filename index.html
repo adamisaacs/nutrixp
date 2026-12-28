@@ -295,6 +295,7 @@
                 <button type="button" class="sort-opt" data-meal-filter="lunch" role="menuitem"><span>Lunch (L)</span></button>
                 <button type="button" class="sort-opt" data-meal-filter="dinner" role="menuitem"><span>Dinner (D)</span></button>
                 <button type="button" class="sort-opt" data-meal-filter="snack" role="menuitem"><span>Snack (S)</span></button>
+                <button type="button" class="sort-opt" data-meal-filter="in-pantry" role="menuitem"><span>In Pantry</span></button>
               </div>
             </div>
             <div class="sort-wrap" id="foodSortWrap">
@@ -749,7 +750,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.7</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.8</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -827,6 +828,16 @@
             <option value="1500">1:00 AM</option>
           </select>
         </div>
+      </div>
+
+      <div class="settings-card" style="margin-top:12px;">
+        <div class="settings-card-head">
+          <div>
+            <div class="settings-card-title">🎨 Color Theme</div>
+            <div class="settings-card-sub">1-click dark-mode palettes — syncs with your phone's top status bar.</div>
+          </div>
+        </div>
+        <div class="theme-grid" id="settingsThemeGrid"></div>
       </div>
 
 

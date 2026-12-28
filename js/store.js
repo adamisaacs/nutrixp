@@ -1,5 +1,5 @@
 import {
-  APP_VERSION, STORAGE_KEY, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER,
+  APP_VERSION, STORAGE_KEY, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER, APP_THEMES,
   ALL_UNITS, WEIGHT_TO_G, VOL_TO_ML,
   NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, CALORIE_SCALED_NUTRIENTS
 } from './constants.js';
@@ -46,7 +46,8 @@ export function defaultSettings() {
     cloudUser: DEFAULT_CLOUD_USER,
     cloudLastBackup: null,
     dayCutoffHour: 4,
-    lateMealCutoffMins: 1380
+    lateMealCutoffMins: 1380,
+    theme: 'midnight-emerald'
   };
 }
 export function getGarminPin() {
@@ -114,6 +115,17 @@ export function getDayCutoffHour() {
   const h = Number(store.state?.settings?.dayCutoffHour);
   return Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
 }
+export function applyTheme(themeId = null) {
+  const id = themeId || store.state?.settings?.theme || 'midnight-emerald';
+  const theme = APP_THEMES.find(t => t.id === id) || APP_THEMES[0];
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.dataset.theme = theme.id;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme.themeColor);
+  }
+  return theme;
+}
+
 export function getLateMealCutoffMins() {
   const m = Number(store.state?.settings?.lateMealCutoffMins);
   return Number.isFinite(m) ? Math.max(1200, Math.min(1500, Math.round(m))) : 1380;
@@ -914,6 +926,7 @@ export function normalizeImportedData(rawObj) {
       s.dayCutoffHour = Number.isFinite(h) ? Math.max(0, Math.min(6, Math.floor(h))) : 4;
       const lm = Number(s.lateMealCutoffMins);
       s.lateMealCutoffMins = Number.isFinite(lm) ? Math.max(1200, Math.min(1500, Math.round(lm))) : 1380;
+      if (!s.theme || !APP_THEMES.some(t => t.id === s.theme)) s.theme = 'midnight-emerald';
       return s;
     })(),
     ui: { ...base.ui, ...(p.ui || {}) }
@@ -1102,7 +1115,7 @@ export function toast(msg, opts = null) {
     el.appendChild(txt);
     el.appendChild(btn);
     w.appendChild(el);
-    setTimeout(dismiss, 4500);
+    setTimeout(dismiss, 5500);
   } else {
     el.textContent = msg;
     w.appendChild(el);

@@ -403,6 +403,7 @@ details.nutr-group .ng-body {
   text-align: center;
   box-shadow: var(--shadow);
   animation: fadeUp 0.22s ease;
+  pointer-events: auto;
 }
 
 @keyframes fadeUp {

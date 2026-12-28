@@ -1,4 +1,15 @@
-export const APP_VERSION = '0.9.7';
+export const APP_VERSION = '0.9.8';
+
+export const APP_THEMES = [
+  { id: 'midnight-emerald', name: 'Midnight Emerald', themeColor: '#0c1322', swatches: ['#141e33', '#10b981', '#38bdf8'] },
+  { id: 'alpine-cobalt',    name: 'Alpine Cobalt',    themeColor: '#0b162c', swatches: ['#142647', '#06b6d4', '#60a5fa'] },
+  { id: 'cyber-violet',     name: 'Cyber Violet',     themeColor: '#131029', swatches: ['#201a42', '#a855f7', '#22d3ee'] },
+  { id: 'sunset-coral',     name: 'Sunset Coral',     themeColor: '#1a1122', swatches: ['#291b36', '#fb7185', '#fb923c'] },
+  { id: 'oceanic-teal',     name: 'Oceanic Teal',     themeColor: '#091b22', swatches: ['#122e3a', '#14b8a6', '#38bdf8'] },
+  { id: 'forest-pine',      name: 'Forest Pine',      themeColor: '#0b1a15', swatches: ['#142d24', '#22c55e', '#a3e635'] },
+  { id: 'crimson-forge',    name: 'Crimson Forge',    themeColor: '#1b1116', swatches: ['#2b1a22', '#f43f5e', '#fb923c'] },
+  { id: 'twilight-slate',   name: 'Twilight Slate',   themeColor: '#162135', swatches: ['#22324d', '#38bdf8', '#34d399'] }
+];
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';
 export const DEFAULT_CLOUD_USER = 'adamisaacs';

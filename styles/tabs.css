@@ -3743,3 +3743,48 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ==================== v0.9.19 THEME-BREATHING CARD SURFACES ==================== */
+/* Let theme ambient glow breathe softly through main cards (especially on mobile) while keeping popups opaque */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .settings-card,
+  .food-card,
+  .pantry-card,
+  .rec-item,
+  .garmin-profile-card,
+  .hm-wrap,
+  .wt-log-card,
+  .inglib-card {
+    background: color-mix(in srgb, var(--bg-card) 80%, transparent);
+  }
+  .trends-card,
+  .profile-form-card,
+  .silhouette-card,
+  .ov-card,
+  .dbar-card,
+  .dbar-compact-row,
+  .log-section,
+  .tabs {
+    background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
+  }
+  [data-theme-mode="light"] .settings-card,
+  [data-theme-mode="light"] .food-card,
+  [data-theme-mode="light"] .pantry-card,
+  [data-theme-mode="light"] .rec-item,
+  [data-theme-mode="light"] .garmin-profile-card,
+  [data-theme-mode="light"] .hm-wrap,
+  [data-theme-mode="light"] .wt-log-card,
+  [data-theme-mode="light"] .inglib-card {
+    background: color-mix(in srgb, var(--bg-card) 86%, transparent);
+  }
+  [data-theme-mode="light"] .trends-card,
+  [data-theme-mode="light"] .profile-form-card,
+  [data-theme-mode="light"] .silhouette-card,
+  [data-theme-mode="light"] .ov-card,
+  [data-theme-mode="light"] .dbar-card,
+  [data-theme-mode="light"] .dbar-compact-row,
+  [data-theme-mode="light"] .log-section,
+  [data-theme-mode="light"] .tabs {
+    background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+  }
+}

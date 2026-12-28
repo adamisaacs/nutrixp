@@ -188,13 +188,13 @@ export function renderProfileDerived(totals) {
   const recSub = document.getElementById('pfRecBreakdown');
   if (recSub) {
     if (!plan.ready) {
-      recSub.textContent = 'Auto-drives Daily XP & fuel macros';
+      recSub.textContent = 'Auto-drives Daily & fuel macros';
     } else {
       const pi = plan.paceInfo || { pace: plan.pace || 0, label: 'Maintain' };
       const pSign = plan.pace > 0 ? '+' : '';
       recSub.textContent = plan.pace === 0
-        ? `${pi.label} · Live on Daily XP`
-        : `${pi.label} (${pSign}${plan.pace} kcal/d) · Live on Daily XP`;
+        ? `${pi.label} · Live on Daily`
+        : `${pi.label} (${pSign}${plan.pace} kcal/d) · Live on Daily`;
     }
   }
   renderWeightLogPanel();
@@ -230,6 +230,43 @@ export function renderProfileDerived(totals) {
     remEl.textContent = 'Set current & goal weight to track progress.';
   }
   document.getElementById('wtProgressFill').style.width = `${wtPct}%`;
+
+  // Evergreen Main Bio summary inside Body Profile card
+  const bioWtEl = document.getElementById('bioCurWeight');
+  const bioDeltaEl = document.getElementById('bio7dDelta');
+  const bioTargetEl = document.getElementById('bioDailyTarget');
+  const bioPaceEl = document.getElementById('bioPaceLabel');
+  if (bioWtEl) bioWtEl.textContent = cw > 0 ? `${fmtVal(cw, 1)} lb` : '—';
+  if (bioTargetEl) bioTargetEl.textContent = plan.rec ? `${plan.rec.toLocaleString()} kcal` : '—';
+  if (bioPaceEl) {
+    const pi = plan.paceInfo || { pace: 0, label: 'Maintain' };
+    bioPaceEl.textContent = pi.pace === 0 ? 'Maintain' : `${pi.label} (${pi.pace > 0 ? '+' : ''}${pi.pace})`;
+  }
+  if (bioDeltaEl) {
+    const wtLogs = [...(store.state.weightLogs || [])]
+      .filter(w => Number.isFinite(w.weight) && w.weight > 0)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (wtLogs.length >= 2) {
+      const latest = wtLogs[wtLogs.length - 1];
+      const cut7 = shiftDateKey(latest.date, -7);
+      let ref = wtLogs[0];
+      for (const w of wtLogs) {
+        if (w.date <= cut7) ref = w;
+      }
+      if (ref.date !== latest.date) {
+        const d = latest.weight - ref.weight;
+        const sign = d > 0 ? '+' : '';
+        bioDeltaEl.textContent = `${sign}${d.toFixed(1)} lb`;
+        bioDeltaEl.style.color = Math.abs(d) < 0.2 ? 'var(--text-muted)' : (gw > 0 && ((gw < cw && d < 0) || (gw > cw && d > 0)) ? 'var(--emerald)' : 'var(--sky)');
+      } else {
+        bioDeltaEl.textContent = '—';
+        bioDeltaEl.style.color = 'var(--text-muted)';
+      }
+    } else {
+      bioDeltaEl.textContent = '—';
+      bioDeltaEl.style.color = 'var(--text-muted)';
+    }
+  }
 
   // Date-aware overview cards
   const todayKey = getLogicalTodayKey();

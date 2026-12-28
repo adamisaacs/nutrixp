@@ -3573,3 +3573,128 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* ==================== v0.9.15: PROFILE SPLIT HERO, THEME GROUPS, NAV STRETCH, PANTRY BTN ==================== */
+.subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+@media (min-width: 720px) {
+  .subtab-scroll .subtab-btn {
+    flex: 1 1 0;
+    padding: 0 8px;
+  }
+}
+
+#pantryAddIngBtn {
+  flex: 1 0 100%;
+  width: 100%;
+  justify-content: center;
+}
+
+.rec-flip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rec-flip-pill .rfp-star { color: #fde047; }
+.rec-flip-pill .rfp-check { color: #6ee7b7; }
+.rec-flip-pill .rfp-over { color: #fda4af; }
+
+.theme-groups-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.theme-group-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin-bottom: 7px;
+}
+
+.profile-hero-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.profile-hero-split .silhouette-hero {
+  margin-bottom: 0;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+}
+.bio-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.silhouette-bio-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bio-sil-svg {
+  flex-shrink: 0;
+}
+.bio-stats-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bio-stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.bio-stat-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.bio-stat-k {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-dim);
+}
+.bio-stat-v {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+.wt-prog-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #0a0e16;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.profile-hero-overview {
+  margin-bottom: 0;
+}
+@media (min-width: 720px) {
+  .profile-hero-split {
+    grid-template-columns: minmax(255px, 1.05fr) 1.95fr;
+    align-items: stretch;
+  }
+  .profile-hero-overview {
+    grid-template-columns: 1fr;
+    align-content: stretch;
+  }
+  .profile-hero-overview .ov-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}

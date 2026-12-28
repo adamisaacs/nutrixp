@@ -360,6 +360,7 @@ function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') 
     const cons = [];
     let flipsToGoal = 0;
     let flipsToMin = 0;
+    let flipsToOver = 0;
     let limitHitCount = 0;
     let calOverage = false;
 
@@ -427,6 +428,7 @@ function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') 
       const sLbl = shortNutrLabel(nu);
       if (after > t.max) {
         limitHitCount++;
+        if (cur <= t.max) flipsToOver++;
         const addFrac = Math.min(1.5, add / t.max);
         const penMult = recMode === 'light' ? 1.55 : (recMode === 'goals' ? 0.65 : 0.95);
         score -= (0.28 + addFrac * 0.95) * penMult;
@@ -541,6 +543,7 @@ function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') 
       tierLabel,
       flipsToGoal,
       flipsToMin,
+      flipsToOver,
       eatenQty,
       hasItems: pantry.hasItems,
       inStock: pantry.inStock,
@@ -783,7 +786,7 @@ export function renderFoodsTab() {
       return;
     }
 
-    grid.innerHTML = picks.map(({ food, n, cost, qBadges, tier, tierLabel, flipsToGoal, flipsToMin, pros, cons, hasItems, inStock, stockReady, missing }, idx) => {
+    grid.innerHTML = picks.map(({ food, n, cost, qBadges, tier, tierLabel, flipsToGoal, flipsToMin, flipsToOver, pros, cons, hasItems, inStock, stockReady, missing }, idx) => {
       const proSpan = `<span class="food-pro-pill">· ${fmtVal(n.protein || 0, 0)}g P</span>`;
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
       const stockTag = !hasItems
@@ -792,9 +795,10 @@ export function renderFoodsTab() {
           ? '<span class="food-stock-ok">✓ In pantry</span>'
           : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
       const flipParts = [];
-      if (flipsToGoal > 0) flipParts.push(`+${flipsToGoal} ★`);
-      if (flipsToMin > 0) flipParts.push(`+${flipsToMin} ✓`);
-      const flipBadge = flipParts.length ? `<span class="rec-flip-pill num" title="Daily XP bars completed by 1 serving">${flipParts.join(' ')}</span>` : '';
+      if (flipsToGoal > 0) flipParts.push(`<span class="rfp-star">+${flipsToGoal} ★</span>`);
+      if (flipsToMin > 0) flipParts.push(`<span class="rfp-check">+${flipsToMin} ✓</span>`);
+      if (flipsToOver > 0) flipParts.push(`<span class="rfp-over">+${flipsToOver} ✕</span>`);
+      const flipBadge = flipParts.length ? `<span class="rec-flip-pill num" title="Daily goals impact of 1 serving (+★ goal, +✓ min, +✕ over max)">${flipParts.join(' ')}</span>` : '';
       const prosHtml = pros.map(p => `<div class="rec-pc-item pro"><span>+</span><span>${esc(p)}</span></div>`).join('');
       const consHtml = cons.length
         ? cons.map(c => `<div class="rec-pc-item con"><span>−</span><span>${esc(c)}</span></div>`).join('')

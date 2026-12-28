@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.14" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.14" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.14" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.15" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.15" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.15" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -95,47 +95,70 @@
 
   <!-- TAB 0: PROFILE (Default Landing) -->
   <section class="tab-panel active" id="tab-profile" role="tabpanel">
-    <div class="silhouette-card silhouette-hero">
-      <div style="font-size:11.5px;font-weight:750;text-transform:uppercase;letter-spacing:.07em;color:var(--text-dim);">Body Profile</div>
-      <svg width="118" height="190" viewBox="0 0 120 200" fill="none" aria-label="Minimalist body silhouette">
-        <defs>
-          <linearGradient id="bodyGrad" x1="60" y1="12" x2="60" y2="190" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
-            <stop offset="100%" stop-color="#10b981" stop-opacity="0.28"/>
-          </linearGradient>
-        </defs>
-        <circle cx="60" cy="24" r="14" fill="url(#bodyGrad)" stroke="#38bdf8" stroke-width="1.6"/>
-        <path d="M44 46 C44 41 76 41 76 46 L86 58 L92 106 C92 110 85 111 83 106 L77 68 L74 110 L79 182 C79 188 68 188 67 182 L61 124 L59 124 L53 182 C52 188 41 188 41 182 L46 110 L43 68 L37 106 C35 111 28 110 28 106 L34 58 Z" fill="url(#bodyGrad)" stroke="#34d399" stroke-width="1.5" stroke-linejoin="round"/>
-      </svg>
-      <div style="width:100%;">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:5px;" class="num">
-          <span id="wtStartLabel">Start</span>
-          <span id="wtCurrentLabel" style="color:var(--text);font-weight:700;">—</span>
-          <span id="wtGoalLabel">Goal</span>
+    <div class="profile-hero-split">
+      <div class="silhouette-card silhouette-hero" id="bodyProfileCard">
+        <div class="bio-hero-top">
+          <div style="font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.07em;color:var(--text-dim);">Body Profile</div>
         </div>
-        <div style="height:8px;border-radius:999px;background:#0a0e16;overflow:hidden;border:1px solid var(--border);">
-          <div id="wtProgressFill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width .4s ease;"></div>
+        <div class="silhouette-bio-row">
+          <svg class="bio-sil-svg" width="76" height="126" viewBox="0 0 120 200" fill="none" aria-label="Minimalist body silhouette">
+            <defs>
+              <linearGradient id="bodyGrad" x1="60" y1="12" x2="60" y2="190" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.42"/>
+                <stop offset="100%" stop-color="#10b981" stop-opacity="0.28"/>
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="24" r="14" fill="url(#bodyGrad)" stroke="#38bdf8" stroke-width="1.6"/>
+            <path d="M44 46 C44 41 76 41 76 46 L86 58 L92 106 C92 110 85 111 83 106 L77 68 L74 110 L79 182 C79 188 68 188 67 182 L61 124 L59 124 L53 182 C52 188 41 188 41 182 L46 110 L43 68 L37 106 C35 111 28 110 28 106 L34 58 Z" fill="url(#bodyGrad)" stroke="#34d399" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <div class="bio-stats-list">
+            <div class="bio-stat-row">
+              <span class="bio-stat-k">Weight</span>
+              <span class="bio-stat-v num" id="bioCurWeight">—</span>
+            </div>
+            <div class="bio-stat-row">
+              <span class="bio-stat-k">7D Δ</span>
+              <span class="bio-stat-v num" id="bio7dDelta">—</span>
+            </div>
+            <div class="bio-stat-row">
+              <span class="bio-stat-k">Target</span>
+              <span class="bio-stat-v num" id="bioDailyTarget">—</span>
+            </div>
+            <div class="bio-stat-row">
+              <span class="bio-stat-k">Pace</span>
+              <span class="bio-stat-v num" id="bioPaceLabel">Maintain</span>
+            </div>
+          </div>
         </div>
-        <div id="wtRemainingText" style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:6px;">Set current &amp; goal weight to track progress.</div>
+        <div style="width:100%;margin-top:auto;">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);margin-bottom:5px;" class="num">
+            <span id="wtStartLabel">Start</span>
+            <span id="wtCurrentLabel" style="color:var(--text);font-weight:700;">—</span>
+            <span id="wtGoalLabel">Goal</span>
+          </div>
+          <div class="wt-prog-track">
+            <div id="wtProgressFill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width .4s ease;"></div>
+          </div>
+          <div id="wtRemainingText" style="font-size:11px;color:var(--text-dim);text-align:center;margin-top:6px;">Set current &amp; goal weight to track progress.</div>
+        </div>
       </div>
-    </div>
 
-
-    <div class="overview-grid">
-      <div class="ov-card">
-        <div class="ov-label" id="ovIntakeLabel">Today's Intake &amp; Bio Score</div>
-        <div class="ov-value num" id="ovTodayCals">0 kcal</div>
-        <div class="ov-sub num" id="ovBioScore">0 / 15 daily goals met</div>
-      </div>
-      <div class="ov-card">
-        <div class="ov-label">Current Streak</div>
-        <div class="ov-value num" id="ovStreak" style="color:#fbbf24;">0 days</div>
-        <div class="ov-sub">Consecutive days hitting calorie goal</div>
-      </div>
-      <div class="ov-card">
-        <div class="ov-label">Month-to-Date Spend</div>
-        <div class="ov-value num" id="ovMtdSpend" style="color:var(--emerald);">$0.00</div>
-        <div class="ov-sub num" id="ovCostPer1k">Log foods with prices to track</div>
+      <div class="overview-grid profile-hero-overview">
+        <div class="ov-card">
+          <div class="ov-label" id="ovIntakeLabel">Today's Intake &amp; Bio Score</div>
+          <div class="ov-value num" id="ovTodayCals">0 kcal</div>
+          <div class="ov-sub num" id="ovBioScore">0 / 15 daily goals met</div>
+        </div>
+        <div class="ov-card">
+          <div class="ov-label">Current Streak</div>
+          <div class="ov-value num" id="ovStreak" style="color:#fbbf24;">0 days</div>
+          <div class="ov-sub">Consecutive days hitting calorie goal</div>
+        </div>
+        <div class="ov-card">
+          <div class="ov-label">Month-to-Date Spend</div>
+          <div class="ov-value num" id="ovMtdSpend" style="color:var(--emerald);">$0.00</div>
+          <div class="ov-sub num" id="ovCostPer1k">Log foods with prices to track</div>
+        </div>
       </div>
     </div>
 
@@ -807,7 +830,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.14</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.15</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -893,7 +916,7 @@
       <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
         1-click dark-mode palettes — syncs with your phone's top status bar.
       </div>
-      <div class="theme-grid" id="settingsThemeGrid"></div>
+      <div class="theme-groups-wrap" id="settingsThemeGrid"></div>
 
 
     </div>

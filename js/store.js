@@ -117,10 +117,17 @@ export function getDayCutoffHour() {
 export function applyTheme(themeId = null) {
   const id = themeId || store.state?.settings?.theme || 'midnight-emerald';
   const theme = APP_THEMES.find(t => t.id === id) || APP_THEMES[0];
+  const mode = theme.mode === 'light' ? 'light' : 'dark';
   if (typeof document !== 'undefined' && document.documentElement) {
     document.documentElement.dataset.theme = theme.id;
+    document.documentElement.dataset.themeMode = mode;
+    if (document.documentElement.style) {
+      document.documentElement.style.colorScheme = `${mode} only`;
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme.themeColor);
+    const csMeta = document.querySelector('meta[name="color-scheme"]');
+    if (csMeta) csMeta.setAttribute('content', `${mode} only`);
   }
   return theme;
 }

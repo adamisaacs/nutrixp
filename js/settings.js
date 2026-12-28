@@ -26,12 +26,27 @@ function renderThemePicker() {
   const grid = document.getElementById('settingsThemeGrid');
   if (!grid) return;
   const activeId = store.state?.settings?.theme || 'midnight-emerald';
-  grid.innerHTML = APP_THEMES.map(t => `
-    <button type="button" class="theme-card${t.id === activeId ? ' active' : ''}" data-theme-pick="${t.id}" aria-pressed="${t.id === activeId}">
-      <span class="theme-swatches">${t.swatches.map(c => `<span class="theme-dot" style="background:${c};"></span>`).join('')}</span>
-      <span class="theme-name">${t.name}</span>
-    </button>
-  `).join('');
+  const groups = [
+    { key: 'dark',   label: 'Dark' },
+    { key: 'light',  label: 'Light' },
+    { key: 'unique', label: 'Unique' }
+  ];
+  grid.innerHTML = groups.map(g => {
+    const list = APP_THEMES.filter(t => (t.category || 'dark') === g.key);
+    return `
+      <div class="theme-group">
+        <div class="theme-group-label">${g.label} <span class="num" style="opacity:0.65;">(${list.length})</span></div>
+        <div class="theme-grid">
+          ${list.map(t => `
+            <button type="button" class="theme-card${t.id === activeId ? ' active' : ''}" data-theme-pick="${t.id}" aria-pressed="${t.id === activeId}">
+              <span class="theme-swatches">${t.swatches.map(c => `<span class="theme-dot" style="background:${c};"></span>`).join('')}</span>
+              <span class="theme-name">${t.name}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
   grid.querySelectorAll('[data-theme-pick]').forEach(btn => {
     btn.addEventListener('click', () => {
       const nextId = btn.dataset.themePick;

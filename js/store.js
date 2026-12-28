@@ -236,6 +236,8 @@ export function setCachedSvg(id, entry, persist = false) {
   if (persist) persistSvgCache();
 }
 
+const ICONIFY_HOSTS = ['https://api.iconify.design', 'https://api.simplesvg.com', 'https://api.unisvg.com'];
+
 export async function batchFetchSvgs(ids, persist = false) {
   const byPrefix = {};
   for (const rawId of ids) {
@@ -251,23 +253,43 @@ export async function batchFetchSvgs(ids, persist = false) {
     for (let i = 0; i < unique.length; i += 45) {
       const chunk = unique.slice(i, i + 45);
       tasks.push((async () => {
-        try {
-          const url = `https://api.iconify.design/${encodeURIComponent(prefix)}.json?icons=${encodeURIComponent(chunk.join(','))}`;
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const data = await res.json();
-          const defW = data.width || 24;
-          const defH = data.height || 24;
-          for (const [n, iconObj] of Object.entries(data.icons || {})) {
-            if (!iconObj || !iconObj.body) continue;
-            svgMemCache[`${prefix}:${n}`] = {
-              body: iconObj.body,
-              w: iconObj.width || defW,
-              h: iconObj.height || defH
-            };
-          }
-          if (persist) persistSvgCache();
-        } catch (_) {}
+        let data = null;
+        for (const host of ICONIFY_HOSTS) {
+          try {
+            const url = `${host}/${encodeURIComponent(prefix)}.json?icons=${encodeURIComponent(chunk.join(','))}`;
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            data = await res.json();
+            if (data && (data.icons || data.aliases)) break;
+          } catch (_) {}
+        }
+        if (!data) return;
+        const defW = data.width || 24;
+        const defH = data.height || 24;
+        const icons = data.icons || {};
+        for (const [n, iconObj] of Object.entries(icons)) {
+          if (!iconObj || !iconObj.body) continue;
+          svgMemCache[`${prefix}:${n}`] = {
+            body: iconObj.body,
+            w: iconObj.width || defW,
+            h: iconObj.height || defH
+          };
+        }
+        const aliases = data.aliases || {};
+        for (const [aliasName, aliasObj] of Object.entries(aliases)) {
+          if (!aliasObj || !aliasObj.parent) continue;
+          let target = aliasObj.parent;
+          let guard = 0;
+          while (aliases[target] && aliases[target].parent && guard++ < 5) target = aliases[target].parent;
+          const base = icons[target];
+          if (!base || !base.body) continue;
+          svgMemCache[`${prefix}:${aliasName}`] = {
+            body: base.body,
+            w: aliasObj.width || base.width || defW,
+            h: aliasObj.height || base.height || defH
+          };
+        }
+        if (persist) persistSvgCache();
       })());
     }
   }

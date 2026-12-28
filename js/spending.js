@@ -144,17 +144,20 @@ export function renderSpendingTab() {
     shareBar.classList.add('hidden');
     drvEl.innerHTML = `<div style="padding:14px;text-align:center;font-size:12.5px;color:var(--text-dim);">No priced foods logged this month yet. Add container cost &amp; servings on your ingredients to see cost breakdowns.</div>`;
   } else {
-    const palette = ['#10b981', '#38bdf8', '#a78bfa', '#f59e0b', '#fb7185', '#64748b'];
+    const palette = ['#10b981', '#38bdf8', '#a78bfa', '#f59e0b', '#fb7185', '#2dd4bf'];
+    const barDrivers = ms.drivers.filter(d => d.totalCost > 0).slice(0, 6);
+    const colorMap = new Map(barDrivers.map((dr, idx) => [dr, palette[idx % palette.length]]));
     shareBar.classList.remove('hidden');
-    shareBar.innerHTML = ms.drivers.filter(d => d.totalCost > 0).slice(0, 6).map((dr, idx) => {
+    shareBar.innerHTML = barDrivers.map((dr, idx) => {
       const pct = (dr.totalCost / ms.totalCost) * 100;
       return `<div class="spend-share-seg" style="width:${pct.toFixed(1)}%;background:${palette[idx % palette.length]};" title="${esc(dr.name)}: ${fmtMoney(dr.totalCost)} (${Math.round(pct)}%)"></div>`;
     }).join('');
 
     drvEl.innerHTML = ms.drivers.map(dr => {
       const sharePct = ms.totalCost > 0 ? Math.round((dr.totalCost / ms.totalCost) * 100) : 0;
+      const edgeColor = colorMap.get(dr) || 'transparent';
       return `
-      <div class="spend-row">
+      <div class="spend-row" style="--drv-color:${edgeColor};">
         <div style="display:flex;align-items:center;gap:9px;">
           <span style="font-size:18px;display:inline-flex;align-items:center;">${renderIcon(dr.icon, 18)}</span>
           <div>

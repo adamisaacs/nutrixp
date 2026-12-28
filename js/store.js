@@ -340,21 +340,32 @@ export function calcItemNutrients(ing, amount, unit) {
 }
 export function calcFoodNutrients(food) {
   const sum = emptyNutrients();
-  if (!food || !Array.isArray(food.items)) return sum;
-  for (const it of food.items) {
-    const n = calcItemNutrients(getIngredient(it.ingId), it.amount, it.unit);
-    for (const nu of NUTRIENTS) sum[nu.key] += n[nu.key];
+  if (!food) return sum;
+  if (Array.isArray(food.items) && food.items.length > 0) {
+    for (const it of food.items) {
+      const n = calcItemNutrients(getIngredient(it.ingId), it.amount, it.unit);
+      for (const nu of NUTRIENTS) sum[nu.key] += n[nu.key];
+    }
+    return sum;
+  }
+  if (food.directNutrients && typeof food.directNutrients === 'object') {
+    for (const nu of NUTRIENTS) {
+      sum[nu.key] = Math.max(0, Number(food.directNutrients[nu.key]) || 0);
+    }
   }
   return sum;
 }
 export function calcFoodCost(food) {
-  if (!food || !Array.isArray(food.items)) return 0;
-  let total = 0;
-  for (const it of food.items) {
-    const ing = getIngredient(it.ingId);
-    total += calcItemServings(ing, it.amount, it.unit) * getIngCostPerServing(ing);
+  if (!food) return 0;
+  if (Array.isArray(food.items) && food.items.length > 0) {
+    let total = 0;
+    for (const it of food.items) {
+      const ing = getIngredient(it.ingId);
+      total += calcItemServings(ing, it.amount, it.unit) * getIngCostPerServing(ing);
+    }
+    return total;
   }
-  return total;
+  return Math.max(0, Number(food.directCost) || 0);
 }
 export function createEntrySnapshot(food) {
   return {

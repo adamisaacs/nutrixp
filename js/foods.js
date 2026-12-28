@@ -388,6 +388,7 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
       else if (cost > 0 && cost <= 3.5) reasons.push(`Budget ${fmtMoney(cost)}`);
 
       const pantry = getFoodPantryStatus(f);
+      const stockReady = pantry.hasItems ? pantry.inStock : true;
       scored.push({
         food: f,
         n: fn,
@@ -395,7 +396,9 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
         qBadges,
         score,
         timeMatch,
+        hasItems: pantry.hasItems,
         inStock: pantry.inStock,
+        stockReady,
         missing: pantry.missing,
         topFills: contributions.slice(0, 2),
         reasons
@@ -403,8 +406,8 @@ function getRecommendedFoods(entries, mealFilter = 'all') {
     }
   }
 
-  // Prioritize time-of-day match + in-stock pantry meals, then highest gap-fill score
-  scored.sort((a, b) => (b.timeMatch - a.timeMatch) || (Number(b.inStock) - Number(a.inStock)) || (b.score - a.score));
+  // Prioritize time-of-day match + ready/in-stock meals, then highest gap-fill score
+  scored.sort((a, b) => (b.timeMatch - a.timeMatch) || (Number(b.stockReady) - Number(a.stockReady)) || (b.score - a.score));
   return {
     picks: scored,
     todLabel: mealFilter !== 'all' ? `${MEAL_TYPES.find(m => m.id === mealFilter)?.label || mealFilter} picks` : tod.label,
@@ -579,15 +582,17 @@ export function renderFoodsTab() {
       return;
     }
 
-    grid.innerHTML = picks.map(({ food, n, cost, qBadges, reasons, inStock, missing }) => {
+    grid.innerHTML = picks.map(({ food, n, cost, qBadges, reasons, hasItems, inStock, stockReady, missing }) => {
       const proSpan = `<span class="food-pro-pill">· ${fmtVal(n.protein || 0, 0)}g P</span>`;
       const priceSpan = cost > 0 ? `<span class="food-price-pill">· ${fmtMoney(cost)}</span>` : '';
       const fillTxt = reasons.join(' · ');
-      const stockTag = inStock
-        ? '<span class="food-stock-ok">✓ In pantry</span>'
-        : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
+      const stockTag = !hasItems
+        ? '<span style="color:var(--text-dim);">No pantry needed</span>'
+        : inStock
+          ? '<span class="food-stock-ok">✓ In pantry</span>'
+          : `<span class="food-stock-miss">Need ${esc(missing[0] || 'items')}${missing.length > 1 ? ` +${missing.length - 1}` : ''}</span>`;
       return `
-        <div class="food-card rec-pick-card${inStock ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
+        <div class="food-card rec-pick-card${stockReady ? '' : ' rec-missing-card'}" data-log-food="${food.id}" role="button" tabindex="0">
           <div class="food-card-top">
             <div class="food-emoji">${renderIcon(food.icon || '🍽️', 24)}</div>
             <div class="food-card-meta">
@@ -950,8 +955,16 @@ document.getElementById('dupIngBtn').addEventListener('click', () => {
 
 /* ==================== FOOD BUILDER MODAL ==================== */
 export const builderBackdrop = document.getElementById('builderModalBackdrop');
+function isDirectFood(food) {
+  return !!food && (!Array.isArray(food.items) || food.items.length === 0) && (!!food.isDirect || !!food.directNutrients);
+}
+
 function openBuilder(foodId = null) {
   const existing = foodId ? store.state.foods.find(f => f.id === foodId) : null;
+  if (existing && isDirectFood(existing)) {
+    openQuickLogModal(existing.id);
+    return;
+  }
   store.builderState = { editFoodId: existing ? existing.id : null, name: existing ? existing.name : '', icon: existing ? (existing.icon || '🍽️') : '🍽️', mealTypes: existing && Array.isArray(existing.mealTypes) ? [...existing.mealTypes] : [], items: existing ? JSON.parse(JSON.stringify(existing.items || [])) : [] };
   document.getElementById('builderTitle').textContent = existing ? 'Edit Food' : 'Add New Food';
   document.getElementById('bName').value = store.builderState.name;
@@ -998,6 +1011,8 @@ let builderIconTimer = null;
 let qlIconPack = 'emoji';
 let qlIconTimer = null;
 let qlSelectedIcon = '🥡';
+let qlEditFoodId = null;
+let qlMealTypes = [];
 
 const FOOD_CAT_RE = /food|drink|fruit|veg|meal|dish|kitchen|bake|cook|coffee|tea|beverage|sweet|candy|snack|bread|meat|fish|dairy/i;
 
@@ -1310,14 +1325,64 @@ if (qlIconSearchInp) {
     qlIconTimer = setTimeout(() => renderQuickLogIcons(), 220);
   });
 }
-function openQuickLogModal() {
-  document.getElementById('qlName').value = '';
-  qlSelectedIcon = '🥡';
+function renderQuickLogMealTypes() {
+  const wrap = document.getElementById('qlMealTypes');
+  if (!wrap) return;
+  const sel = new Set(qlMealTypes || []);
+  wrap.innerHTML = MEAL_TYPES.map(m =>
+    `<button type="button" class="meal-pill${sel.has(m.id) ? ' active' : ''}" data-ql-meal="${m.id}">${m.label}</button>`
+  ).join('');
+  wrap.querySelectorAll('[data-ql-meal]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.qlMeal;
+    const cur = new Set(qlMealTypes || []);
+    if (cur.has(id)) cur.delete(id); else cur.add(id);
+    qlMealTypes = [...cur];
+    renderQuickLogMealTypes();
+  }));
+}
+
+function syncQuickLogSaveUI() {
+  const isEdit = !!qlEditFoodId;
+  const saveChk = document.getElementById('qlSaveAsFood');
+  const saveOn = isEdit || !!(saveChk && saveChk.checked);
+  const mealWrap = document.getElementById('qlMealTypesWrap');
+  if (mealWrap) mealWrap.classList.toggle('hidden', !saveOn);
+  const saveRow = document.getElementById('qlSaveFoodRow');
+  if (saveRow) saveRow.classList.toggle('hidden', isEdit);
+  const timeField = document.getElementById('qlTimeField');
+  if (timeField) timeField.classList.toggle('hidden', isEdit);
+  const delBtn = document.getElementById('deleteDirectFoodBtn');
+  if (delBtn) delBtn.classList.toggle('hidden', !isEdit);
+  const btn = document.getElementById('saveQuickLogBtn');
+  if (btn) btn.textContent = isEdit ? 'Save Changes' : (saveOn ? 'Log & Save Food' : 'Log Entry');
+}
+
+const qlSaveChkEl = document.getElementById('qlSaveAsFood');
+if (qlSaveChkEl) qlSaveChkEl.addEventListener('change', syncQuickLogSaveUI);
+
+function openQuickLogModal(editFoodId = null) {
+  const existing = (typeof editFoodId === 'string' && editFoodId)
+    ? store.state.foods.find(f => f.id === editFoodId)
+    : null;
+  qlEditFoodId = existing ? existing.id : null;
+  qlMealTypes = existing && Array.isArray(existing.mealTypes) ? [...existing.mealTypes] : [];
+
+  const titleEl = document.getElementById('quickLogTitle');
+  if (titleEl) titleEl.textContent = existing ? 'Edit Non-Ingredient Food' : 'Quick Log';
+  const subEl = document.getElementById('qlSubtitle');
+  if (subEl) {
+    subEl.textContent = existing
+      ? 'Update macros, micronutrients, cost, or meal tags for this standalone food. All fields are optional.'
+      : 'Log a one-off meal, or check below to save it as a permanent non-ingredient food (snacks, restaurant meals). All cost & nutrient fields are optional.';
+  }
+
+  document.getElementById('qlName').value = existing ? existing.name : '';
+  qlSelectedIcon = existing ? (existing.icon || '🥡') : '🥡';
   qlIconPack = 'emoji';
   const qlInp = document.getElementById('qlIcon');
-  if (qlInp) qlInp.value = '🥡';
+  if (qlInp) qlInp.value = qlSelectedIcon;
   const qlDisp = document.getElementById('qlIconDisplay');
-  if (qlDisp) qlDisp.innerHTML = renderIcon('🥡', 22);
+  if (qlDisp) qlDisp.innerHTML = renderIcon(qlSelectedIcon, 22);
   const qlSearch = document.getElementById('qlIconSearchInput');
   if (qlSearch) qlSearch.value = '';
   renderIconPacksBar('qlIconPacks', qlIconPack, packId => {
@@ -1326,24 +1391,68 @@ function openQuickLogModal() {
     renderQuickLogIcons();
   });
   renderQuickLogIcons();
+
+  const existingN = existing ? calcFoodNutrients(existing) : null;
+  const existingCost = existing ? calcFoodCost(existing) : 0;
   document.getElementById('qlTime').value = nowTime();
-  document.getElementById('qlCost').value = '';
-  document.getElementById('qlCal').value = '';
-  document.getElementById('qlPro').value = '';
-  document.getElementById('qlCarb').value = '';
-  document.getElementById('qlFat').value = '';
+  document.getElementById('qlCost').value = existing && existingCost > 0 ? String(existingCost) : '';
+  document.getElementById('qlCal').value = existingN && existingN.calories > 0 ? String(existingN.calories) : '';
+  document.getElementById('qlPro').value = existingN && existingN.protein > 0 ? String(existingN.protein) : '';
+  document.getElementById('qlCarb').value = existingN && existingN.totalCarbs > 0 ? String(existingN.totalCarbs) : '';
+  document.getElementById('qlFat').value = existingN && existingN.totalFat > 0 ? String(existingN.totalFat) : '';
+
   document.getElementById('qlExtraNutr').innerHTML = NUTRIENTS
     .filter(n => !QUICK_PRIMARY_KEYS.has(n.key))
-    .map(n => `<div class="field"><label for="ql_${n.key}">${n.label} (${n.unit})</label><input id="ql_${n.key}" data-ql-nutr="${n.key}" type="number" step="any" min="0" placeholder="0" /></div>`)
+    .map(n => {
+      const val = existingN && existingN[n.key] > 0 ? existingN[n.key] : '';
+      return `<div class="field"><label for="ql_${n.key}">${n.label} (${n.unit})</label><input id="ql_${n.key}" data-ql-nutr="${n.key}" type="number" step="any" min="0" placeholder="0" value="${val}" /></div>`;
+    })
     .join('');
+
+  if (qlSaveChkEl) qlSaveChkEl.checked = false;
+  renderQuickLogMealTypes();
+  syncQuickLogSaveUI();
   quickLogBackdrop.classList.add('open');
   document.getElementById('qlName').focus();
 }
-export function closeQuickLogModal() { quickLogBackdrop.classList.remove('open'); }
-document.getElementById('openQuickLogBtn').addEventListener('click', openQuickLogModal);
+export function closeQuickLogModal() {
+  qlEditFoodId = null;
+  quickLogBackdrop.classList.remove('open');
+}
+document.getElementById('openQuickLogBtn').addEventListener('click', () => openQuickLogModal(null));
 document.getElementById('closeQuickLogBtn').addEventListener('click', closeQuickLogModal);
 document.getElementById('cancelQuickLogBtn').addEventListener('click', closeQuickLogModal);
 quickLogBackdrop.addEventListener('click', ev => { if (ev.target === quickLogBackdrop) closeQuickLogModal(); });
+
+const delDirectBtn = document.getElementById('deleteDirectFoodBtn');
+if (delDirectBtn) {
+  delDirectBtn.addEventListener('click', () => {
+    const id = qlEditFoodId;
+    const f = store.state.foods.find(x => x.id === id);
+    if (!f) return;
+    openConfirm(`Delete "${f.name}"?`, 'Removes this food from your list. Past logged entries remain intact via snapshots.', () => {
+      const delIdx = store.state.foods.findIndex(x => x.id === id);
+      if (delIdx < 0) return;
+      const foodSnapshot = JSON.parse(JSON.stringify(store.state.foods[delIdx]));
+      store.state.foods.splice(delIdx, 1);
+      saveState();
+      closeQuickLogModal();
+      store.render(false);
+      toast(`Deleted "${foodSnapshot.name}"`, {
+        undoLabel: 'Undo',
+        onUndo: () => {
+          if (!store.state.foods.some(x => x.id === foodSnapshot.id)) {
+            store.state.foods.splice(Math.min(delIdx, store.state.foods.length), 0, JSON.parse(JSON.stringify(foodSnapshot)));
+          }
+          saveState();
+          store.render(false);
+          toast(`Restored "${foodSnapshot.name}"`);
+        }
+      });
+    });
+  });
+}
+
 document.getElementById('saveQuickLogBtn').addEventListener('click', () => {
   const name = document.getElementById('qlName').value.trim();
   if (!name) { toast('Enter a meal name'); document.getElementById('qlName').focus(); return; }
@@ -1359,12 +1468,52 @@ document.getElementById('saveQuickLogBtn').addEventListener('click', () => {
     const v = Number(inp.value);
     if (Number.isFinite(v) && v > 0) nutrients[inp.dataset.qlNutr] = v;
   });
+
+  // Case 1: Editing an existing non-ingredient saved food
+  if (qlEditFoodId) {
+    const idx = store.state.foods.findIndex(f => f.id === qlEditFoodId);
+    if (idx >= 0) {
+      store.state.foods[idx] = {
+        id: qlEditFoodId,
+        name,
+        icon,
+        isDirect: true,
+        mealTypes: [...(qlMealTypes || [])],
+        items: [],
+        directNutrients: nutrients,
+        directCost: cost
+      };
+    }
+    saveState();
+    closeQuickLogModal();
+    store.render(false);
+    toast(`Updated "${name}"`);
+    return;
+  }
+
+  // Case 2: New Quick Log — optionally also save as a permanent non-ingredient food
+  const saveAsFood = !!(qlSaveChkEl && qlSaveChkEl.checked);
+  let savedFood = null;
+  if (saveAsFood) {
+    savedFood = {
+      id: uid('food'),
+      name,
+      icon,
+      isDirect: true,
+      mealTypes: [...(qlMealTypes || [])],
+      items: [],
+      directNutrients: nutrients,
+      directCost: cost
+    };
+    store.state.foods.push(savedFood);
+  }
+
   const before = captureDayStatus(store.currentDate);
   store.state.ui.logSectionOpen = true;
   ensureDay(store.currentDate).modules.nutrition.entries.push({
     id: uid('ent'),
-    foodId: null,
-    isQuick: true,
+    foodId: savedFood ? savedFood.id : null,
+    isQuick: !savedFood,
     qty: 1,
     timestamp,
     snapshot: { name, icon, nutrients, cost }
@@ -1373,7 +1522,7 @@ document.getElementById('saveQuickLogBtn').addEventListener('click', () => {
   diffDailyFlair(before, store.currentDate);
   closeQuickLogModal();
   store.render(false);
-  toast(`Quick-logged "${name}"`);
+  toast(savedFood ? `Logged & saved "${name}"` : `Quick-logged "${name}"`);
 });
 
 store.logFood = logFood;

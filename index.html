@@ -749,7 +749,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.6</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.7</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -983,11 +983,11 @@
 <div class="modal-backdrop" id="quickLogModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="quickLogTitle">
   <div class="modal" style="max-width:520px;">
     <div class="modal-head">
-      <h2 class="modal-title" id="quickLogTitle">Quick Log (One-Off Meal)</h2>
+      <h2 class="modal-title" id="quickLogTitle">Quick Log</h2>
       <button class="icon-btn" id="closeQuickLogBtn" aria-label="Close">×</button>
     </div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
-      Logs straight to your day without adding to your Saved Foods list.
+    <div id="qlSubtitle" style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+      Log a one-off meal, or check below to save it as a permanent non-ingredient food (snacks, restaurant meals). All cost &amp; nutrient fields are optional.
     </div>
     <div class="form-row">
       <div class="field" style="flex:1;">
@@ -1006,12 +1006,12 @@
     </div>
     <div class="icon-picker mini" id="qlIconPicker"></div>
     <div class="form-row">
-      <div class="field">
+      <div class="field" id="qlTimeField">
         <label for="qlTime">Time</label>
         <input id="qlTime" type="time" />
       </div>
       <div class="field">
-        <label for="qlCost">Cost ($)</label>
+        <label for="qlCost">Cost ($ optional)</label>
         <input id="qlCost" type="number" step="0.01" min="0" placeholder="0.00" />
       </div>
     </div>
@@ -1039,7 +1039,19 @@
       <summary>More Nutrition Label Fields (Optional)</summary>
       <div class="ng-body" id="qlExtraNutr"></div>
     </details>
+    <label class="also-food-toggle" id="qlSaveFoodRow" style="margin-top:10px;">
+      <input type="checkbox" id="qlSaveAsFood" />
+      <span>Save as a permanent Food (no ingredients / pantry tracking)</span>
+    </label>
+    <div id="qlMealTypesWrap" class="hidden" style="margin-top:8px;">
+      <div class="sub-label" style="margin-top:0;">
+        <span>Meal Tags (Optional)</span>
+        <span style="font-weight:500;text-transform:none;letter-spacing:0;">Leave blank or pick any</span>
+      </div>
+      <div class="meal-pills" id="qlMealTypes"></div>
+    </div>
     <div class="modal-footer">
+      <button type="button" class="btn btn-danger hidden" id="deleteDirectFoodBtn">Delete Food</button>
       <div style="display:flex;gap:8px;margin-left:auto;">
         <button type="button" class="btn" id="cancelQuickLogBtn">Cancel</button>
         <button type="button" class="btn btn-primary" id="saveQuickLogBtn">Log Entry</button>

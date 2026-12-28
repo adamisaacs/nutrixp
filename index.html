@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.10" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.10" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.10" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.11" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.11" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.11" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -296,13 +296,13 @@
               <div class="sort-menu filter-multi-menu hidden" id="foodMealFilterMenu" role="menu">
                 <button type="button" class="sort-opt filter-reset-opt" data-meal-filter="all" role="menuitem"><span>All Foods (Clear)</span></button>
                 <div class="filter-menu-sep"></div>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="breakfast" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Breakfast (B)</span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="lunch" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Lunch (L)</span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="dinner" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Dinner (D)</span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Snack (S)</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="breakfast" role="menuitemcheckbox" aria-checked="false"><span>Breakfast (B)</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="lunch" role="menuitemcheckbox" aria-checked="false"><span>Lunch (L)</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="dinner" role="menuitemcheckbox" aria-checked="false"><span>Dinner (D)</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span>Snack (S)</span><span class="fchk-box"></span></button>
                 <div class="filter-menu-sep"></div>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="in-pantry" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>In Pantry</span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="not-eaten" role="menuitemcheckbox" aria-checked="false"><span class="fchk-box"></span><span>Haven't Eaten Today</span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="in-pantry" role="menuitemcheckbox" aria-checked="false"><span>In Pantry</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="not-eaten" role="menuitemcheckbox" aria-checked="false"><span>Haven't Eaten Today</span><span class="fchk-box"></span></button>
               </div>
             </div>
             <div class="sort-wrap" id="foodSortWrap">
@@ -332,6 +332,23 @@
     <div id="ingredientsSubView" class="hidden">
       <div class="inglib-toolbar">
         <input class="xp-search" id="ingLibSearchInput" placeholder="Search saved ingredients..." aria-label="Search ingredients library" />
+        <div class="sort-wrap" id="ingSortWrap">
+          <button type="button" class="sort-btn" id="ingSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort ingredients" style="height:34px;">
+            <span id="ingSortLabel">A–Z</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+          </button>
+          <div class="sort-menu hidden" id="ingSortMenu" role="menu">
+            <button type="button" class="sort-opt active" data-ing-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="used-desc" role="menuitem"><span>Used in Foods (Most → Least)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="used-asc" role="menuitem"><span>Used in Foods (Least → Most)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="cost-asc" role="menuitem"><span>Cost/Serv (Low → High)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="cost-desc" role="menuitem"><span>Cost/Serv (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-ing-sort="recent" role="menuitem"><span>Recently Added</span></button>
+          </div>
+        </div>
         <button type="button" class="btn btn-primary" id="ingLibAddBtn" style="height:34px;font-size:12px;">+ Add Ingredient</button>
       </div>
       <div class="inglib-grid" id="ingLibGrid"></div>
@@ -356,6 +373,20 @@
         <div class="pantry-filter-group">
           <button type="button" class="pantry-filter-btn active" data-pantry-filter="all">All</button>
           <button type="button" class="pantry-filter-btn" data-pantry-filter="low" id="pantryLowFilterBtn">Low (0)</button>
+        </div>
+        <div class="sort-wrap" id="pantrySortWrap">
+          <button type="button" class="sort-btn" id="pantrySortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort pantry" style="height:34px;">
+            <span id="pantrySortLabel">Low First</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+          </button>
+          <div class="sort-menu hidden" id="pantrySortMenu" role="menu">
+            <button type="button" class="sort-opt active" data-pantry-sort="low-first" role="menuitem"><span>Low Stock First</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="srv-asc" role="menuitem"><span>Servings Left (Low → High)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="srv-desc" role="menuitem"><span>Servings Left (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="cost-asc" role="menuitem"><span>Cost/Serv (Low → High)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="cost-desc" role="menuitem"><span>Cost/Serv (High → Low)</span></button>
+          </div>
         </div>
       </div>
       <div class="pantry-grid" id="pantryStockGrid"></div>
@@ -525,8 +556,10 @@
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">7 days across (Sun–Sat) so weekday vs. weekend patterns pop out vertically</div>
           </div>
           <div class="trends-controls">
-            <div class="seg-group" role="group" aria-label="Heatmap metric">
-              <button type="button" class="seg-btn active" data-hm-metric="bio">Bio Score</button>
+            <div class="seg-group seg-group-wrap" role="group" aria-label="Heatmap metric">
+              <button type="button" class="seg-btn active" data-hm-metric="bio">Bio Mins</button>
+              <button type="button" class="seg-btn" data-hm-metric="bio-goals">Bio Goals</button>
+              <button type="button" class="seg-btn" data-hm-metric="bio-overs">Bio Overs</button>
               <button type="button" class="seg-btn" data-hm-metric="calories">Calories</button>
               <button type="button" class="seg-btn" data-hm-metric="protein">Protein</button>
               <button type="button" class="seg-btn" data-hm-metric="spend">Spend</button>
@@ -759,7 +792,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.10</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.11</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -839,15 +872,13 @@
         </div>
       </div>
 
-      <div class="settings-card" style="margin-top:12px;">
-        <div class="settings-card-head">
-          <div>
-            <div class="settings-card-title">🎨 Color Theme</div>
-            <div class="settings-card-sub">1-click dark-mode palettes — syncs with your phone's top status bar.</div>
-          </div>
-        </div>
-        <div class="theme-grid" id="settingsThemeGrid"></div>
+      <div class="settings-divider"></div>
+
+      <div class="settings-subhead">🎨 Color Theme</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.45;">
+        1-click dark-mode palettes — syncs with your phone's top status bar.
       </div>
+      <div class="theme-grid" id="settingsThemeGrid"></div>
 
 
     </div>

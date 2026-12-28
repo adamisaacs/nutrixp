@@ -35,9 +35,58 @@ function syncFoodsSubTabUI() {
   document.getElementById('ingredientsSubView').classList.toggle('hidden', store.foodsSubTab !== 'ingredients');
 }
 
+const ING_SORT_LABELS = {
+  'alpha-asc': 'A–Z',
+  'used-desc': 'Used ↓',
+  'used-asc':  'Used ↑',
+  'cal-desc':  'Calories ↓',
+  'cal-asc':   'Calories ↑',
+  'pro-desc':  'Protein ↓',
+  'cost-asc':  'Cost ↑',
+  'cost-desc': 'Cost ↓',
+  'recent':    'Recent'
+};
+
+function closeIngSortMenu() {
+  const menu = document.getElementById('ingSortMenu');
+  const btn = document.getElementById('ingSortBtn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+const ingSortBtn = document.getElementById('ingSortBtn');
+if (ingSortBtn) {
+  ingSortBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const menu = document.getElementById('ingSortMenu');
+    if (!menu) return;
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    ev.currentTarget.setAttribute('aria-expanded', String(!isOpen));
+  });
+}
+document.querySelectorAll('#ingSortMenu [data-ing-sort]').forEach(opt => {
+  opt.addEventListener('click', ev => {
+    ev.stopPropagation();
+    store.state.ui.ingSort = opt.dataset.ingSort || 'alpha-asc';
+    saveState();
+    closeIngSortMenu();
+    renderIngredientsLibrary();
+  });
+});
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('#ingSortWrap')) closeIngSortMenu();
+});
+
 function renderIngredientsLibrary() {
   const grid = document.getElementById('ingLibGrid');
   const q = (document.getElementById('ingLibSearchInput').value || '').trim().toLowerCase();
+  const ingSort = store.state.ui.ingSort || 'alpha-asc';
+  const ingSortLbl = document.getElementById('ingSortLabel');
+  if (ingSortLbl) ingSortLbl.textContent = ING_SORT_LABELS[ingSort] || 'A–Z';
+  document.querySelectorAll('#ingSortMenu [data-ing-sort]').forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.ingSort === ingSort);
+  });
 
   const usage = {};
   for (const f of store.state.foods) {
@@ -50,7 +99,24 @@ function renderIngredientsLibrary() {
     }
   }
 
-  const matches = store.state.ingredients.filter(ing => !q || ing.name.toLowerCase().includes(q));
+  const withIdx = store.state.ingredients
+    .map((ing, idx) => ({ ing, idx }))
+    .filter(({ ing }) => !q || ing.name.toLowerCase().includes(q));
+
+  withIdx.sort((a, b) => {
+    const ai = a.ing, bi = b.ing;
+    if (ingSort === 'used-desc') return ((usage[bi.id] || 0) - (usage[ai.id] || 0)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'used-asc')  return ((usage[ai.id] || 0) - (usage[bi.id] || 0)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'cal-desc')  return ((Number(bi.nutrients?.calories) || 0) - (Number(ai.nutrients?.calories) || 0)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'cal-asc')   return ((Number(ai.nutrients?.calories) || 0) - (Number(bi.nutrients?.calories) || 0)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'pro-desc')  return ((Number(bi.nutrients?.protein) || 0) - (Number(ai.nutrients?.protein) || 0)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'cost-asc')  return (getIngCostPerServing(ai) - getIngCostPerServing(bi)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'cost-desc') return (getIngCostPerServing(bi) - getIngCostPerServing(ai)) || ai.name.localeCompare(bi.name);
+    if (ingSort === 'recent')    return b.idx - a.idx;
+    return ai.name.localeCompare(bi.name);
+  });
+
+  const matches = withIdx.map(x => x.ing);
   if (store.state.ingredients.length === 0) {
     grid.innerHTML = `<div class="inglib-empty">No ingredients saved yet. Click <strong>+ Add Ingredient</strong> to start your library.</div>`;
     return;
@@ -668,7 +734,7 @@ function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') 
     : '';
 
   return {
-    picks: scored,
+    picks: scored.slice(0, 5),
     todLabel: filters.length > 0 ? filters.map(k => MEAL_TYPES.find(m => m.id === k)?.label || (k === 'in-pantry' ? 'In Pantry' : k === 'not-eaten' ? 'Uneaten' : k)).join(' · ') : tod.label,
     contextSummary: `${calPart} · ${needPart}${limitPart}`,
     fallbackNote,

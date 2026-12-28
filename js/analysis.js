@@ -44,6 +44,30 @@ export function renderAnalysisTab() {
       : kToNa >= 1.0
         ? `Solid balance (above 1.0). Adding ~${Math.round(Math.max(0, useNa * 1.5 - useK)).toLocaleString()} mg/day Potassium reaches the ideal 1.5× zone.`
         : `Sodium currently outweighs Potassium (Na:K ${naToK ? naToK.toFixed(2) : '—'}). Adding ~<strong>${neededK.toLocaleString()} mg/day Potassium</strong> (or trimming sodium) flips you past 1.0.`;
+    const topNakFoods = (store.state.foods || []).map(f => {
+      const fn = calcFoodNutrients(f);
+      const na = Number(fn.sodium) || 0;
+      const k = Number(fn.potassium) || 0;
+      const ratio = na > 0 ? (k / na) : (k > 0 ? Infinity : 0);
+      return { f, na, k, ratio };
+    })
+      .filter(x => x.k >= 100)
+      .sort((a, b) => {
+        if (a.ratio === Infinity && b.ratio === Infinity) return b.k - a.k;
+        if (a.ratio === Infinity) return -1;
+        if (b.ratio === Infinity) return 1;
+        return (b.ratio - a.ratio) || (b.k - a.k);
+      })
+      .slice(0, 4);
+
+    const nakFoodRows = topNakFoods.map(x => {
+      const isStrong = x.ratio >= 1.5;
+      const badgeTxt = Number.isFinite(x.ratio)
+        ? `${x.ratio.toFixed(1)}× K:Na${isStrong ? ' ✓' : ''}`
+        : `${Math.round(x.k)}mg K · 0 Na ✓`;
+      return `<div class="an-food-row"><span>${renderIcon(x.f.icon || '🍽️', 16)} ${esc(x.f.name)}</span><span class="num" style="color:${isStrong ? '#6ee7b7' : '#7dd3fc'};font-weight:750;">${badgeTxt}</span></div>`;
+    }).join('');
+
     nakBody.innerHTML = `
       <div class="an-stat-row">
         <div class="stat-tile"><div class="stat-label">${d14Count ? '14D Avg K:Na' : 'Today K:Na'}</div><div class="stat-val num" style="color:${statusCol};">${kToNa !== null ? kToNa.toFixed(2) + '×' : '—'}</div><div style="font-size:10.5px;color:var(--text-dim);">${statusTxt}</div></div>
@@ -60,6 +84,7 @@ export function renderAnalysisTab() {
         </div>
       </div>
       <div class="an-badge-box">${tipTxt}</div>
+      ${nakFoodRows ? `<div class="an-food-list">${nakFoodRows}</div>` : ''}
     `;
   }
 

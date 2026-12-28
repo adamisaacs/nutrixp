@@ -1,6 +1,6 @@
 import {
   store, saveState, uid, fmtVal, fmtMoney, esc,
-  getIngredient, adjustIngredientPantry, syncLowStockToShoppingList,
+  getIngredient, getIngCostPerServing, adjustIngredientPantry, syncLowStockToShoppingList,
   restockIngredient, toast
 } from './store.js';
 
@@ -33,6 +33,46 @@ if (pantrySearchInput) {
     if (store.activeTab === 'pantry') renderPantryStock();
   });
 }
+
+const PANTRY_SORT_LABELS = {
+  'low-first': 'Low First',
+  'alpha-asc': 'A–Z',
+  'srv-asc':   'Servings ↑',
+  'srv-desc':  'Servings ↓',
+  'cost-asc':  'Cost ↑',
+  'cost-desc': 'Cost ↓'
+};
+
+function closePantrySortMenu() {
+  const menu = document.getElementById('pantrySortMenu');
+  const btn = document.getElementById('pantrySortBtn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+const pantrySortBtn = document.getElementById('pantrySortBtn');
+if (pantrySortBtn) {
+  pantrySortBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const menu = document.getElementById('pantrySortMenu');
+    if (!menu) return;
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    ev.currentTarget.setAttribute('aria-expanded', String(!isOpen));
+  });
+}
+document.querySelectorAll('#pantrySortMenu [data-pantry-sort]').forEach(opt => {
+  opt.addEventListener('click', ev => {
+    ev.stopPropagation();
+    store.state.ui.pantrySort = opt.dataset.pantrySort || 'low-first';
+    saveState();
+    closePantrySortMenu();
+    renderPantryStock();
+  });
+});
+document.addEventListener('click', ev => {
+  if (!ev.target.closest('#pantrySortWrap')) closePantrySortMenu();
+});
 
 document.querySelectorAll('[data-pantry-filter]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -175,10 +215,21 @@ function renderPantryStock() {
     return true;
   });
 
-  // Sort: out-of-stock / low-stock first, then A–Z
+  const pSort = store.state?.ui?.pantrySort || 'low-first';
+  const pSortLbl = document.getElementById('pantrySortLabel');
+  if (pSortLbl) pSortLbl.textContent = PANTRY_SORT_LABELS[pSort] || 'Low First';
+  document.querySelectorAll('#pantrySortMenu [data-pantry-sort]').forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.pantrySort === pSort);
+  });
+
   items.sort((a, b) => {
     const aSrv = Number(a.pantryServings) || 0;
     const bSrv = Number(b.pantryServings) || 0;
+    if (pSort === 'alpha-asc') return a.name.localeCompare(b.name);
+    if (pSort === 'srv-asc')   return (aSrv - bSrv) || a.name.localeCompare(b.name);
+    if (pSort === 'srv-desc')  return (bSrv - aSrv) || a.name.localeCompare(b.name);
+    if (pSort === 'cost-asc')  return (getIngCostPerServing(a) - getIngCostPerServing(b)) || a.name.localeCompare(b.name);
+    if (pSort === 'cost-desc') return (getIngCostPerServing(b) - getIngCostPerServing(a)) || a.name.localeCompare(b.name);
     const aLow = aSrv <= (Number.isFinite(Number(a.pantryLowThreshold)) ? Number(a.pantryLowThreshold) : 2) ? 0 : 1;
     const bLow = bSrv <= (Number.isFinite(Number(b.pantryLowThreshold)) ? Number(b.pantryLowThreshold) : 2) ? 0 : 1;
     if (aLow !== bLow) return aLow - bLow;

@@ -462,12 +462,13 @@ function renderHeatmapTab() {
   let loggedCount = 0;
   let bioSum = 0;
   let bioGoalSum = 0;
+  let bioOverSum = 0;
 
   for (let i = 0; i < weeks * 7; i++) {
     const dk = shiftDateKey(startSun, i);
     const future = dk > todayKey;
     const hasLog = !future && hasDayLogs(dk);
-    let bio = 0, bioGoal = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
+    let bio = 0, bioGoal = 0, bioOver = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
     if (hasLog) {
       loggedCount++;
       const dt = calcDayNutrients(dk);
@@ -477,17 +478,26 @@ function renderHeatmapTab() {
       const bioObj = countBioGoals(dt, true, dk);
       bio = bioObj.minMet;
       bioGoal = bioObj.goalMet;
+      bioOver = bioObj.overCount || 0;
       bioSum += bio;
       bioGoalSum += bioGoal;
+      bioOverSum += bioOver;
 
+      const totalNu = Math.max(1, SCORED_NUTRIENTS.length);
       if (hmMetric === 'bio') {
         val = bio;
-        const pct = bio / Math.max(1, SCORED_NUTRIENTS.length);
-        const gPct = bioGoal / Math.max(1, SCORED_NUTRIENTS.length);
-        cls = (gPct >= 0.75 || (pct >= 0.93 && gPct >= 0.6))
-          ? 'lvl-gold'
-          : pct >= 0.85 ? 'lvl-4' : pct >= 0.65 ? 'lvl-3' : pct >= 0.4 ? 'lvl-2' : 'lvl-1';
+        const pct = bio / totalNu;
+        cls = pct >= 1 ? 'lvl-gold' : pct >= 0.85 ? 'lvl-4' : pct >= 0.65 ? 'lvl-3' : pct >= 0.4 ? 'lvl-2' : 'lvl-1';
         txt = String(bio);
+      } else if (hmMetric === 'bio-goals') {
+        val = bioGoal;
+        const gPct = bioGoal / totalNu;
+        cls = gPct >= 0.8 ? 'lvl-gold' : gPct >= 0.55 ? 'goal-4' : gPct >= 0.35 ? 'goal-3' : gPct >= 0.15 ? 'goal-2' : 'goal-1';
+        txt = String(bioGoal);
+      } else if (hmMetric === 'bio-overs') {
+        val = bioOver;
+        cls = bioOver === 0 ? 'lvl-3' : bioOver === 1 ? 'warn-hi' : bioOver === 2 ? 'over-hi' : 'over-max';
+        txt = String(bioOver);
       } else if (hmMetric === 'calories') {
         val = cal;
         const pct = calTarget > 0 ? cal / calTarget : 0;
@@ -514,7 +524,7 @@ function renderHeatmapTab() {
       dowBuckets[dow].count++;
       dowBuckets[dow].sum += val;
     }
-    dayData[dk] = { dk, future, hasLog, bio, bioGoal, cal, pro, cost, val, cls, txt };
+    dayData[dk] = { dk, future, hasLog, bio, bioGoal, bioOver, cal, pro, cost, val, cls, txt };
   }
 
   // Render 12 rows (Sun -> Sat columns)
@@ -537,8 +547,12 @@ function renderHeatmapTab() {
   const legendEl = document.getElementById('hmLegend');
   if (hmMetric === 'spend') {
     legendEl.innerHTML = '<span>$0</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span>High $</span>';
+  } else if (hmMetric === 'bio-goals') {
+    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq goal-1"></span><span class="hm-leg-sq goal-2"></span><span class="hm-leg-sq goal-3"></span><span class="hm-leg-sq goal-4"></span><span class="hm-leg-sq lvl-gold"></span><span>12–15 ★</span>';
+  } else if (hmMetric === 'bio-overs') {
+    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-3"></span><span>0</span><span class="hm-leg-sq warn-hi"></span><span>1</span><span class="hm-leg-sq over-hi"></span><span>2</span><span class="hm-leg-sq over-max"></span><span>3+ over</span>';
   } else {
-    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Min</span><span class="hm-leg-sq lvl-gold"></span><span>Goal</span>';
+    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Min</span><span class="hm-leg-sq lvl-gold"></span><span>All</span>';
   }
 
   // Click handler for inspecting any day square
@@ -554,7 +568,7 @@ function renderHeatmapTab() {
     } else {
       detailBar.innerHTML = `
         <strong>${dStr}</strong>
-        <span class="num"><span style="color:#6ee7b7;">Bio: ${c.bio}</span> <span style="color:#fbbf24;">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}</span>
+        <span class="num"><span style="color:#6ee7b7;">Bio: ${c.bio}</span> <span style="color:#fde047;">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}${c.bioOver > 0 ? ` <span style="color:#fda4af;">· ${c.bioOver} over</span>` : ''}</span>
         <span class="num">Cal: ${fmtVal(c.cal, 0)} kcal</span>
         <span class="num" style="color:#7dd3fc;">Pro: ${fmtVal(c.pro, 0)}g</span>
         <span class="num" style="color:#fcd34d;">Spend: ${fmtMoney(c.cost)}</span>
@@ -572,19 +586,21 @@ function renderHeatmapTab() {
   const avgs = dowBuckets.map((b, i) => ({ name: DOW_NAMES[i], count: b.count, avg: b.count > 0 ? b.sum / b.count : 0 }));
   const maxAvg = Math.max(1, ...avgs.map(a => a.avg));
   const withLogs = avgs.filter(a => a.count > 0);
-  const bestDow = withLogs.length ? [...withLogs].sort((a, b) => hmMetric === 'spend' ? a.avg - b.avg : b.avg - a.avg)[0] : null;
-  const worstDow = withLogs.length >= 2 ? [...withLogs].sort((a, b) => hmMetric === 'spend' ? b.avg - a.avg : a.avg - b.avg)[0] : null;
+  const lowerBetter = hmMetric === 'spend' || hmMetric === 'bio-overs';
+  const bestDow = withLogs.length ? [...withLogs].sort((a, b) => lowerBetter ? a.avg - b.avg : b.avg - a.avg)[0] : null;
+  const worstDow = withLogs.length >= 2 ? [...withLogs].sort((a, b) => lowerBetter ? b.avg - a.avg : a.avg - b.avg)[0] : null;
 
   const fmtDow = v => {
-    if (hmMetric === 'bio') return v.toFixed(1);
+    if (hmMetric === 'bio' || hmMetric === 'bio-goals' || hmMetric === 'bio-overs') return v.toFixed(1);
     if (hmMetric === 'calories') return fmtVal(v, 0);
     if (hmMetric === 'protein') return `${fmtVal(v, 0)}g`;
     return fmtMoney(v);
   };
 
+  const avgOverTxt = loggedCount && bioOverSum > 0 ? ` <span style="color:#fda4af;font-size:12px;">· ${(bioOverSum / loggedCount).toFixed(1)} over</span>` : '';
   document.getElementById('hmStatsGrid').innerHTML = `
     <div class="stat-tile"><div class="stat-label">Logged (12 Wks)</div><div class="stat-val num">${loggedCount} / 84d</div></div>
-    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${loggedCount ? `<span style="color:#6ee7b7;">${(bioSum / loggedCount).toFixed(1)}</span> <span style="color:#fbbf24;">(${(bioGoalSum / loggedCount).toFixed(1)})</span>` : '—'} / ${SCORED_NUTRIENTS.length}</div></div>
+    <div class="stat-tile"><div class="stat-label">Avg Bio Score</div><div class="stat-val num">${loggedCount ? `<span style="color:#6ee7b7;">${(bioSum / loggedCount).toFixed(1)}</span> <span style="color:#fde047;">(${(bioGoalSum / loggedCount).toFixed(1)})</span>` : '—'} / ${SCORED_NUTRIENTS.length}${avgOverTxt}</div></div>
     <div class="stat-tile"><div class="stat-label">Strongest Day</div><div class="stat-val num" style="color:var(--sky);">${bestDow ? `${bestDow.name} (${fmtDow(bestDow.avg)})` : '—'}</div></div>
     <div class="stat-tile"><div class="stat-label">Weakest Day</div><div class="stat-val num" style="color:#fcd34d;">${worstDow ? `${worstDow.name} (${fmtDow(worstDow.avg)})` : '—'}</div></div>
   `;
@@ -593,7 +609,11 @@ function renderHeatmapTab() {
     const hPct = a.count > 0 ? Math.max(8, Math.round((a.avg / maxAvg) * 100)) : 0;
     const barBg = hmMetric === 'spend'
       ? 'linear-gradient(180deg, #fbbf24, #d97706)'
-      : 'linear-gradient(180deg, #34d399, #059669)';
+      : hmMetric === 'bio-goals'
+        ? 'linear-gradient(180deg, #fde047, #eab308)'
+        : hmMetric === 'bio-overs'
+          ? 'linear-gradient(180deg, #f43f5e, #be123c)'
+          : 'linear-gradient(180deg, #34d399, #059669)';
     return `
       <div class="dow-col">
         <div class="dow-bar-val num">${a.count > 0 ? fmtDow(a.avg) : '—'}</div>

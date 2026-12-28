@@ -48,106 +48,6 @@
   background: var(--emerald-soft);
 }
 
-.inglib-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.inglib-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 10px;
-}
-
-.inglib-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: 13px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  transition: border-color var(--ease), background var(--ease);
-}
-
-.inglib-card:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-hover);
-}
-
-.inglib-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.inglib-card-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.25;
-}
-
-.inglib-card-serving {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.inglib-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 11px;
-  margin-top: 9px;
-}
-
-.inglib-chip {
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.inglib-chip.kcal { color: var(--txt-emerald); border-color: rgba(16,185,129,0.28); background: var(--emerald-soft); }
-.inglib-chip.cost { color: var(--txt-amber); border-color: rgba(245,158,11,0.28); background: var(--amber-soft); }
-.inglib-chip.used { color: var(--txt-sky); border-color: rgba(56,189,248,0.28); background: var(--sky-soft); }
-
-.inglib-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(35, 45, 64, 0.7);
-}
-
-.inglib-units {
-  font-size: 11px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.inglib-empty {
-  grid-column: 1 / -1;
-  padding: 28px 16px;
-  text-align: center;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
 /* ==================== TAB 1: FOODS ==================== */
 .foods-grid {
   display: grid;
@@ -316,26 +216,6 @@
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.stamps-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 2px;
-}
-
-.stamp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
-  background: var(--sky-soft);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  color: var(--txt-sky);
-  font-size: 10.5px;
-  font-weight: 600;
 }
 
 .stamp-del {
@@ -526,7 +406,7 @@
   color: #e0f2fe;
 }
 @media (max-width: 520px) {
-  .log-quick-btn { width: 100%; justify-content: center; }
+.log-quick-btn { width: 100%; justify-content: center; }
 }
 
 .also-food-toggle {
@@ -669,7 +549,7 @@
   gap: 8px;
 }
 @media (max-width: 600px) {
-  .meas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.meas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .meas-lbl-row {
   display: flex;
@@ -722,79 +602,6 @@
   padding: 12px 14px;
   margin-bottom: 12px;
 }
-.rec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.rec-title {
-  font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--txt-sky);
-}
-.rec-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
-}
-.rec-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--r-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-}
-.rec-item-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.rec-emoji {
-  font-size: 19px;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--bg-elev);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.rec-name {
-  font-size: 12.5px;
-  font-weight: 750;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rec-fills {
-  font-size: 10.5px;
-  color: var(--txt-emerald);
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rec-log-btn {
-  height: 28px;
-  padding: 0 9px;
-  font-size: 11px;
-  font-weight: 750;
-  border-radius: var(--r-sm);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--txt-emerald);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.rec-log-btn:hover { background: rgba(16, 185, 129, 0.28); }
 
 /* Clickable Red Over-Limit Rows & Culprit Modal */
 .over-clickable {
@@ -1038,19 +845,7 @@
 .rec-pick-card {
   border-color: rgba(52, 211, 153, 0.35);
 }
-.food-rec-fills {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--txt-emerald);
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  border-radius: 6px;
-  padding: 3px 6px;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 .rec-empty-card {
   grid-column: 1 / -1;
   padding: 18px 14px;
@@ -1216,14 +1011,13 @@
 }
 
 @media (max-width: 560px) {
-  .xp-list.compact-grid { grid-template-columns: 1fr; }
+.xp-list.compact-grid { grid-template-columns: 1fr; }
 }
 
 .xp-group-title.compact-hdr {
   margin: 11px 2px 5px;
   font-size: 10.5px;
 }
-
 
 .dbar-compact-row {
   display: flex;
@@ -1444,7 +1238,6 @@
   to   { background-position: 23px 0; }
 }
 
-.dbar-track.pulse-over-green { box-shadow: 0 0 12px rgba(16, 185, 129, 0.28); }
 .dbar-track.pulse-over-gold { box-shadow: 0 0 16px rgba(255, 230, 0, 0.58); }
 .dbar-track.pulse-over-red { animation: redPulse 1.8s ease-in-out infinite; }
 
@@ -1635,7 +1428,7 @@
 }
 
 @media (max-width: 680px) {
-  .spend-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.spend-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .spend-row {
@@ -1663,16 +1456,6 @@
 }
 
 /* ==================== TAB 0: PROFILE ==================== */
-.profile-grid {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-@media (max-width: 740px) {
-  .profile-grid { grid-template-columns: 1fr; }
-}
 
 .silhouette-card {
   background: var(--bg-elev);
@@ -1701,7 +1484,7 @@
 }
 
 @media (max-width: 560px) {
-  .pf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .tdee-box {
@@ -1717,7 +1500,7 @@
 }
 
 @media (max-width: 600px) {
-  .tdee-box { grid-template-columns: 1fr 1fr; }
+.tdee-box { grid-template-columns: 1fr 1fr; }
   .tdee-box .btn { grid-column: 1 / -1; }
 }
 
@@ -1729,7 +1512,7 @@
 }
 
 @media (max-width: 600px) {
-  .overview-grid { grid-template-columns: 1fr; }
+.overview-grid { grid-template-columns: 1fr; }
 }
 
 .ov-card {
@@ -1897,10 +1680,7 @@
   color: var(--text-muted);
 }
 .an-recov-row strong { color: var(--text); }
-.hm-cell.sky-1 { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.28); color: var(--txt-sky); }
-.hm-cell.sky-2 { background: rgba(56, 189, 248, 0.44); border-color: rgba(56, 189, 248, 0.55); color: #f0f9ff; }
-.hm-cell.sky-3 { background: rgba(56, 189, 248, 0.72); border-color: rgba(125, 211, 252, 0.78); color: #082f49; }
-.hm-cell.sky-4 { background: #38bdf8; border-color: var(--txt-sky); color: #082f49; }
+
 .hm-cell.warn-hi { background: rgba(245, 158, 11, 0.62); border-color: rgba(251, 191, 36, 0.75); color: #1c1002; }
 .hm-cell.over-hi { background: rgba(244, 63, 94, 0.68); border-color: rgba(251, 113, 133, 0.8); color: #fff; }
 
@@ -2003,7 +1783,7 @@
   gap: 14px;
 }
 @media (max-width: 780px) {
-  .analysis-grid { grid-template-columns: 1fr; }
+.analysis-grid { grid-template-columns: 1fr; }
 }
 .analysis-card {
   display: flex;
@@ -2096,62 +1876,9 @@
   gap: 10px;
 }
 @media (max-width: 520px) {
-  .settings-garmin-grid { grid-template-columns: 1fr; }
+.settings-garmin-grid { grid-template-columns: 1fr; }
 }
 
-.garmin-daily-strip {
-  margin-bottom: 12px;
-}
-.garmin-daily-details {
-  border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  overflow: hidden;
-}
-.garmin-daily-details[open] {
-  border-color: rgba(56, 189, 248, 0.35);
-}
-.garmin-daily-summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  user-select: none;
-}
-.garmin-daily-summary::-webkit-details-marker { display: none; }
-.garmin-daily-left {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--text);
-  white-space: nowrap;
-}
-.garmin-daily-caret {
-  width: 14px;
-  height: 14px;
-  color: var(--text-dim);
-  transition: transform .18s ease;
-  flex-shrink: 0;
-}
-.garmin-daily-details[open] .garmin-daily-caret {
-  transform: rotate(180deg);
-}
-.garmin-daily-preview {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.garmin-daily-body {
-  padding: 0 12px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
 .garmin-stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
@@ -2202,41 +1929,8 @@
   line-height: 1.45;
 }
 .garmin-tip-banner strong { color: var(--text); }
-.an-int-bar {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--bg-track);
-  border: 1px solid var(--border);
-  overflow: hidden;
-  margin-top: 6px;
-}
-.an-int-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #0ea5e9, #10b981);
-  transition: width .35s ease;
-}
 
 /* Collapsible Recommended on Daily */
-.rec-details > summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
-  user-select: none;
-}
-.rec-details > summary::-webkit-details-marker { display: none; }
-.rec-details-caret {
-  width: 14px;
-  height: 14px;
-  color: var(--text-dim);
-  transition: transform .18s ease;
-  flex-shrink: 0;
-}
-.rec-details[open] .rec-details-caret { transform: rotate(180deg); }
-.rec-details[open] .rec-list { margin-top: 8px; }
 
 /* Profile Garmin Watch Card (expanded by default) */
 .garmin-profile-card {
@@ -2276,31 +1970,6 @@
   margin-bottom: 10px;
 }
 
-.pantry-filter-group {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 2px;
-}
-
-.pantry-filter-btn {
-  height: 28px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.pantry-filter-btn.active {
-  background: rgba(56, 189, 248, 0.16);
-  color: var(--txt-sky);
-}
-
 .pantry-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -2323,16 +1992,6 @@
   border-color: rgba(244, 63, 94, 0.45);
 }
 
-.pantry-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.pantry-card-info {
-  min-width: 0;
-  flex: 1;
-}
 .pantry-card-name {
   font-size: 13.5px;
   font-weight: 750;
@@ -2347,31 +2006,6 @@
   margin-top: 2px;
 }
 
-.pantry-controls {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-.pantry-stepper {
-  display: inline-flex;
-  align-items: center;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 1px 2px;
-}
-.pantry-step-btn {
-  width: 24px;
-  height: 26px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.pantry-step-btn:hover { color: var(--text); }
 .pantry-srv-input {
   width: 40px;
   height: 26px;
@@ -2389,31 +2023,7 @@
   -webkit-appearance: none;
   margin: 0;
 }
-.pantry-zero-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  border: 1px solid rgba(244, 63, 94, 0.35);
-  background: rgba(244, 63, 94, 0.1);
-  color: var(--txt-rose);
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.pantry-zero-btn:hover {
-  background: rgba(244, 63, 94, 0.22);
-}
 
-.pantry-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(35, 45, 64, 0.65);
-  font-size: 11px;
-  color: var(--text-muted);
-}
 .pantry-thresh-wrap {
   display: inline-flex;
   align-items: center;
@@ -2437,26 +2047,7 @@
   -webkit-appearance: none;
   margin: 0;
 }
-.pantry-foot-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.pantry-mini-btn {
-  height: 23px;
-  padding: 0 7px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.pantry-mini-btn:hover {
-  color: var(--text);
-  border-color: var(--sky);
-}
+
 .pantry-onlist-pill {
   font-size: 10.5px;
   font-weight: 750;
@@ -2605,13 +2196,7 @@
   border-radius: 6px;
   padding: 0 2px;
 }
-.shop-qty-val {
-  min-width: 18px;
-  text-align: center;
-  font-size: 11.5px;
-  font-weight: 750;
-  color: var(--text);
-}
+
 .shop-price-wrap {
   display: inline-flex;
   align-items: center;
@@ -2671,7 +2256,6 @@
   cursor: pointer;
 }
 
-
 /* ==================== PANTRY & SHOPPING v0.6.1 POLISH ==================== */
 .pantry-card.pantry-ok {
   border-color: rgba(52, 211, 153, 0.36);
@@ -2680,42 +2264,6 @@
 
 .pantry-srv-input {
   width: 48px;
-}
-
-.pantry-quick-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-
-.pantry-quick-btn {
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  font-size: 10.5px;
-  font-weight: 750;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pantry-quick-btn.neg {
-  color: var(--txt-rose);
-  border-color: rgba(244, 63, 94, 0.28);
-  background: rgba(244, 63, 94, 0.07);
-}
-.pantry-quick-btn.neg:hover {
-  background: rgba(244, 63, 94, 0.16);
-}
-.pantry-quick-btn.pos {
-  color: var(--txt-emerald);
-  border-color: rgba(16, 185, 129, 0.28);
-  background: rgba(16, 185, 129, 0.08);
-}
-.pantry-quick-btn.pos:hover {
-  background: rgba(16, 185, 129, 0.18);
 }
 
 .shop-qty-input {
@@ -2999,7 +2547,7 @@
   grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
 }
 @media (max-width: 440px) {
-  .foods-grid.rec-mode { grid-template-columns: 1fr; }
+.foods-grid.rec-mode { grid-template-columns: 1fr; }
 }
 
 .rec-time-banner {
@@ -3232,7 +2780,7 @@
   gap: 7px;
 }
 @media (max-width: 480px) {
-  .dbar-info-grid { grid-template-columns: 1fr; }
+.dbar-info-grid { grid-template-columns: 1fr; }
 }
 .dbar-info-col {
   padding: 6px 8px;
@@ -3293,9 +2841,7 @@
 }
 
 /* ==================== v0.9.11 HEATMAP BIO GOALS / OVERS SCALES ==================== */
-.seg-group-wrap {
-  flex-wrap: wrap;
-}
+
 .hm-cell.goal-1, .hm-leg-sq.goal-1 { background: rgba(234, 179, 8, 0.16); border-color: rgba(234, 179, 8, 0.28); color: #fef08a; }
 .hm-cell.goal-2, .hm-leg-sq.goal-2 { background: rgba(234, 179, 8, 0.34); border-color: rgba(250, 204, 21, 0.45); color: #fef9c3; }
 .hm-cell.goal-3, .hm-leg-sq.goal-3 { background: rgba(250, 204, 21, 0.56); border-color: rgba(253, 224, 71, 0.65); color: #171302; }
@@ -3436,7 +2982,7 @@
   margin-bottom: 10px;
 }
 @media (max-width: 520px) {
-  .cl-axis-row { grid-template-columns: 1fr; }
+.cl-axis-row { grid-template-columns: 1fr; }
   .cl-swap-btn { justify-self: center; transform: rotate(90deg); }
 }
 .cl-field {
@@ -3552,23 +3098,7 @@
   gap: 5px;
   margin: 7px 0 8px;
 }
-.inglib-chip.pro {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.34);
-  color: var(--txt-sky);
-}
-.pantry-units-pill {
-  font-size: 10.5px;
-  color: var(--text-dim);
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 #pantryAddIngBtn {
   flex-shrink: 0;
   white-space: nowrap;
@@ -3582,7 +3112,7 @@
   text-align: center;
 }
 @media (min-width: 720px) {
-  .subtab-scroll .subtab-btn {
+.subtab-scroll .subtab-btn {
     flex: 1 1 0;
     padding: 0 8px;
   }
@@ -3684,7 +3214,7 @@
   margin-bottom: 0;
 }
 @media (min-width: 720px) {
-  .profile-hero-split {
+.profile-hero-split {
     grid-template-columns: minmax(255px, 1.05fr) 1.95fr;
     align-items: stretch;
   }
@@ -3747,14 +3277,12 @@
 /* ==================== v0.9.19 THEME-BREATHING CARD SURFACES ==================== */
 /* Let theme ambient glow breathe softly through main cards (especially on mobile) while keeping popups opaque */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
-  .settings-card,
-  .food-card,
-  .pantry-card,
-  .rec-item,
-  .garmin-profile-card,
-  .hm-wrap,
-  .wt-log-card,
-  .inglib-card {
+.settings-card,
+.food-card,
+.pantry-card,
+.garmin-profile-card,
+.hm-wrap,
+.wt-log-card {
     background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   }
   .trends-card,
@@ -3768,13 +3296,11 @@
     background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
   }
   [data-theme-mode="light"] .settings-card,
-  [data-theme-mode="light"] .food-card,
-  [data-theme-mode="light"] .pantry-card,
-  [data-theme-mode="light"] .rec-item,
-  [data-theme-mode="light"] .garmin-profile-card,
-  [data-theme-mode="light"] .hm-wrap,
-  [data-theme-mode="light"] .wt-log-card,
-  [data-theme-mode="light"] .inglib-card {
+[data-theme-mode="light"] .food-card,
+[data-theme-mode="light"] .pantry-card,
+[data-theme-mode="light"] .garmin-profile-card,
+[data-theme-mode="light"] .hm-wrap,
+[data-theme-mode="light"] .wt-log-card {
     background: color-mix(in srgb, var(--bg-card) 86%, transparent);
   }
   [data-theme-mode="light"] .trends-card,

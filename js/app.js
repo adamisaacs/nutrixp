@@ -1,12 +1,19 @@
 import {
-  store, getLogicalTodayKey, shiftDateKey, fmtDateLabel, fmtVal,
-  calcDayNutrients, updateDailyTabFlair, confirmBackdrop, closeConfirm, syncGarminData, toast, applyTheme
+  store, getLogicalTodayKey, shiftDateKey, fmtDateLabel, fmtVal, confirmBackdrop, closeConfirm, toast, applyTheme
 } from './store.js';
+import {
+  calcDayNutrients, updateDailyTabFlair
+} from './nutrition.js';
+import {
+  syncGarminData
+} from './sync.js';
 import { syncProfileInputs, renderProfileDerived } from './profile.js';
 import {
-  renderFoodsTab, ingBackdrop, closeIngModal,
-  builderBackdrop, closeBuilder, quickLogBackdrop, closeQuickLogModal
+  renderFoodsTab
 } from './foods.js';
+import {
+  ingBackdrop, closeIngModal, builderBackdrop, closeBuilder, quickLogBackdrop, closeQuickLogModal
+} from './modals.js';
 import {
   renderXpTab, culpritBackdrop, closeCulpritModal,
   targetsBackdrop, closeTargetsModal

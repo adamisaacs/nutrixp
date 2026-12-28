@@ -419,7 +419,6 @@
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 [data-theme-mode="light"] .bio-score-bar,
-[data-theme-mode="light"] .xp-bar-track,
 [data-theme-mode="light"] .wt-prog-track {
   background: var(--bg-track) !important;
 }
@@ -445,8 +444,7 @@
 [data-theme-mode="light"] .hm-cell.lvl-2 { color: #022c22; }
 [data-theme-mode="light"] .hm-cell.goal-1 { color: #713f12; }
 [data-theme-mode="light"] .hm-cell.goal-2 { color: #422006; }
-[data-theme-mode="light"] .hm-cell.sky-1 { color: #0c4a6e; }
-[data-theme-mode="light"] .hm-cell.sky-2 { color: #082f49; }
+
 [data-theme-mode="light"] .rec-pc-pros {
   background: rgba(5, 150, 105, 0.10);
   border-color: rgba(5, 150, 105, 0.28);
@@ -518,7 +516,7 @@ body::before {
 }
 
 @media (max-width: 680px) {
-  body::before {
+body::before {
     background:
       radial-gradient(ellipse 175% 64% at 50% -2%, var(--theme-glow-1, rgba(16, 185, 129, 0.24)) 0%, transparent 82%),
       radial-gradient(ellipse 145% 54% at 10% 48%, var(--theme-glow-2, rgba(56, 189, 248, 0.16)) 0%, transparent 80%),
@@ -645,7 +643,7 @@ button, input, select, textarea {
 }
 
 @media (max-width: 400px) {
-  .brand-text { display: none; }
+.brand-text { display: none; }
 }
 
 /* 7-Tab Scrollable Navigation Bar + Side Arrows */
@@ -969,7 +967,6 @@ button, input, select, textarea {
 
 .food-svg-icon { display: inline-block; vertical-align: -0.18em; object-fit: contain; flex-shrink: 0; }
 
-
 /* v0.9.8: 1-Click Color Theme Picker */
 .theme-grid {
   display: grid;
@@ -1016,7 +1013,7 @@ button, input, select, textarea {
 }
 
 @media (min-width: 640px) {
-  .tabs .tab-btn {
+.tabs .tab-btn {
     flex: 1 1 0;
     padding: 0 10px;
   }

@@ -1,9 +1,12 @@
 import {
-  store, saveState, uid, fmtVal, fmtMoney, esc,
-  getIngredient, getIngCostPerServing, adjustIngredientPantry, syncLowStockToShoppingList,
-  restockIngredient, toast
+  store, saveState, uid, fmtVal, fmtMoney, esc, toast
 } from './store.js';
-import { openIngModal, confirmDeleteIngredient } from './foods.js';
+import {
+  getIngredient, getIngCostPerServing, adjustIngredientPantry, syncLowStockToShoppingList, restockIngredient
+} from './nutrition.js';
+import {
+  openIngModal, confirmDeleteIngredient
+} from './modals.js';
 
 const PANTRY_STOCK_FILTERS = ['in-stock', 'low', 'out', 'on-list'];
 const PANTRY_LOC_FILTERS = ['pantry', 'fridge', 'freezer', 'unassigned'];

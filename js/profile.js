@@ -1,11 +1,13 @@
 import { SCORED_NUTRIENTS, PROFILE_FIELDS, MEAS_FIELDS } from './constants.js';
 import {
-  store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey,
-  fmtVal, fmtMoney, hasDayLogs, calcDayNutrients,
-  getCalorieScaleFactor, countBioGoals, countBioGoalsMet, calcStreak, calcMonthStats,
-  calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights,
-  getDayGarmin, calcGarminCalibration, syncGarminData, toast
+  store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey, fmtVal, fmtMoney, toast
 } from './store.js';
+import {
+  hasDayLogs, calcDayNutrients, getCalorieScaleFactor, countBioGoals, countBioGoalsMet, calcStreak, calcMonthStats, calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights
+} from './nutrition.js';
+import {
+  getDayGarmin, calcGarminCalibration, syncGarminData
+} from './sync.js';
 
 export function syncProfileInputs() {
   const p = store.state.profile;

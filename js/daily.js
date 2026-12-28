@@ -2,11 +2,11 @@ import {
   NUTRIENTS, NUTRIENT_MAP, NUTRIENT_INFO, SCORED_NUTRIENTS
 } from './constants.js';
 import {
-  store, saveState, defaultTargets, fmtVal, esc, normalizeQty, renderIcon,
-  hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients,
-  calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoals, countBioGoalsMet,
-  evaluateStatus, toast
+  store, saveState, defaultTargets, fmtVal, esc, normalizeQty, renderIcon, toast
 } from './store.js';
+import {
+  hasDayLogs, getDayEntries, calcDayNutrients, getEntryNutrients, calcFoodNutrients, getNutrientDenom, getEffectiveTarget, isCalorieScaledNutrient, calcRollingCalorieBudget, getCalorieScaleFactor, countBioGoals, countBioGoalsMet, evaluateStatus
+} from './nutrition.js';
 
 document.getElementById('xpSearchInput').addEventListener('input', () => {
   if (store.activeTab === 'xp') renderXpTab(calcDayNutrients(store.currentDate));
@@ -410,5 +410,14 @@ document.getElementById('saveTargetsBtn').addEventListener('click', () => {
   toast(autoScale ? `Targets saved (fuel macros ${getCalorieScaleFactor().toFixed(2)}×)` : 'Targets updated');
 });
 document.getElementById('resetTargetsBtn').addEventListener('click', () => {
-  store.state.targets = defaultTargets(); saveState(); openTargetsModal(); store.render(false); toast('Targets reset');
+  const prevTargets = JSON.parse(JSON.stringify(store.state.targets));
+  store.state.targets = defaultTargets(); saveState(); openTargetsModal(); store.render(false);
+  toast('Targets reset to defaults', {
+    onUndo: () => {
+      store.state.targets = prevTargets; saveState();
+      if (targetsBackdrop.classList.contains('open')) openTargetsModal();
+      store.render(false);
+      toast('Restored previous targets');
+    }
+  });
 });

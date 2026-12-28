@@ -2,12 +2,14 @@ import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, MEAS_FIELDS } from './consta
 import { renderAnalysisTab, renderChartLab } from './analysis.js';
 import { renderSpendingTab } from './spending.js';
 import {
-  store, saveState, toDateKey, getDayCutoffHour, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey, fmtDateLabel,
-  fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, hasDayLogs, getDayEntries,
-  calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost,
-  getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries,
-  calcAdaptiveTdee, getDayGarmin, syncSvgDimensions, getLateMealCutoffMins, fmtLateCutoffLabel
+  store, saveState, toDateKey, getDayCutoffHour, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey, fmtDateLabel, fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, syncSvgDimensions, getLateMealCutoffMins, fmtLateCutoffLabel
 } from './store.js';
+import {
+  hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost, getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries, calcAdaptiveTdee
+} from './nutrition.js';
+import {
+  getDayGarmin
+} from './sync.js';
 
 let hmMetric = 'bio';
 let hmSelectedDate = null;

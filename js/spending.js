@@ -1,8 +1,9 @@
 import {
-  store, saveState, getLogicalTodayKey, parseDateKey, fmtVal, fmtMoney, esc, renderIcon,
-  calcFoodNutrients, calcFoodCost, getIngCostPerServing,
-  calcMonthStats, syncSvgDimensions
+  store, saveState, getLogicalTodayKey, parseDateKey, fmtVal, fmtMoney, esc, renderIcon, syncSvgDimensions
 } from './store.js';
+import {
+  calcFoodNutrients, calcFoodCost, getIngCostPerServing, calcMonthStats
+} from './nutrition.js';
 
 /* ==================== TAB 4: SPENDING ==================== */
 function isAtCurrentMonth(y, m) {

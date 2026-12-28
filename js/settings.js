@@ -1,9 +1,10 @@
 import { APP_VERSION, DEFAULT_WORKER_URL, DEFAULT_CLOUD_USER, APP_THEMES } from './constants.js';
 import {
-  store, saveState, getLogicalTodayKey, getLateMealCutoffMins, fmtLateCutoffLabel,
-  defaultSettings, getGarminPin, setGarminPin, syncGarminData,
-  saveCloudBackup, restoreCloudBackup, openConfirm, toast, applyTheme
+  store, saveState, getLogicalTodayKey, getLateMealCutoffMins, fmtLateCutoffLabel, defaultSettings, getGarminPin, setGarminPin, openConfirm, toast, applyTheme
 } from './store.js';
+import {
+  syncGarminData, saveCloudBackup, restoreCloudBackup
+} from './sync.js';
 
 export function syncSettingsInputs() {
   const st = store.state.settings || defaultSettings();
@@ -135,9 +136,24 @@ document.getElementById('cloudRestoreBackupBtn').addEventListener('click', () =>
     const orig = btn.textContent;
     btn.disabled = true;
     btn.textContent = '⏳ Restoring...';
+    const prevState = hasLocal ? JSON.parse(JSON.stringify(store.state)) : null;
     try {
       const res = await restoreCloudBackup();
-      toast(`Restored "${res.user}" (${store.state.ingredients.length} ing · ${store.state.foods.length} foods)`);
+      const msg = `Restored "${res.user}" (${store.state.ingredients.length} ing · ${store.state.foods.length} foods)`;
+      if (prevState) {
+        toast(msg, {
+          duration: 7000,
+          onUndo: () => {
+            store.state = prevState;
+            applyTheme();
+            saveState();
+            store.render(true);
+            toast('Reverted cloud restore');
+          }
+        });
+      } else {
+        toast(msg);
+      }
     } catch (err) {
       toast(err.message || 'Cloud restore failed');
     } finally {

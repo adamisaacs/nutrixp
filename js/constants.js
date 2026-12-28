@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.15';
+export const APP_VERSION = '0.9.16';
 
 export const APP_THEMES = [
   // Dark (8)
@@ -12,20 +12,20 @@ export const APP_THEMES = [
   { id: 'twilight-slate',   name: 'Twilight Slate',   category: 'dark',   mode: 'dark',  themeColor: '#162135', swatches: ['#22324d', '#38bdf8', '#34d399'] },
 
   // Light (6)
-  { id: 'paper-daylight',   name: 'Paper Daylight',   category: 'light',  mode: 'light', themeColor: '#f4f7fb', swatches: ['#ffffff', '#059669', '#0284c7'] },
-  { id: 'warm-linen',       name: 'Warm Linen',       category: 'light',  mode: 'light', themeColor: '#f9f5ee', swatches: ['#fffdf9', '#d97706', '#ea580c'] },
-  { id: 'sage-studio',      name: 'Sage Studio',      category: 'light',  mode: 'light', themeColor: '#f2f7f4', swatches: ['#fbfdfc', '#15803d', '#0d9488'] },
-  { id: 'arctic-sky',       name: 'Arctic Sky',       category: 'light',  mode: 'light', themeColor: '#f0f6fc', swatches: ['#ffffff', '#2563eb', '#0891b2'] },
-  { id: 'sandstone',        name: 'Sandstone',        category: 'light',  mode: 'light', themeColor: '#f6f1e9', swatches: ['#fcfaf6', '#b45309', '#0f766e'] },
-  { id: 'blush-quartz',     name: 'Blush Quartz',     category: 'light',  mode: 'light', themeColor: '#fdf2f6', swatches: ['#fffafc', '#e11d48', '#db2777'] },
+  { id: 'paper-daylight',   name: 'Paper Daylight',   category: 'light',  mode: 'light', themeColor: '#edf2f7', swatches: ['#edf2f7', '#059669', '#0284c7'] },
+  { id: 'warm-linen',       name: 'Warm Apricot',     category: 'light',  mode: 'light', themeColor: '#fceee0', swatches: ['#fceee0', '#d97706', '#ea580c'] },
+  { id: 'sage-studio',      name: 'Sage Meadow',      category: 'light',  mode: 'light', themeColor: '#e0f0e6', swatches: ['#e0f0e6', '#15803d', '#0d9488'] },
+  { id: 'arctic-sky',       name: 'Sky Glacier',      category: 'light',  mode: 'light', themeColor: '#dfeefc', swatches: ['#dfeefc', '#2563eb', '#0891b2'] },
+  { id: 'sandstone',        name: 'Desert Sand',      category: 'light',  mode: 'light', themeColor: '#f2e5cf', swatches: ['#f2e5cf', '#b45309', '#0f766e'] },
+  { id: 'blush-quartz',     name: 'Rose Quartz',      category: 'light',  mode: 'light', themeColor: '#fae1ec', swatches: ['#fae1ec', '#db2777', '#9333ea'] },
 
   // Unique (6)
-  { id: 'winter-frost',     name: 'Winter Frost',     category: 'unique', mode: 'light', themeColor: '#e8f1f8', swatches: ['#f5faff', '#0284c7', '#6366f1'] },
-  { id: 'granite-peak',     name: 'Granite Peak',     category: 'unique', mode: 'dark',  themeColor: '#1c1f24', swatches: ['#2a2f37', '#34d399', '#94a3b8'] },
-  { id: 'matcha-moss',      name: 'Matcha Moss',      category: 'unique', mode: 'dark',  themeColor: '#141c14', swatches: ['#212e21', '#84cc16', '#facc15'] },
-  { id: 'desert-dusk',      name: 'Desert Dusk',      category: 'unique', mode: 'dark',  themeColor: '#211517', swatches: ['#342124', '#f97316', '#f59e0b'] },
-  { id: 'synthwave-neon',   name: 'Synthwave Neon',   category: 'unique', mode: 'dark',  themeColor: '#120a26', swatches: ['#211245', '#ec4899', '#06b6d4'] },
-  { id: 'obsidian-gold',    name: 'Obsidian Gold',    category: 'unique', mode: 'dark',  themeColor: '#0b0b0d', swatches: ['#17171c', '#eab308', '#e2e8f0'] }
+  { id: 'winter-frost',     name: 'Winter Frost',     category: 'unique', mode: 'light', themeColor: '#d6e8f8', swatches: ['#d6e8f8', '#0284c7', '#4f46e5'] },
+  { id: 'granite-peak',     name: 'Granite Peak',     category: 'unique', mode: 'dark',  themeColor: '#1a222d', swatches: ['#263242', '#2dd4bf', '#38bdf8'] },
+  { id: 'matcha-moss',      name: 'Matcha Moss',      category: 'unique', mode: 'dark',  themeColor: '#112415', swatches: ['#1a3620', '#84cc16', '#facc15'] },
+  { id: 'desert-dusk',      name: 'Desert Canyon',    category: 'unique', mode: 'dark',  themeColor: '#291414', swatches: ['#3c1d1c', '#f97316', '#fbbf24'] },
+  { id: 'synthwave-neon',   name: 'Synthwave Neon',   category: 'unique', mode: 'dark',  themeColor: '#160b33', swatches: ['#241252', '#f43f8e', '#00e5ff'] },
+  { id: 'obsidian-gold',    name: 'Obsidian Gold',    category: 'unique', mode: 'dark',  themeColor: '#09090b', swatches: ['#161512', '#facc15', '#fde68a'] }
 ];
 export const STORAGE_KEY = 'nutrixp_v3_state';
 export const DEFAULT_WORKER_URL = 'https://nutrixp-garmin-sync.adamisaacs.workers.dev';

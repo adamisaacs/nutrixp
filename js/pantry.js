@@ -472,12 +472,11 @@ function renderPantryStock() {
         </div>
 
         <div class="pantry-ing-meta num">
-          <span class="inglib-chip kcal">${fmtVal(ing.nutrients?.calories || 0, 0)} kcal/serv</span>
-          ${proVal > 0 ? `<span class="inglib-chip pro">${fmtVal(proVal, 1)}g pro</span>` : ''}
-          ${cps > 0 ? `<span class="inglib-chip cost">${fmtMoney(cps)}/serv</span>` : ''}
-          <span class="inglib-chip used">${usedCount} ${usedCount === 1 ? 'food' : 'foods'}</span>
-          <span class="pantry-units-pill" title="Allowed units: ${esc(units.join(', '))}">Units: ${esc(units.join(', '))}</span>
+          ${Number(ing.containerCost) > 0 ? `<span class="pantry-meta-pill cost">${fmtMoney(ing.containerCost)}/cont</span>` : ''}
+          ${cps > 0 ? `<span class="pantry-meta-pill serv">${fmtMoney(cps)}/serv</span>` : ''}
+          <span class="pantry-meta-pill used">${usedCount} ${usedCount === 1 ? 'food' : 'foods'}</span>
         </div>
+        <div class="pantry-units-line" title="Allowed units: ${esc(units.join(', '))}">Units: ${esc(units.join(', '))}</div>
 
         <div class="pantry-counts-row">
           <div class="pantry-count-box">

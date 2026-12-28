@@ -7,12 +7,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.15" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.15" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.15" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.16" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.16" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.16" />
 <link rel="manifest" href="./manifest.json" />
-<meta name="color-scheme" content="dark only" />
+<meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#090c12" />
+<script>
+(function(){
+  try {
+    var raw = localStorage.getItem('nutrixp_v3_state');
+    var st = raw ? JSON.parse(raw) : null;
+    var tid = (st && st.settings && st.settings.theme) || 'midnight-emerald';
+    var lightIds = ['paper-daylight','warm-linen','sage-studio','arctic-sky','sandstone','blush-quartz','winter-frost'];
+    var mode = lightIds.indexOf(tid) >= 0 ? 'light' : 'dark';
+    var de = document.documentElement;
+    de.dataset.theme = tid;
+    de.dataset.themeMode = mode;
+    de.style.colorScheme = mode === 'light' ? 'only light' : 'only dark';
+    var m = document.querySelector('meta[name="color-scheme"]');
+    if (m) m.setAttribute('content', mode === 'light' ? 'only light' : 'only dark');
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <div class="app">
@@ -830,7 +847,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.15</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.16</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

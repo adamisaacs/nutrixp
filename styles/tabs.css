@@ -3698,3 +3698,48 @@
     justify-content: center;
   }
 }
+
+/* ==================== v0.9.16: CRISP PANTRY META PILLS & UNITS LINE ==================== */
+.pantry-ing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 3px;
+}
+.pantry-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pantry-meta-pill.cost {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.30);
+  background: rgba(245, 158, 11, 0.12);
+}
+.pantry-meta-pill.serv {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.30);
+  background: rgba(16, 185, 129, 0.12);
+}
+.pantry-meta-pill.used {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.30);
+  background: rgba(56, 189, 248, 0.12);
+}
+.pantry-units-line {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin: 0 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

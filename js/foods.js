@@ -299,11 +299,14 @@ function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') 
     const t = getEffectiveTarget(nu.key);
     const cur = Number(totals[nu.key]) || 0;
     const st = evaluateStatus(cur, t, !!nu.isLimit, hasLogs);
-    if (nu.isLimit) {
-      if (t.max > 0 && cur > t.max) overLimits.push(shortNutrLabel(nu));
+    const isOverMax = t.max > 0 && cur > t.max;
+    if (isOverMax) {
+      overLimits.push(shortNutrLabel(nu));
       continue;
     }
-    if (!st.goalMet && t.target > 0) {
+    if (nu.isLimit) continue;
+    // Only treat as needed when genuinely below target (never when in warn/over-max range)
+    if (!st.goalMet && t.target > 0 && cur < t.target) {
       unmet.push({
         nu,
         cur,

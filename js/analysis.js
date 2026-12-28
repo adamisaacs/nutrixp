@@ -390,8 +390,6 @@ export function renderAnalysisTab() {
     renderNeatActivityChart(gs);
   }
 
-  // ---- 8. CUSTOM CHART LAB & CORRELATION EXPLORER ----
-  renderChartLab();
 }
 
 function renderNeatActivityChart(gs) {
@@ -624,7 +622,7 @@ function initChartLabControls() {
   });
 }
 
-function renderChartLab() {
+export function renderChartLab() {
   initChartLabControls();
   const svg = document.getElementById('chartLabSvg');
   const tip = document.getElementById('chartLabTooltip');

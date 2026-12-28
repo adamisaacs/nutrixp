@@ -3,6 +3,7 @@ import {
   getIngredient, getIngCostPerServing, adjustIngredientPantry, syncLowStockToShoppingList,
   restockIngredient, toast
 } from './store.js';
+import { openIngModal, confirmDeleteIngredient } from './foods.js';
 
 const PANTRY_STOCK_FILTERS = ['in-stock', 'low', 'out', 'on-list'];
 const PANTRY_LOC_FILTERS = ['pantry', 'fridge', 'freezer', 'unassigned'];
@@ -80,13 +81,24 @@ if (pantrySearchInput) {
   });
 }
 
+const pantryAddIngBtn = document.getElementById('pantryAddIngBtn');
+if (pantryAddIngBtn) {
+  pantryAddIngBtn.addEventListener('click', () => openIngModal(null, 'pantry'));
+}
+
 const PANTRY_SORT_LABELS = {
-  'low-first': 'Low First',
   'alpha-asc': 'A–Z',
+  'low-first': 'Low First',
+  'used-desc': 'Used ↓',
+  'used-asc':  'Used ↑',
   'srv-asc':   'Servings ↑',
   'srv-desc':  'Servings ↓',
+  'cal-desc':  'Calories ↓',
+  'cal-asc':   'Calories ↑',
+  'pro-desc':  'Protein ↓',
   'cost-asc':  'Cost ↑',
-  'cost-desc': 'Cost ↓'
+  'cost-desc': 'Cost ↓',
+  'recent':    'Recent'
 };
 
 function closePantrySortMenu() {
@@ -273,53 +285,99 @@ function renderPantryStock() {
 
   const q = (document.getElementById('pantrySearchInput')?.value || '').trim().toLowerCase();
   const ings = store.state.ingredients || [];
-  const lowCount = ings.filter(ing => (Number(ing.pantryServings) || 0) <= (Number(ing.pantryLowThreshold ?? 2))).length;
   const activeFilters = getActivePantryFilters();
+
+  const searchBase = q ? ings.filter(ing => ing.name.toLowerCase().includes(q)) : ings;
+  const PANTRY_FILTER_MENU_LABELS = {
+    all: 'All Items',
+    'in-stock': 'In Stock',
+    low: 'Low Stock',
+    out: 'Out of Stock',
+    'on-list': 'On Shopping List',
+    pantry: 'Pantry',
+    fridge: 'Refrigerator',
+    freezer: 'Freezer',
+    unassigned: 'Unassigned Location'
+  };
+  const countPantryFilter = (k) => {
+    if (k === 'all') return searchBase.length;
+    let testFilters;
+    if (PANTRY_STOCK_FILTERS.includes(k)) {
+      testFilters = [...activeFilters.filter(f => !PANTRY_STOCK_FILTERS.includes(f)), k];
+    } else {
+      testFilters = [...activeFilters.filter(f => !PANTRY_LOC_FILTERS.includes(f)), k];
+    }
+    return searchBase.filter(ing => matchesPantryFilters(ing, testFilters)).length;
+  };
 
   const pFiltLbl = document.getElementById('pantryFilterLabel');
   if (pFiltLbl) pFiltLbl.textContent = formatPantryFilterLabel(activeFilters);
   const pFiltBtn = document.getElementById('pantryFilterBtn');
   if (pFiltBtn) pFiltBtn.classList.toggle('is-filtered', activeFilters.length > 0);
-  const lowMenuLbl = document.getElementById('pantryLowMenuLbl');
-  if (lowMenuLbl) lowMenuLbl.textContent = `Low Stock (${lowCount})`;
   document.querySelectorAll('#pantryFilterMenu [data-pantry-filter]').forEach(opt => {
     const k = opt.dataset.pantryFilter;
     const on = k === 'all' ? activeFilters.length === 0 : activeFilters.includes(k);
     opt.classList.toggle('active', on);
     if (opt.getAttribute('role') === 'menuitemcheckbox') opt.setAttribute('aria-checked', String(on));
+    const lblSpan = opt.querySelector('span:first-child');
+    if (lblSpan && PANTRY_FILTER_MENU_LABELS[k]) {
+      lblSpan.textContent = `${PANTRY_FILTER_MENU_LABELS[k]} (${countPantryFilter(k)})`;
+    }
   });
 
   if (ings.length === 0) {
-    listEl.innerHTML = `<div class="pantry-empty">No ingredients in your library yet. Add ingredients in <strong>Foods → Ingredients Library</strong> and they'll show up here automatically.</div>`;
+    listEl.innerHTML = `<div class="pantry-empty">No ingredients saved yet. Click <strong>+ Add Ingredient</strong> to start your pantry.</div>`;
     return;
   }
 
-  let items = ings.filter(ing => {
-    if (q && !ing.name.toLowerCase().includes(q)) return false;
-    return matchesPantryFilters(ing, activeFilters);
-  });
+  // Count how many saved foods use each ingredient
+  const usage = {};
+  for (const f of (store.state.foods || [])) {
+    const seen = new Set();
+    for (const it of (f.items || [])) {
+      if (!seen.has(it.ingId)) {
+        seen.add(it.ingId);
+        usage[it.ingId] = (usage[it.ingId] || 0) + 1;
+      }
+    }
+  }
 
-  const pSort = store.state?.ui?.pantrySort || 'low-first';
+  let withIdx = ings
+    .map((ing, idx) => ({ ing, idx }))
+    .filter(({ ing }) => {
+      if (q && !ing.name.toLowerCase().includes(q)) return false;
+      return matchesPantryFilters(ing, activeFilters);
+    });
+
+  const pSort = store.state?.ui?.pantrySort || 'alpha-asc';
   const pSortLbl = document.getElementById('pantrySortLabel');
-  if (pSortLbl) pSortLbl.textContent = PANTRY_SORT_LABELS[pSort] || 'Low First';
+  if (pSortLbl) pSortLbl.textContent = PANTRY_SORT_LABELS[pSort] || 'A–Z';
   document.querySelectorAll('#pantrySortMenu [data-pantry-sort]').forEach(opt => {
     opt.classList.toggle('active', opt.dataset.pantrySort === pSort);
   });
 
-  items.sort((a, b) => {
+  withIdx.sort((aObj, bObj) => {
+    const a = aObj.ing, b = bObj.ing;
     const aSrv = Number(a.pantryServings) || 0;
     const bSrv = Number(b.pantryServings) || 0;
     if (pSort === 'alpha-asc') return a.name.localeCompare(b.name);
+    if (pSort === 'used-desc') return ((usage[b.id] || 0) - (usage[a.id] || 0)) || a.name.localeCompare(b.name);
+    if (pSort === 'used-asc')  return ((usage[a.id] || 0) - (usage[b.id] || 0)) || a.name.localeCompare(b.name);
     if (pSort === 'srv-asc')   return (aSrv - bSrv) || a.name.localeCompare(b.name);
     if (pSort === 'srv-desc')  return (bSrv - aSrv) || a.name.localeCompare(b.name);
+    if (pSort === 'cal-desc')  return ((Number(b.nutrients?.calories) || 0) - (Number(a.nutrients?.calories) || 0)) || a.name.localeCompare(b.name);
+    if (pSort === 'cal-asc')   return ((Number(a.nutrients?.calories) || 0) - (Number(b.nutrients?.calories) || 0)) || a.name.localeCompare(b.name);
+    if (pSort === 'pro-desc')  return ((Number(b.nutrients?.protein) || 0) - (Number(a.nutrients?.protein) || 0)) || a.name.localeCompare(b.name);
     if (pSort === 'cost-asc')  return (getIngCostPerServing(a) - getIngCostPerServing(b)) || a.name.localeCompare(b.name);
     if (pSort === 'cost-desc') return (getIngCostPerServing(b) - getIngCostPerServing(a)) || a.name.localeCompare(b.name);
+    if (pSort === 'recent')    return bObj.idx - aObj.idx;
     const aLow = aSrv <= (Number.isFinite(Number(a.pantryLowThreshold)) ? Number(a.pantryLowThreshold) : 2) ? 0 : 1;
     const bLow = bSrv <= (Number.isFinite(Number(b.pantryLowThreshold)) ? Number(b.pantryLowThreshold) : 2) ? 0 : 1;
     if (aLow !== bLow) return aLow - bLow;
     return a.name.localeCompare(b.name);
   });
 
+  const items = withIdx.map(x => x.ing);
   if (items.length === 0) {
     const emptyMsg = q
       ? `No ingredients match "${esc(q)}" with your active filters.`
@@ -341,12 +399,16 @@ function renderPantryStock() {
     const isOpen = expandedPantryIds.has(ing.id);
     const sign = pantryFracSign.get(ing.id) || 1;
     const signChar = sign > 0 ? '+' : '−';
+    const cps = getIngCostPerServing(ing);
+    const usedCount = usage[ing.id] || 0;
+    const units = Array.isArray(ing.allowedUnits) && ing.allowedUnits.length ? ing.allowedUnits : [ing.baseUnit || 'srv'];
+    const proVal = Number(ing.nutrients?.protein) || 0;
 
     const statusCls = isOut ? 'pantry-out' : (isLow ? 'pantry-low' : 'pantry-ok');
     const statusLabel = isOut ? 'Out' : (isLow ? 'Low' : 'In Stock');
     const statusPillCls = isOut ? 'pantry-status-out' : (isLow ? 'pantry-status-low' : 'pantry-status-ok');
     const locBadge = STORAGE_BADGE_LABELS[ing.storageLocation] ? ` · <span class="pantry-loc-tag loc-${ing.storageLocation}">${STORAGE_BADGE_LABELS[ing.storageLocation]}</span>` : '';
-    const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv${spc > 0 ? ` · ${fmtVal(spc, 1)} srv/cont` : ''}${locBadge}`;
+    const unitMeta = `Base: ${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}${spc > 0 ? ` · ${fmtVal(spc, 1)} srv/cont` : ''}${locBadge}`;
 
     const contDisplay = conts !== null ? fmtVal(conts, 2) : '—';
     const srvDisplay = fmtVal(srv, 2);
@@ -393,7 +455,28 @@ function renderPantryStock() {
             <div class="pantry-card-name">${esc(ing.name)}</div>
             <div class="pantry-card-sub num">${unitMeta}</div>
           </div>
-          <span class="pantry-status-pill ${statusPillCls}">${statusLabel}</span>
+          <div class="pantry-qol-head-right">
+            <span class="pantry-status-pill ${statusPillCls}">${statusLabel}</span>
+            <div class="pantry-ing-btns">
+              <button type="button" class="icon-btn pantry-ing-ibtn" data-pantry-dup="${ing.id}" title="Duplicate ingredient" aria-label="Duplicate ${esc(ing.name)}">
+                <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button type="button" class="icon-btn pantry-ing-ibtn" data-pantry-edit="${ing.id}" title="Edit ingredient" aria-label="Edit ${esc(ing.name)}">
+                <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button type="button" class="icon-btn pantry-ing-ibtn del" data-pantry-del="${ing.id}" title="Delete ingredient" aria-label="Delete ${esc(ing.name)}">
+                <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pantry-ing-meta num">
+          <span class="inglib-chip kcal">${fmtVal(ing.nutrients?.calories || 0, 0)} kcal/serv</span>
+          ${proVal > 0 ? `<span class="inglib-chip pro">${fmtVal(proVal, 1)}g pro</span>` : ''}
+          ${cps > 0 ? `<span class="inglib-chip cost">${fmtMoney(cps)}/serv</span>` : ''}
+          <span class="inglib-chip used">${usedCount} ${usedCount === 1 ? 'food' : 'foods'}</span>
+          <span class="pantry-units-pill" title="Allowed units: ${esc(units.join(', '))}">Units: ${esc(units.join(', '))}</span>
         </div>
 
         <div class="pantry-counts-row">
@@ -507,6 +590,16 @@ function renderPantryStock() {
       toast(`Added ${ing.name} to Shopping List`);
     });
   });
+
+  listEl.querySelectorAll('[data-pantry-dup]').forEach(btn =>
+    btn.addEventListener('click', () => openIngModal(null, 'pantry', btn.dataset.pantryDup))
+  );
+  listEl.querySelectorAll('[data-pantry-edit]').forEach(btn =>
+    btn.addEventListener('click', () => openIngModal(btn.dataset.pantryEdit, 'pantry'))
+  );
+  listEl.querySelectorAll('[data-pantry-del]').forEach(btn =>
+    btn.addEventListener('click', () => confirmDeleteIngredient(btn.dataset.pantryDel))
+  );
 }
 
 function renderShoppingList() {

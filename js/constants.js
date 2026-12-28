@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.13';
+export const APP_VERSION = '0.9.14';
 
 export const APP_THEMES = [
   { id: 'midnight-emerald', name: 'Midnight Emerald', themeColor: '#0c1322', swatches: ['#141e33', '#10b981', '#38bdf8'] },
@@ -126,46 +126,6 @@ export const SCORED_NUTRIENTS = NUTRIENTS.filter(n => n.scored);
 export const CALORIE_SCALED_NUTRIENTS = new Set([
   'totalFat', 'satFat', 'totalCarbs', 'fiber', 'totalSugars', 'addedSugars'
 ]);
-
-export const DAY_TIERS = [1, 3, 7, 14, 30, 60, 100, 180, 365];
-export const ACHIEVEMENTS = [
-  { id:'cal-streak',  icon:'🔥', name:'Calorie Streak',    tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit calorie goal ${g} ${g===1?'day':'days'} in a row`,         progress: ctx => ctx.bestStreak },
-  { id:'days-logged', icon:'📅', name:'Showing Up',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Log food on ${g} total ${g===1?'day':'days'}`,                   progress: ctx => ctx.daysLogged },
-  { id:'bio-perfect', icon:'💯', name:'Bio-Perfectionist', tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `Hit all ${SCORED_NUTRIENTS.length}/${SCORED_NUTRIENTS.length} FDA goals on ${g} ${g===1?'day':'days'}`, progress: ctx => ctx.daysPerfectBio },
-  { id:'macro-sniper',icon:'🎯', name:'Macro Sniper',      tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `Hit Cal, Pro, Carbs & Fat on ${g} ${g===1?'day':'days'}`,        progress: ctx => ctx.daysMacroAll },
-  { id:'prot-days',   icon:'💪', name:'Protein Machine',   tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Protein goal on ${g} ${g===1?'day':'days'}`,                 progress: ctx => ctx.daysHit('protein') },
-  { id:'fiber-days',  icon:'🌿', name:'Fiber Flow',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Dietary Fiber goal on ${g} ${g===1?'day':'days'}`,           progress: ctx => ctx.daysHit('fiber') },
-  { id:'pot-days',    icon:'⚡', name:'Electrolyte King',  tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Potassium goal on ${g} ${g===1?'day':'days'}`,               progress: ctx => ctx.daysHit('potassium') },
-  { id:'vitd-days',   icon:'☀️', name:'Sun Chaser',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Vitamin D goal on ${g} ${g===1?'day':'days'}`,               progress: ctx => ctx.daysHit('vitD') },
-  { id:'calc-days',   icon:'🦴', name:'Bone Builder',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Calcium goal on ${g} ${g===1?'day':'days'}`,                 progress: ctx => ctx.daysHit('calcium') },
-  { id:'iron-days',   icon:'🩸', name:'Iron Will',         tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Iron goal on ${g} ${g===1?'day':'days'}`,                    progress: ctx => ctx.daysHit('iron') },
-  { id:'salt-ninja',  icon:'🧂', name:'Salt Ninja',        tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Hit Sodium target zone on ${g} logged ${g===1?'day':'days'}`,    progress: ctx => ctx.daysHit('sodium') },
-  { id:'sugar-dodge', icon:'🛡️', name:'Sugar Dodger',      tiers:DAY_TIERS, step:100, unit:'d',  desc: g => `Stay under Added Sugars on ${g} logged ${g===1?'day':'days'}`,   progress: ctx => ctx.daysHit('addedSugars') },
-  { id:'frugal-fuel', icon:'💸', name:'Frugal Fuel',       tiers:DAY_TIERS, step:50,  unit:'d',  desc: g => `1,500+ kcal under $15 on ${g} ${g===1?'day':'days'}`,            progress: ctx => ctx.daysFrugal },
-  { id:'weigh-ins',   icon:'⚖️', name:'Scale Tracker',     tiers:DAY_TIERS, step:50,  unit:'',   desc: g => `Log ${g} ${g===1?'weigh-in':'weigh-ins'} on Profile`,             progress: ctx => ctx.weighInCount },
-  { id:'log-legend',  icon:'✅', name:'Log Legend',        tiers:[1, 10, 25, 50, 100, 250, 500, 1000], step:500, unit:'', desc: g => `Log ${g.toLocaleString()} total food entries`, progress: ctx => ctx.totalLogEntries },
-  { id:'pantry-arch', icon:'🛒', name:'Pantry Architect',  tiers:[1, 5, 10, 20, 35, 50, 75, 100], step:25, unit:'', desc: g => `Add ${g} ingredients to your library`,            progress: ctx => ctx.ingCount },
-  { id:'menu-master', icon:'🍽️', name:'Menu Master',       tiers:[1, 3, 5, 10, 20, 30, 50], step:25, unit:'', desc: g => `Build ${g} saved go-to foods`,                        progress: ctx => ctx.foodCount },
-  { id:'wildcard',    icon:'🥡', name:'Wildcard Eater',    tiers:[1, 3, 5, 10, 20, 50, 100], step:50, unit:'', desc: g => `Track ${g} one-off Quick Log ${g===1?'meal':'meals'}`, progress: ctx => ctx.quickLogCount }
-];
-
-export function resolveEvergreenTier(val, tiers, step = 50) {
-  let tier = 0;
-  let prevGoal = 0;
-  for (let i = 0; i < tiers.length; i++) {
-    if (val >= tiers[i]) {
-      tier = i + 1;
-      prevGoal = tiers[i];
-    } else {
-      return { tier, prevGoal, nextGoal: tiers[i] };
-    }
-  }
-  const last = tiers[tiers.length - 1];
-  const extra = Math.floor((val - last) / step);
-  tier = tiers.length + extra;
-  prevGoal = last + extra * step;
-  return { tier, prevGoal, nextGoal: prevGoal + step };
-}
 
 export const ICONS = [
   // Drinks & Smoothies

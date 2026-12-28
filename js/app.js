@@ -12,8 +12,6 @@ import {
   targetsBackdrop, closeTargetsModal
 } from './daily.js';
 import { renderTrendsTab } from './trends.js';
-import { renderSpendingTab } from './spending.js';
-import { renderAchievementsTab } from './achievements.js';
 import { syncSettingsInputs, renderSettingsStatus } from './settings.js';
 import { renderPantryTab, updatePantryTabBadge } from './pantry.js';
 
@@ -32,8 +30,6 @@ function render(syncInputs = false) {
   if (store.activeTab === 'profile') {
     if (syncInputs) syncProfileInputs();
     renderProfileDerived(totals);
-  } else if (store.activeTab === 'achievements') {
-    renderAchievementsTab();
   } else if (store.activeTab === 'settings') {
     if (syncInputs) syncSettingsInputs();
     renderSettingsStatus();
@@ -45,15 +41,13 @@ function render(syncInputs = false) {
     renderXpTab(totals);
   } else if (store.activeTab === 'trends') {
     renderTrendsTab();
-  } else if (store.activeTab === 'spending') {
-    renderSpendingTab();
   }
 }
 
 store.render = render;
 
-// 7-Tab switching + < > side arrows + horizontal swipe
-const TAB_ORDER = ['profile', 'xp', 'foods', 'pantry', 'trends', 'spending', 'achievements', 'settings'];
+// 6-Tab switching + < > side arrows + horizontal swipe
+const TAB_ORDER = ['profile', 'xp', 'foods', 'pantry', 'trends', 'settings'];
 
 function updateTabArrows() {
   const idx = TAB_ORDER.indexOf(store.activeTab);
@@ -143,7 +137,7 @@ if (appRoot) {
     const tgt = ev.target;
     if (
       document.querySelector('.modal-backdrop.open') ||
-      tgt.closest('.tabs, .subtab-scroll, .ach-filter-bar, .chart-shell, .hm-grid-wrap, input, textarea, select, button')
+      tgt.closest('.tabs, .subtab-scroll, .chart-shell, .hm-grid-wrap, input, textarea, select, button')
     ) {
       swipeEligible = false;
       return;
@@ -235,12 +229,11 @@ function handleChartResize() {
   if (resizeRaf) cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => {
     if (store.activeTab === 'trends') renderTrendsTab();
-    else if (store.activeTab === 'spending') renderSpendingTab();
   });
 }
 if (typeof ResizeObserver !== 'undefined') {
   const chartRO = new ResizeObserver(handleChartResize);
-  ['chartShell', 'weightChartShell', 'timingWindowShell', 'timingCurveShell', 'spendChartShell'].forEach(id => {
+  ['chartShell', 'weightChartShell', 'timingWindowShell', 'timingCurveShell', 'spendChartShell', 'chartLabShell'].forEach(id => {
     const el = document.getElementById(id);
     if (el) chartRO.observe(el);
   });

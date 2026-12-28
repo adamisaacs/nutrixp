@@ -1,5 +1,6 @@
 import { NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS, MEAS_FIELDS } from './constants.js';
-import { renderAnalysisTab } from './analysis.js';
+import { renderAnalysisTab, renderChartLab } from './analysis.js';
+import { renderSpendingTab } from './spending.js';
 import {
   store, saveState, toDateKey, getDayCutoffHour, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey, fmtDateLabel,
   fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, hasDayLogs, getDayEntries,
@@ -27,11 +28,36 @@ document.querySelectorAll('[data-timing-metric]').forEach(btn => {
 });
 
 
+const TRENDS_SUBTAB_ORDER = ['food', 'weight', 'spending', 'heatmap', 'timing', 'analysis', 'charts', 'recaps'];
+
+function updateTrendsSubArrows() {
+  const idx = TRENDS_SUBTAB_ORDER.indexOf(store.trendsSubTab);
+  const prev = document.getElementById('trendsSubPrevBtn');
+  const next = document.getElementById('trendsSubNextBtn');
+  if (prev) prev.disabled = idx <= 0;
+  if (next) next.disabled = idx < 0 || idx >= TRENDS_SUBTAB_ORDER.length - 1;
+}
+
+function switchTrendsSubTab(subName) {
+  if (!TRENDS_SUBTAB_ORDER.includes(subName)) return;
+  store.trendsSubTab = subName;
+  renderTrendsTab();
+  const activeBtn = document.querySelector(`[data-trends-subtab="${subName}"]`);
+  if (activeBtn && activeBtn.scrollIntoView) {
+    activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+}
+
 document.querySelectorAll('[data-trends-subtab]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    store.trendsSubTab = btn.dataset.trendsSubtab;
-    renderTrendsTab();
-  });
+  btn.addEventListener('click', () => switchTrendsSubTab(btn.dataset.trendsSubtab));
+});
+document.getElementById('trendsSubPrevBtn')?.addEventListener('click', () => {
+  const idx = TRENDS_SUBTAB_ORDER.indexOf(store.trendsSubTab);
+  if (idx > 0) switchTrendsSubTab(TRENDS_SUBTAB_ORDER[idx - 1]);
+});
+document.getElementById('trendsSubNextBtn')?.addEventListener('click', () => {
+  const idx = TRENDS_SUBTAB_ORDER.indexOf(store.trendsSubTab);
+  if (idx >= 0 && idx < TRENDS_SUBTAB_ORDER.length - 1) switchTrendsSubTab(TRENDS_SUBTAB_ORDER[idx + 1]);
 });
 
 document.querySelectorAll('[data-trend-range]').forEach(btn => {
@@ -970,15 +996,22 @@ export function renderTrendsTab() {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-selected', String(on));
   });
+  updateTrendsSubArrows();
   document.getElementById('trendsSubFood').classList.toggle('hidden', store.trendsSubTab !== 'food');
   document.getElementById('trendsSubWeight').classList.toggle('hidden', store.trendsSubTab !== 'weight');
+  document.getElementById('trendsSubSpending').classList.toggle('hidden', store.trendsSubTab !== 'spending');
   document.getElementById('trendsSubHeatmap').classList.toggle('hidden', store.trendsSubTab !== 'heatmap');
   document.getElementById('trendsSubTiming').classList.toggle('hidden', store.trendsSubTab !== 'timing');
   document.getElementById('trendsSubAnalysis').classList.toggle('hidden', store.trendsSubTab !== 'analysis');
+  document.getElementById('trendsSubCharts').classList.toggle('hidden', store.trendsSubTab !== 'charts');
   document.getElementById('trendsSubRecaps').classList.toggle('hidden', store.trendsSubTab !== 'recaps');
 
   if (store.trendsSubTab === 'weight') {
     renderWeightTrendChart();
+    return;
+  }
+  if (store.trendsSubTab === 'spending') {
+    renderSpendingTab();
     return;
   }
   if (store.trendsSubTab === 'heatmap') {
@@ -991,6 +1024,10 @@ export function renderTrendsTab() {
   }
   if (store.trendsSubTab === 'analysis') {
     renderAnalysisTab();
+    return;
+  }
+  if (store.trendsSubTab === 'charts') {
+    renderChartLab();
     return;
   }
   if (store.trendsSubTab === 'recaps') {
@@ -1047,7 +1084,7 @@ export function renderTrendsTab() {
   const noteEl = document.getElementById('trendsEmptyNote');
   noteEl.classList.toggle('hidden', loggedDays > 1);
   noteEl.textContent = loggedDays === 0
-    ? `No logged days in this ${range}-day window. Add ingredients, build a food, and tap it on the Foods tab.`
+    ? `No logged days in this ${range}-day window. Add ingredients, build a food, and tap it on the Food Log tab.`
     : `Only 1 day logged in this ${range}-day window — log more days to see your trend.`;
 
   const svg = document.getElementById('trendSvg');

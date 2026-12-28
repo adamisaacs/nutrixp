@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.13" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.13" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.13" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.14" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.14" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.14" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -57,7 +57,7 @@
     </div>
   </header>
 
-  <!-- 7-Tab Scrollable Navigation -->
+  <!-- 6-Tab Scrollable Navigation -->
   <nav class="tabs-wrap" aria-label="Main navigation">
     <div class="tabs-bar-shell">
       <button type="button" class="tabs-nav-arrow" id="tabNavPrevBtn" aria-label="Previous tab" title="Previous tab">‹</button>
@@ -68,12 +68,12 @@
         </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="xp" id="dailyTabBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l-1-8z"/></svg>
-          Daily XP
+          Daily
           <span class="tab-flair-badge" id="dailyFlairBadge" aria-hidden="true"></span>
         </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="foods">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-          Foods
+          Food Log
         </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="pantry">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
@@ -83,14 +83,6 @@
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="trends">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
           Trends
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="spending">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          Spending
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="achievements">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-          Achievements
         </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="settings">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -240,24 +232,15 @@
         <div>
           <div class="stat-label">Auto Daily Target</div>
           <div class="stat-val num" id="pfRecVal" style="color:var(--emerald);">— kcal</div>
-          <div class="num" id="pfRecBreakdown" style="font-size:11px;color:var(--text-dim);margin-top:2px;">Drives Daily XP &amp; fuel macros</div>
+          <div class="num" id="pfRecBreakdown" style="font-size:11px;color:var(--text-dim);margin-top:2px;">Drives Daily goals &amp; fuel macros</div>
         </div>
       </div>
     </div>
 
   </section>
 
-  <!-- TAB 1: FOODS + INGREDIENTS LIBRARY -->
+  <!-- TAB 1: FOOD LOG -->
   <section class="tab-panel" id="tab-foods" role="tabpanel">
-    <div class="subtab-bar" role="tablist" aria-label="Foods view">
-      <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-food-subtab="foods">
-        Saved Foods <span class="count-pill num" id="savedFoodsCountPill">0</span>
-      </button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-food-subtab="ingredients">
-        Ingredients Library <span class="count-pill num" id="ingLibCountPill">0</span>
-      </button>
-    </div>
-
     <div id="foodsSubView">
       <div class="log-section" id="todayLogSection">
         <div class="section-head">
@@ -294,12 +277,12 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
               </button>
               <div class="sort-menu filter-multi-menu hidden" id="foodMealFilterMenu" role="menu">
-                <button type="button" class="sort-opt filter-reset-opt" data-meal-filter="all" role="menuitem"><span>All Foods (Clear)</span></button>
+                <button type="button" class="sort-opt filter-reset-opt" data-meal-filter="all" role="menuitem"><span>All Foods</span></button>
                 <div class="filter-menu-sep"></div>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="breakfast" role="menuitemcheckbox" aria-checked="false"><span>Breakfast (B)</span><span class="fchk-box"></span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="lunch" role="menuitemcheckbox" aria-checked="false"><span>Lunch (L)</span><span class="fchk-box"></span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="dinner" role="menuitemcheckbox" aria-checked="false"><span>Dinner (D)</span><span class="fchk-box"></span></button>
-                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span>Snack (S)</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="breakfast" role="menuitemcheckbox" aria-checked="false"><span>Breakfast</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="lunch" role="menuitemcheckbox" aria-checked="false"><span>Lunch</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="dinner" role="menuitemcheckbox" aria-checked="false"><span>Dinner</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span>Snack</span><span class="fchk-box"></span></button>
                 <div class="filter-menu-sep"></div>
                 <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="in-pantry" role="menuitemcheckbox" aria-checked="false"><span>In Pantry</span><span class="fchk-box"></span></button>
                 <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="not-eaten" role="menuitemcheckbox" aria-checked="false"><span>Haven't Eaten Today</span><span class="fchk-box"></span></button>
@@ -329,30 +312,6 @@
       </div>
     </div>
 
-    <div id="ingredientsSubView" class="hidden">
-      <div class="inglib-toolbar">
-        <input class="xp-search" id="ingLibSearchInput" placeholder="Search saved ingredients..." aria-label="Search ingredients library" />
-        <div class="sort-wrap" id="ingSortWrap">
-          <button type="button" class="sort-btn" id="ingSortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort ingredients" style="height:34px;">
-            <span id="ingSortLabel">A–Z</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
-          </button>
-          <div class="sort-menu hidden" id="ingSortMenu" role="menu">
-            <button type="button" class="sort-opt active" data-ing-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="used-desc" role="menuitem"><span>Used in Foods (Most → Least)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="used-asc" role="menuitem"><span>Used in Foods (Least → Most)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="cost-asc" role="menuitem"><span>Cost/Serv (Low → High)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="cost-desc" role="menuitem"><span>Cost/Serv (High → Low)</span></button>
-            <button type="button" class="sort-opt" data-ing-sort="recent" role="menuitem"><span>Recently Added</span></button>
-          </div>
-        </div>
-        <button type="button" class="btn btn-primary" id="ingLibAddBtn" style="height:34px;font-size:12px;">+ Add Ingredient</button>
-      </div>
-      <div class="inglib-grid" id="ingLibGrid"></div>
-    </div>
   </section>
 
 
@@ -360,7 +319,7 @@
   <section class="tab-panel" id="tab-pantry" role="tabpanel">
     <div class="subtab-bar" role="tablist" aria-label="Pantry view">
       <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-pantry-subtab="stock">
-        In Stock <span class="count-pill num" id="pantryStockCountPill">0</span>
+        Ingredients <span class="count-pill num" id="pantryStockCountPill">0</span>
       </button>
       <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-pantry-subtab="shop">
         Shopping List <span class="count-pill num" id="pantryShopCountPill">0</span>
@@ -376,10 +335,10 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
           </button>
           <div class="sort-menu filter-multi-menu hidden" id="pantryFilterMenu" role="menu">
-            <button type="button" class="sort-opt filter-reset-opt" data-pantry-filter="all" role="menuitem"><span>All Items (Clear)</span></button>
+            <button type="button" class="sort-opt filter-reset-opt" data-pantry-filter="all" role="menuitem"><span>All Items</span></button>
             <div class="filter-menu-sep"></div>
             <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="in-stock" role="menuitemcheckbox" aria-checked="false"><span>In Stock</span><span class="fchk-box"></span></button>
-            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="low" role="menuitemcheckbox" aria-checked="false"><span id="pantryLowMenuLbl">Low Stock</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="low" role="menuitemcheckbox" aria-checked="false"><span>Low Stock</span><span class="fchk-box"></span></button>
             <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="out" role="menuitemcheckbox" aria-checked="false"><span>Out of Stock</span><span class="fchk-box"></span></button>
             <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="on-list" role="menuitemcheckbox" aria-checked="false"><span>On Shopping List</span><span class="fchk-box"></span></button>
             <div class="filter-menu-sep"></div>
@@ -391,18 +350,25 @@
         </div>
         <div class="sort-wrap" id="pantrySortWrap">
           <button type="button" class="sort-btn" id="pantrySortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort pantry" style="height:34px;">
-            <span id="pantrySortLabel">Low First</span>
+            <span id="pantrySortLabel">A–Z</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
           </button>
           <div class="sort-menu hidden" id="pantrySortMenu" role="menu">
-            <button type="button" class="sort-opt active" data-pantry-sort="low-first" role="menuitem"><span>Low Stock First</span></button>
-            <button type="button" class="sort-opt" data-pantry-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+            <button type="button" class="sort-opt active" data-pantry-sort="alpha-asc" role="menuitem"><span>Name (A → Z)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="low-first" role="menuitem"><span>Low Stock First</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="used-desc" role="menuitem"><span>Used in Foods (Most → Least)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="used-asc" role="menuitem"><span>Used in Foods (Least → Most)</span></button>
             <button type="button" class="sort-opt" data-pantry-sort="srv-asc" role="menuitem"><span>Servings Left (Low → High)</span></button>
             <button type="button" class="sort-opt" data-pantry-sort="srv-desc" role="menuitem"><span>Servings Left (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="cal-desc" role="menuitem"><span>Calories (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="cal-asc" role="menuitem"><span>Calories (Low → High)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="pro-desc" role="menuitem"><span>Protein (High → Low)</span></button>
             <button type="button" class="sort-opt" data-pantry-sort="cost-asc" role="menuitem"><span>Cost/Serv (Low → High)</span></button>
             <button type="button" class="sort-opt" data-pantry-sort="cost-desc" role="menuitem"><span>Cost/Serv (High → Low)</span></button>
+            <button type="button" class="sort-opt" data-pantry-sort="recent" role="menuitem"><span>Recently Added</span></button>
           </div>
         </div>
+        <button type="button" class="btn btn-primary" id="pantryAddIngBtn" style="height:34px;font-size:12px;">+ Add Ingredient</button>
       </div>
       <div class="pantry-grid" id="pantryStockGrid"></div>
     </div>
@@ -463,15 +429,21 @@
     <div class="xp-list" id="coreMicrosXpList"></div>
   </section>
 
-  <!-- TAB 3: TRENDS (3 Sub-Tabs: Food Trends · Weight & Body · Recaps) -->
+  <!-- TAB 3: TRENDS (8 Sub-Tabs: Food · Weight · Spending · Heatmap · Timing · Analysis · Charts · Recaps) -->
   <section class="tab-panel" id="tab-trends" role="tabpanel">
-    <div class="subtab-bar subtab-scroll" role="tablist" aria-label="Trends views">
-      <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-trends-subtab="food">Food</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="weight">Weight</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="heatmap">Heatmap</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="timing">Timing</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="analysis">Analysis</button>
-      <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="recaps">Recaps</button>
+    <div class="subtab-bar-shell">
+      <button type="button" class="subtab-nav-arrow" id="trendsSubPrevBtn" aria-label="Previous Trends tab" title="Previous view">‹</button>
+      <div class="subtab-bar subtab-scroll" id="trendsSubTabBar" role="tablist" aria-label="Trends views">
+        <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-trends-subtab="food">Food</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="weight">Weight</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="spending">Spending</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="heatmap">Heatmap</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="timing">Timing</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="analysis">Analysis</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="charts">Charts</button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-trends-subtab="recaps">Recaps</button>
+      </div>
+      <button type="button" class="subtab-nav-arrow" id="trendsSubNextBtn" aria-label="Next Trends tab" title="Next view">›</button>
     </div>
 
     <!-- SUB-TAB 3A: FOOD TRENDS -->
@@ -728,55 +700,11 @@
           <div id="anGarminNeatBody"></div>
         </div>
 
-        <div class="trends-card analysis-card chart-lab-card" id="anChartLabCard">
-          <div class="trends-head" style="margin-bottom:10px;">
-            <div>
-              <div style="font-size:15px;font-weight:800;">📊 Custom Chart Lab &amp; Correlation Explorer</div>
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Pair any two nutrition, body, spend, or Garmin metrics to uncover personal trends</div>
-            </div>
-            <span class="count-pill num" id="chartLabCorrPill">—</span>
-          </div>
-          <div class="cl-presets" id="chartLabPresets"></div>
-          <div class="cl-axis-row">
-            <div class="cl-field">
-              <label for="clMetricX">X-Axis / Driver</label>
-              <select class="select-styled" id="clMetricX"></select>
-            </div>
-            <button type="button" class="icon-btn cl-swap-btn" id="clSwapBtn" title="Swap X and Y metrics" aria-label="Swap X and Y metrics">⇄</button>
-            <div class="cl-field">
-              <label for="clMetricY">Y-Axis / Outcome</label>
-              <select class="select-styled" id="clMetricY"></select>
-            </div>
-          </div>
-          <div class="cl-controls-row">
-            <div class="seg-group" role="group" aria-label="Chart Lab view type">
-              <button type="button" class="seg-btn active" data-cl-type="scatter">Scatter</button>
-              <button type="button" class="seg-btn" data-cl-type="dual">Dual Line</button>
-              <button type="button" class="seg-btn" data-cl-type="split">High vs. Low</button>
-            </div>
-            <div class="seg-group" role="group" aria-label="Chart Lab date range">
-              <button type="button" class="seg-btn" data-cl-range="14">14D</button>
-              <button type="button" class="seg-btn active" data-cl-range="30">30D</button>
-              <button type="button" class="seg-btn" data-cl-range="90">90D</button>
-              <button type="button" class="seg-btn" data-cl-range="all">All</button>
-            </div>
-            <div class="seg-group" role="group" aria-label="Day alignment">
-              <button type="button" class="seg-btn active" data-cl-lag="0" title="Compare X and Y on the same day">Same Day</button>
-              <button type="button" class="seg-btn" data-cl-lag="1" title="Compare Day N's X against Day N+1's Y (e.g. Late Meal → Next-Morning HRV)">Next Morning</button>
-            </div>
-          </div>
-          <div class="cl-insight-bar" id="chartLabInsight"></div>
-          <div class="chart-shell cl-chart-shell" id="chartLabShell">
-            <svg id="chartLabSvg"></svg>
-            <div class="chart-tooltip" id="chartLabTooltip"></div>
-          </div>
-        </div>
       </div>
     </div>
-  </section>
 
-  <!-- TAB 4: SPENDING -->
-  <section class="tab-panel" id="tab-spending" role="tabpanel">
+    <!-- SUB-TAB: SPENDING -->
+    <div id="trendsSubSpending" class="hidden">
     <div class="trends-card">
       <div class="trends-head">
         <div>
@@ -825,34 +753,61 @@
         <div class="val-bar-list" id="valueEffList"></div>
       </div>
     </div>
-  </section>
-
-  <!-- TAB 5: ACHIEVEMENTS -->
-  <section class="tab-panel" id="tab-achievements" role="tabpanel">
-    <div class="ach-card">
-      <div class="section-head" style="margin-bottom:6px;">
-        <div class="section-title">Achievements</div>
-        <span class="count-pill num" id="achCountPill">0 unlocked</span>
-      </div>
-      <div class="ach-filter-bar" id="achFilterBar">
-        <button type="button" class="ach-filter-pill active" data-ach-cat="all">All (59)</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="logging">Logging</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="nutrition">Nutrition</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="analysis">Analysis</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="garmin">⌚ Garmin</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="spending">Spending</button>
-        <button type="button" class="ach-filter-pill" data-ach-cat="chaos">😈 Chaos</button>
-      </div>
-      <div class="ach-grid" id="achGrid"></div>
     </div>
 
+    <!-- SUB-TAB: CHARTS -->
+    <div id="trendsSubCharts" class="hidden">
+      <div class="trends-card analysis-card chart-lab-card" id="anChartLabCard">
+          <div class="trends-head" style="margin-bottom:10px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;">📊 Custom Chart Lab &amp; Correlation Explorer</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Pair any two nutrition, body, spend, or Garmin metrics to uncover personal trends</div>
+            </div>
+            <span class="count-pill num" id="chartLabCorrPill">—</span>
+          </div>
+          <div class="cl-presets" id="chartLabPresets"></div>
+          <div class="cl-axis-row">
+            <div class="cl-field">
+              <label for="clMetricX">X-Axis / Driver</label>
+              <select class="select-styled" id="clMetricX"></select>
+            </div>
+            <button type="button" class="icon-btn cl-swap-btn" id="clSwapBtn" title="Swap X and Y metrics" aria-label="Swap X and Y metrics">⇄</button>
+            <div class="cl-field">
+              <label for="clMetricY">Y-Axis / Outcome</label>
+              <select class="select-styled" id="clMetricY"></select>
+            </div>
+          </div>
+          <div class="cl-controls-row">
+            <div class="seg-group" role="group" aria-label="Chart Lab view type">
+              <button type="button" class="seg-btn active" data-cl-type="scatter">Scatter</button>
+              <button type="button" class="seg-btn" data-cl-type="dual">Dual Line</button>
+              <button type="button" class="seg-btn" data-cl-type="split">High vs. Low</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Chart Lab date range">
+              <button type="button" class="seg-btn" data-cl-range="14">14D</button>
+              <button type="button" class="seg-btn active" data-cl-range="30">30D</button>
+              <button type="button" class="seg-btn" data-cl-range="90">90D</button>
+              <button type="button" class="seg-btn" data-cl-range="all">All</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Day alignment">
+              <button type="button" class="seg-btn active" data-cl-lag="0" title="Compare X and Y on the same day">Same Day</button>
+              <button type="button" class="seg-btn" data-cl-lag="1" title="Compare Day N's X against Day N+1's Y (e.g. Late Meal → Next-Morning HRV)">Next Morning</button>
+            </div>
+          </div>
+          <div class="cl-insight-bar" id="chartLabInsight"></div>
+          <div class="chart-shell cl-chart-shell" id="chartLabShell">
+            <svg id="chartLabSvg"></svg>
+            <div class="chart-tooltip" id="chartLabTooltip"></div>
+          </div>
+        </div>
+    </div>
   </section>
 
   <!-- TAB 6: SETTINGS -->
   <section class="tab-panel" id="tab-settings" role="tabpanel">
-    <div class="ach-card settings-card">
+    <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.13</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.14</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 

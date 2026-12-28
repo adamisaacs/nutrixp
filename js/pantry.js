@@ -4,7 +4,53 @@ import {
   restockIngredient, toast
 } from './store.js';
 
-let pantryFilter = 'all'; // 'all' | 'low'
+const PANTRY_STOCK_FILTERS = ['in-stock', 'low', 'out', 'on-list'];
+const PANTRY_LOC_FILTERS = ['pantry', 'fridge', 'freezer', 'unassigned'];
+const PANTRY_FILTER_LABELS = {
+  'in-stock': 'In Stock',
+  'low': 'Low',
+  'out': 'Out',
+  'on-list': 'On List',
+  'pantry': 'Pantry',
+  'fridge': 'Fridge',
+  'freezer': 'Freezer',
+  'unassigned': 'Unassigned'
+};
+const STORAGE_BADGE_LABELS = { pantry: 'Pantry', fridge: 'Fridge', freezer: 'Freezer' };
+
+function getActivePantryFilters() {
+  const arr = store.state?.ui?.pantryFilters;
+  return Array.isArray(arr) ? arr.filter(k => PANTRY_FILTER_LABELS[k]) : [];
+}
+
+function formatPantryFilterLabel(filters) {
+  if (!filters.length) return 'All';
+  if (filters.length === 1) return PANTRY_FILTER_LABELS[filters[0]] || 'Filter';
+  return `${filters.length} active`;
+}
+
+function matchesPantryFilters(ing, filters) {
+  if (!filters.length) return true;
+  const srv = Number(ing.pantryServings) || 0;
+  const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
+  const stockSel = filters.filter(f => PANTRY_STOCK_FILTERS.includes(f));
+  if (stockSel.length > 0) {
+    const stockHit = stockSel.some(f => {
+      if (f === 'in-stock') return srv > 0;
+      if (f === 'low') return srv <= thresh;
+      if (f === 'out') return srv <= 0;
+      if (f === 'on-list') return isIngOnShoppingList(ing.id);
+      return false;
+    });
+    if (!stockHit) return false;
+  }
+  const locSel = filters.filter(f => PANTRY_LOC_FILTERS.includes(f));
+  if (locSel.length > 0) {
+    const loc = ['pantry', 'fridge', 'freezer'].includes(ing.storageLocation) ? ing.storageLocation : 'unassigned';
+    if (!locSel.includes(loc)) return false;
+  }
+  return true;
+}
 const expandedPantryIds = new Set(); // tracks which pantry cards have their Adjust drawer open
 const pantryFracSign = new Map(); // ingId -> 1 or -1 for the .25/.33/.5/.67/.75 ticker
 
@@ -50,10 +96,50 @@ function closePantrySortMenu() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+function closePantryFilterMenu() {
+  const menu = document.getElementById('pantryFilterMenu');
+  const btn = document.getElementById('pantryFilterBtn');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+const pantryFilterBtn = document.getElementById('pantryFilterBtn');
+if (pantryFilterBtn) {
+  pantryFilterBtn.addEventListener('click', ev => {
+    ev.stopPropagation();
+    closePantrySortMenu();
+    const menu = document.getElementById('pantryFilterMenu');
+    if (!menu) return;
+    const isOpen = !menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', isOpen);
+    ev.currentTarget.setAttribute('aria-expanded', String(!isOpen));
+  });
+}
+document.querySelectorAll('#pantryFilterMenu [data-pantry-filter]').forEach(opt => {
+  opt.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const key = opt.dataset.pantryFilter || 'all';
+    if (key === 'all') {
+      store.state.ui.pantryFilters = [];
+      saveState();
+      closePantryFilterMenu();
+      renderPantryStock();
+      return;
+    }
+    const cur = new Set(getActivePantryFilters());
+    if (cur.has(key)) cur.delete(key);
+    else cur.add(key);
+    store.state.ui.pantryFilters = [...cur];
+    saveState();
+    renderPantryStock();
+  });
+});
+
 const pantrySortBtn = document.getElementById('pantrySortBtn');
 if (pantrySortBtn) {
   pantrySortBtn.addEventListener('click', ev => {
     ev.stopPropagation();
+    closePantryFilterMenu();
     const menu = document.getElementById('pantrySortMenu');
     if (!menu) return;
     const isOpen = !menu.classList.contains('hidden');
@@ -72,13 +158,7 @@ document.querySelectorAll('#pantrySortMenu [data-pantry-sort]').forEach(opt => {
 });
 document.addEventListener('click', ev => {
   if (!ev.target.closest('#pantrySortWrap')) closePantrySortMenu();
-});
-
-document.querySelectorAll('[data-pantry-filter]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    pantryFilter = btn.dataset.pantryFilter === 'low' ? 'low' : 'all';
-    renderPantryStock();
-  });
+  if (!ev.target.closest('#pantryFilterWrap')) closePantryFilterMenu();
 });
 
 // Add custom non-food item to Shopping List
@@ -194,12 +274,20 @@ function renderPantryStock() {
   const q = (document.getElementById('pantrySearchInput')?.value || '').trim().toLowerCase();
   const ings = store.state.ingredients || [];
   const lowCount = ings.filter(ing => (Number(ing.pantryServings) || 0) <= (Number(ing.pantryLowThreshold ?? 2))).length;
+  const activeFilters = getActivePantryFilters();
 
-  document.querySelectorAll('[data-pantry-filter]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.pantryFilter === pantryFilter);
+  const pFiltLbl = document.getElementById('pantryFilterLabel');
+  if (pFiltLbl) pFiltLbl.textContent = formatPantryFilterLabel(activeFilters);
+  const pFiltBtn = document.getElementById('pantryFilterBtn');
+  if (pFiltBtn) pFiltBtn.classList.toggle('is-filtered', activeFilters.length > 0);
+  const lowMenuLbl = document.getElementById('pantryLowMenuLbl');
+  if (lowMenuLbl) lowMenuLbl.textContent = `Low Stock (${lowCount})`;
+  document.querySelectorAll('#pantryFilterMenu [data-pantry-filter]').forEach(opt => {
+    const k = opt.dataset.pantryFilter;
+    const on = k === 'all' ? activeFilters.length === 0 : activeFilters.includes(k);
+    opt.classList.toggle('active', on);
+    if (opt.getAttribute('role') === 'menuitemcheckbox') opt.setAttribute('aria-checked', String(on));
   });
-  const lowBtn = document.getElementById('pantryLowFilterBtn');
-  if (lowBtn) lowBtn.textContent = `Low (${lowCount})`;
 
   if (ings.length === 0) {
     listEl.innerHTML = `<div class="pantry-empty">No ingredients in your library yet. Add ingredients in <strong>Foods → Ingredients Library</strong> and they'll show up here automatically.</div>`;
@@ -208,11 +296,7 @@ function renderPantryStock() {
 
   let items = ings.filter(ing => {
     if (q && !ing.name.toLowerCase().includes(q)) return false;
-    if (pantryFilter === 'low') {
-      const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
-      return (Number(ing.pantryServings) || 0) <= thresh;
-    }
-    return true;
+    return matchesPantryFilters(ing, activeFilters);
   });
 
   const pSort = store.state?.ui?.pantrySort || 'low-first';
@@ -237,7 +321,12 @@ function renderPantryStock() {
   });
 
   if (items.length === 0) {
-    listEl.innerHTML = `<div class="pantry-empty">${pantryFilter === 'low' ? 'Nothing is low right now — pantry is stocked!' : `No ingredients match "${esc(q)}".`}</div>`;
+    const emptyMsg = q
+      ? `No ingredients match "${esc(q)}" with your active filters.`
+      : (activeFilters.length === 1 && activeFilters[0] === 'low'
+        ? 'Nothing is low right now — pantry is stocked!'
+        : 'No pantry items match your active filters.');
+    listEl.innerHTML = `<div class="pantry-empty">${emptyMsg}</div>`;
     return;
   }
 
@@ -256,7 +345,8 @@ function renderPantryStock() {
     const statusCls = isOut ? 'pantry-out' : (isLow ? 'pantry-low' : 'pantry-ok');
     const statusLabel = isOut ? 'Out' : (isLow ? 'Low' : 'In Stock');
     const statusPillCls = isOut ? 'pantry-status-out' : (isLow ? 'pantry-status-low' : 'pantry-status-ok');
-    const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv${spc > 0 ? ` · ${fmtVal(spc, 1)} srv/cont` : ''}`;
+    const locBadge = STORAGE_BADGE_LABELS[ing.storageLocation] ? ` · <span class="pantry-loc-tag loc-${ing.storageLocation}">${STORAGE_BADGE_LABELS[ing.storageLocation]}</span>` : '';
+    const unitMeta = `${fmtVal(ing.baseAmt || 1, 2)} ${esc(ing.baseUnit || 'srv')}/srv${spc > 0 ? ` · ${fmtVal(spc, 1)} srv/cont` : ''}${locBadge}`;
 
     const contDisplay = conts !== null ? fmtVal(conts, 2) : '—';
     const srvDisplay = fmtVal(srv, 2);

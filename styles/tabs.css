@@ -3437,3 +3437,38 @@
 .hm-cell.goal-3, .hm-leg-sq.goal-3 { background: rgba(250, 204, 21, 0.56); border-color: rgba(253, 224, 71, 0.65); color: #171302; }
 .hm-cell.goal-4, .hm-leg-sq.goal-4 { background: rgba(250, 204, 21, 0.78); border-color: #fde047; color: #171302; }
 .hm-cell.over-max, .hm-leg-sq.over-max { background: linear-gradient(135deg, #be123c, #f43f5e); border-color: #fda4af; color: #fff1f2; }
+
+/* ==================== v0.9.12 STORAGE LOCATION SELECTOR & PANTRY TAGS ==================== */
+.storage-seg-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.storage-seg-btn {
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--ease);
+}
+.storage-seg-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.storage-seg-btn.active {
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  color: var(--text);
+}
+.pantry-loc-tag {
+  font-weight: 700;
+  font-size: 10.5px;
+}
+.pantry-loc-tag.loc-pantry  { color: #fcd34d; }
+.pantry-loc-tag.loc-fridge  { color: #7dd3fc; }
+.pantry-loc-tag.loc-freezer { color: #c4b5fd; }

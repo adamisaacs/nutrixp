@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.11" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.11" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.11" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.12" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.12" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.12" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -370,9 +370,24 @@
     <div id="pantryStockView">
       <div class="pantry-toolbar">
         <input class="xp-search" id="pantrySearchInput" placeholder="Search pantry ingredients..." aria-label="Search pantry ingredients" />
-        <div class="pantry-filter-group">
-          <button type="button" class="pantry-filter-btn active" data-pantry-filter="all">All</button>
-          <button type="button" class="pantry-filter-btn" data-pantry-filter="low" id="pantryLowFilterBtn">Low (0)</button>
+        <div class="sort-wrap" id="pantryFilterWrap">
+          <button type="button" class="sort-btn meal-filter-btn" id="pantryFilterBtn" aria-haspopup="menu" aria-expanded="false" title="Filter pantry" style="height:34px;">
+            <span id="pantryFilterLabel">All</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          </button>
+          <div class="sort-menu filter-multi-menu hidden" id="pantryFilterMenu" role="menu">
+            <button type="button" class="sort-opt filter-reset-opt" data-pantry-filter="all" role="menuitem"><span>All Items (Clear)</span></button>
+            <div class="filter-menu-sep"></div>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="in-stock" role="menuitemcheckbox" aria-checked="false"><span>In Stock</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="low" role="menuitemcheckbox" aria-checked="false"><span id="pantryLowMenuLbl">Low Stock</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="out" role="menuitemcheckbox" aria-checked="false"><span>Out of Stock</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="on-list" role="menuitemcheckbox" aria-checked="false"><span>On Shopping List</span><span class="fchk-box"></span></button>
+            <div class="filter-menu-sep"></div>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="pantry" role="menuitemcheckbox" aria-checked="false"><span>Pantry</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="fridge" role="menuitemcheckbox" aria-checked="false"><span>Refrigerator</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="freezer" role="menuitemcheckbox" aria-checked="false"><span>Freezer</span><span class="fchk-box"></span></button>
+            <button type="button" class="sort-opt filter-chk-opt" data-pantry-filter="unassigned" role="menuitemcheckbox" aria-checked="false"><span>Unassigned Location</span><span class="fchk-box"></span></button>
+          </div>
         </div>
         <div class="sort-wrap" id="pantrySortWrap">
           <button type="button" class="sort-btn" id="pantrySortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort pantry" style="height:34px;">
@@ -792,7 +807,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="ach-card settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.11</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.12</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -1002,6 +1017,16 @@
         Conversion to 1 serving (<span id="imBasePreview">1 serving</span>): enter how many of each unit equals <strong>1 serving</strong>.
       </div>
       <div class="conv-grid" id="imConvGrid"></div>
+    </div>
+
+    <div class="sub-label" style="margin-top:10px;">
+      <span>Storage Location</span>
+      <span style="font-weight:500;text-transform:none;letter-spacing:0;">Used for Pantry filters</span>
+    </div>
+    <div class="storage-seg-group" id="imStorageGroup" role="group" aria-label="Storage location">
+      <button type="button" class="storage-seg-btn" data-im-storage="pantry" aria-pressed="false">Pantry</button>
+      <button type="button" class="storage-seg-btn" data-im-storage="fridge" aria-pressed="false">Refrigerator</button>
+      <button type="button" class="storage-seg-btn" data-im-storage="freezer" aria-pressed="false">Freezer</button>
     </div>
 
     <div class="sub-label" style="margin-top:10px;">

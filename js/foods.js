@@ -1191,6 +1191,7 @@ function openIngModal(editIngId = null, source = 'builder', duplicateFromId = nu
     editIngId: existing ? existing.id : null,
     allowedUnits: seed ? [...seed.allowedUnits] : ['g'],
     unitsPerServing: seed ? { ...seed.unitsPerServing } : { g: 100 },
+    storageLocation: (seed && ['pantry', 'fridge', 'freezer'].includes(seed.storageLocation)) ? seed.storageLocation : null,
     source
   };
   document.getElementById('ingModalTitle').textContent = existing ? 'Edit Ingredient' : (dupSrc ? 'Duplicate Ingredient' : 'Add Ingredient');
@@ -1206,6 +1207,7 @@ function openIngModal(editIngId = null, source = 'builder', duplicateFromId = nu
   document.getElementById('imAlsoFoodRow').classList.toggle('hidden', !!existing);
   document.getElementById('imAlsoSaveFood').checked = false;
   buildNutrientInputs('imGroupMacro', NUTRIENTS, seed ? seed.nutrients : null);
+  syncIngStorageUI();
   syncBaseUnitIntoAllowed();
   ingBackdrop.classList.add('open');
   if (dupSrc) {
@@ -1253,6 +1255,22 @@ function renderConvGrid() {
 }
 
 document.getElementById('imBaseAmt').addEventListener('input', syncBaseUnitIntoAllowed);
+function syncIngStorageUI() {
+  const cur = store.ingModalState?.storageLocation || null;
+  document.querySelectorAll('#imStorageGroup [data-im-storage]').forEach(btn => {
+    const on = btn.dataset.imStorage === cur;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
+document.querySelectorAll('#imStorageGroup [data-im-storage]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const val = btn.dataset.imStorage;
+    store.ingModalState.storageLocation = (store.ingModalState.storageLocation === val) ? null : val;
+    syncIngStorageUI();
+  });
+});
+
 imBaseUnitSel.addEventListener('change', syncBaseUnitIntoAllowed);
 document.getElementById('closeIngModalBtn').addEventListener('click', closeIngModal);
 document.getElementById('cancelIngBtn').addEventListener('click', closeIngModal);
@@ -1279,6 +1297,7 @@ document.getElementById('saveIngBtn').addEventListener('click', () => {
     unitsPerServing: { ...(store.ingModalState.unitsPerServing || {}) },
     servingsPerContainer: spcVal !== '' ? Math.max(0, Number(spcVal)) : null,
     containerCost: costVal !== '' ? Math.max(0, Number(costVal)) : null,
+    storageLocation: store.ingModalState.storageLocation || null,
     pantryServings: existingIng && Number.isFinite(Number(existingIng.pantryServings)) ? Number(existingIng.pantryServings) : 0,
     pantryLowThreshold: existingIng && Number.isFinite(Number(existingIng.pantryLowThreshold)) ? Number(existingIng.pantryLowThreshold) : 2,
     nutrients

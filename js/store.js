@@ -10,7 +10,6 @@ export const store = {
   state: null,
   currentDate: null,
   activeTab: 'profile',
-  foodsSubTab: 'foods',
   pantrySubTab: 'stock',
   trendsSubTab: 'food',
   wtChartRange: 90,

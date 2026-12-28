@@ -1759,101 +1759,12 @@
   margin-top: 2px;
 }
 
-.ach-card {
-  background: var(--bg-elev);
+.settings-card {
+  background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   padding: 16px;
 }
-
-.ach-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(174px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-  max-height: 276px;
-  overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
-.ach-tile {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: 8px 10px;
-  opacity: 0.72;
-  transition: all var(--ease);
-}
-
-.ach-tile.unlocked {
-  opacity: 1;
-  border-color: rgba(16, 185, 129, 0.45);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), var(--bg-card) 72%);
-}
-.ach-tile.tier-sky {
-  border-color: rgba(56, 189, 248, 0.5);
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), var(--bg-card) 72%);
-}
-.ach-tile.tier-gold {
-  border-color: rgba(245, 158, 11, 0.55);
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), var(--bg-card) 72%);
-}
-.ach-tile.tier-mythic {
-  border-color: rgba(168, 85, 247, 0.6);
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), var(--bg-card) 72%);
-}
-
-.ach-top {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 4px;
-}
-
-.ach-icon {
-  font-size: 17px;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.ach-tile.unlocked .ach-icon { border-color: rgba(16, 185, 129, 0.5); }
-.ach-tile.tier-sky .ach-icon { border-color: rgba(56, 189, 248, 0.55); }
-.ach-tile.tier-gold .ach-icon { border-color: rgba(245, 158, 11, 0.6); }
-.ach-tile.tier-mythic .ach-icon { border-color: rgba(168, 85, 247, 0.65); }
-
-.ach-name-wrap { min-width: 0; flex: 1; }
-.ach-name { font-size: 12px; font-weight: 750; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ach-tier-badge {
-  display: inline-block;
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: var(--r-pill);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  color: var(--text-dim);
-  margin-top: 2px;
-}
-.ach-tile.unlocked .ach-tier-badge { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
-.ach-tile.tier-sky .ach-tier-badge { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; }
-.ach-tile.tier-gold .ach-tier-badge { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; }
-.ach-tile.tier-mythic .ach-tier-badge { background: rgba(168, 85, 247, 0.22); border-color: rgba(168, 85, 247, 0.6); color: #d8b4fe; }
-
-.ach-desc { font-size: 10.5px; color: var(--text-dim); margin-bottom: 5px; line-height: 1.3; }
-.ach-prog-track { height: 4px; border-radius: var(--r-pill); background: #0a0e16; overflow: hidden; }
-.ach-prog-fill { height: 100%; border-radius: var(--r-pill); background: var(--sky); }
-.ach-tile.unlocked .ach-prog-fill { background: var(--emerald); }
-.ach-tile.tier-sky .ach-prog-fill { background: var(--sky); }
-.ach-tile.tier-gold .ach-prog-fill { background: #f59e0b; }
-.ach-tile.tier-mythic .ach-prog-fill { background: #a855f7; }
 
 /* ==================== HEATMAP & MEAL TIMING ==================== */
 .subtab-scroll {
@@ -2336,56 +2247,9 @@
   margin-bottom: 14px;
 }
 
-/* Dedicated Achievements Tab — full height without cramped inner scroll */
-#tab-achievements .ach-grid {
-  max-height: none;
-  overflow: visible;
-}
-
 .silhouette-hero {
   margin-bottom: 14px;
 }
-
-.ach-filter-bar {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 2px 0 10px;
-}
-.ach-filter-bar::-webkit-scrollbar { display: none; }
-.ach-filter-pill {
-  flex: 0 0 auto;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all var(--ease);
-}
-.ach-filter-pill.active {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #7dd3fc;
-}
-.ach-tile.unlocked.bad-ach {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: linear-gradient(145deg, rgba(245, 158, 11, 0.10), rgba(244, 63, 94, 0.06));
-}
-.ach-tile.unlocked.bad-ach .ach-lv-badge {
-  background: rgba(245, 158, 11, 0.22);
-  color: #fcd34d;
-  border-color: rgba(245, 158, 11, 0.45);
-}
-.ach-tile.unlocked.bad-ach .ach-bar-fill {
-  background: linear-gradient(90deg, #f59e0b, #f43f5e);
-}
-
 
 /* ==================== PANTRY & SHOPPING LIST (v0.6.0) ==================== */
 .pantry-nav-badge {
@@ -3620,4 +3484,92 @@
 .cl-insight-bar strong { color: var(--text); }
 .cl-chart-shell {
   height: 228px;
+}
+
+/* ==================== v0.9.14: TRENDS SUBTAB ARROWS + UNIFIED PANTRY CARDS ==================== */
+.subtab-bar-shell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.subtab-bar-shell .subtab-bar.subtab-scroll {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  scroll-behavior: smooth;
+}
+.subtab-nav-arrow {
+  width: 28px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.subtab-nav-arrow:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.subtab-nav-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.pantry-qol-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pantry-ing-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.pantry-ing-ibtn {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 7px;
+}
+.pantry-ing-ibtn.del {
+  color: #fda4af;
+}
+.pantry-ing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 7px 0 8px;
+}
+.inglib-chip.pro {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+}
+.pantry-units-pill {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#pantryAddIngBtn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

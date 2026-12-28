@@ -121,13 +121,8 @@ export function applyTheme(themeId = null) {
   if (typeof document !== 'undefined' && document.documentElement) {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.dataset.themeMode = mode;
-    if (document.documentElement.style) {
-      document.documentElement.style.colorScheme = `only ${mode}`;
-    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme.themeColor);
-    const csMeta = document.querySelector('meta[name="color-scheme"]');
-    if (csMeta) csMeta.setAttribute('content', `only ${mode}`);
   }
   return theme;
 }

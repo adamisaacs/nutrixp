@@ -1,6 +1,6 @@
 :root,
 [data-theme="midnight-emerald"] {
-  color-scheme: only dark;
+  color-scheme: dark only;
   --bg: #0c1322;
   --bg-elev: #131c30;
   --bg-card: #172238;
@@ -140,7 +140,6 @@
 }
 /* ==================== LIGHT THEMES (6) ==================== */
 [data-theme="paper-daylight"] {
-  color-scheme: only light;
   --bg: #edf2f7;
   --bg-elev: #f8fafc;
   --bg-card: #ffffff;
@@ -164,7 +163,6 @@
 }
 
 [data-theme="warm-linen"] {
-  color-scheme: only light;
   --bg: #fceee0;
   --bg-elev: #fff6ed;
   --bg-card: #fffaf5;
@@ -188,7 +186,6 @@
 }
 
 [data-theme="sage-studio"] {
-  color-scheme: only light;
   --bg: #e0f0e6;
   --bg-elev: #eef8f1;
   --bg-card: #f7fcf9;
@@ -212,7 +209,6 @@
 }
 
 [data-theme="arctic-sky"] {
-  color-scheme: only light;
   --bg: #dfeefc;
   --bg-elev: #eef6ff;
   --bg-card: #f7fbff;
@@ -236,7 +232,6 @@
 }
 
 [data-theme="sandstone"] {
-  color-scheme: only light;
   --bg: #f2e5cf;
   --bg-elev: #f9f0e1;
   --bg-card: #fdf9f1;
@@ -260,7 +255,6 @@
 }
 
 [data-theme="blush-quartz"] {
-  color-scheme: only light;
   --bg: #fae1ec;
   --bg-elev: #fdf0f6;
   --bg-card: #fff7fb;
@@ -285,7 +279,6 @@
 
 /* ==================== UNIQUE THEMES (6) ==================== */
 [data-theme="winter-frost"] {
-  color-scheme: only light;
   --bg: #d6e8f8;
   --bg-elev: #e8f3fc;
   --bg-card: #f0f8ff;
@@ -309,7 +302,6 @@
 }
 
 [data-theme="granite-peak"] {
-  color-scheme: only dark;
   --bg: #1a222d;
   --bg-elev: #212c3b;
   --bg-card: #263242;
@@ -329,7 +321,6 @@
 }
 
 [data-theme="matcha-moss"] {
-  color-scheme: only dark;
   --bg: #112415;
   --bg-elev: #162e1b;
   --bg-card: #1a3620;
@@ -349,7 +340,6 @@
 }
 
 [data-theme="desert-dusk"] {
-  color-scheme: only dark;
   --bg: #291414;
   --bg-elev: #341918;
   --bg-card: #3c1d1c;
@@ -369,7 +359,6 @@
 }
 
 [data-theme="synthwave-neon"] {
-  color-scheme: only dark;
   --bg: #160b33;
   --bg-elev: #1e0f45;
   --bg-card: #241252;
@@ -389,7 +378,6 @@
 }
 
 [data-theme="obsidian-gold"] {
-  color-scheme: only dark;
   --bg: #09090b;
   --bg-elev: #12110f;
   --bg-card: #161512;
@@ -411,7 +399,6 @@
 /* Light-mode surface & readability refinements */
 [data-theme-mode="light"],
 [data-theme-mode="light"] body {
-  color-scheme: only light;
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
 }
 [data-theme-mode="light"] .tabs,
@@ -439,7 +426,6 @@
 [data-theme-mode="light"] input,
 [data-theme-mode="light"] select,
 [data-theme-mode="light"] textarea {
-  color-scheme: only light;
 }
 
 :root {

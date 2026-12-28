@@ -2,12 +2,11 @@ import {
   store, shiftDateKey, parseDateKey, getLogicalTodayKey, fmtVal, fmtMoney, esc, renderIcon, parseLogicalMins, fmtLateCutoffLabel
 } from './store.js';
 import {
-  hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost, calcFoodNutrients, countBioGoals, calcAdaptiveTdee, calcMifflin, calcNavyBodyComp
+  hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost, calcFoodNutrients, countBioGoals, calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcGarminCalibration, calcGarminStats
 } from './nutrition.js';
 import {
-  getDayGarmin, calcGarminCalibration, calcGarminStats
+  getDayGarmin
 } from './sync.js';
-
 let neatChartDays = 14;
 let neatChartMetric = 'steps'; // 'steps' | 'active' | 'intensity'
 

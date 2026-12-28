@@ -3,12 +3,11 @@ import {
   store, saveState, getLogicalTodayKey, parseDateKey, shiftDateKey, fmtVal, fmtMoney, toast
 } from './store.js';
 import {
-  hasDayLogs, calcDayNutrients, getCalorieScaleFactor, countBioGoals, countBioGoalsMet, calcStreak, calcMonthStats, calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights
+  hasDayLogs, calcDayNutrients, getCalorieScaleFactor, countBioGoals, countBioGoalsMet, calcStreak, calcMonthStats, calcAutoCaloriePlan, calcAdaptiveTdee, getTrackedWeights, calcGarminCalibration
 } from './nutrition.js';
 import {
-  getDayGarmin, calcGarminCalibration, syncGarminData
+  getDayGarmin, syncGarminData
 } from './sync.js';
-
 export function syncProfileInputs() {
   const p = store.state.profile;
   for (const [elId, key, fallback] of PROFILE_FIELDS) {

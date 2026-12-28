@@ -2,10 +2,10 @@ import {
   CALORIE_SCALED_NUTRIENTS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
 } from './constants.js';
 import {
-  emptyNutrients, getLogicalTodayKey, normalizeQty, parseDateKey, shiftDateKey, store, uid
+  emptyNutrients, getLateMealCutoffMins, getLogicalTodayKey, normalizeQty, parseDateKey, parseLogicalMins, shiftDateKey, store, uid
 } from './store.js';
 import {
-  calcGarminCalibration, getDayGarmin
+  getDayGarmin, getGarminDayList
 } from './sync.js';
 
 export function getIngredient(id) { return store.state.ingredients.find(i => i.id === id) || null; }
@@ -796,4 +796,161 @@ export function getFoodPantryStatus(food) {
     }
   }
   return { inStock: missing.length === 0, hasItems: true, missing };
+}
+
+// ==================== GARMIN BIOMETRICS ANALYTICS ====================
+export function calcGarminCalibration() {
+  const past = getGarminDayList(42, false).filter(d => Number.isFinite(d.totalCals) && d.totalCals > 500);
+  const avgGarminBurn = past.length ? Math.round(past.reduce((a, d) => a + d.totalCals, 0) / past.length) : null;
+  const activeDays = past.filter(d => Number.isFinite(d.activeCals) && d.activeCals >= 0);
+  const avgActiveBurn = activeDays.length ? Math.round(activeDays.reduce((a, d) => a + d.activeCals, 0) / activeDays.length) : null;
+  const ad = calcAdaptiveTdee();
+  const personalOffset = (ad.ready && ad.tdee && avgGarminBurn && past.length >= 3) ? (ad.tdee - avgGarminBurn) : null;
+  return {
+    days: past.length,
+    avgGarminBurn,
+    avgActiveBurn,
+    realTdee: ad.ready ? ad.tdee : null,
+    personalOffset,
+    ready: personalOffset !== null
+  };
+}
+
+export function calcGarminStats() {
+  const todayKey = getLogicalTodayKey();
+  const past30 = getGarminDayList(30, false);
+  const past7 = getGarminDayList(7, false);
+  const all30 = getGarminDayList(30, true);
+  const all7 = getGarminDayList(7, true);
+
+  // NEAT Steps (completed past days only so partial today doesn't look like a drop)
+  const st7List = past7.filter(d => Number.isFinite(d.steps) && d.steps > 0);
+  const st30List = past30.filter(d => Number.isFinite(d.steps) && d.steps > 0);
+  const steps7 = st7List.length ? Math.round(st7List.reduce((a, d) => a + d.steps, 0) / st7List.length) : null;
+  const steps30 = st30List.length ? Math.round(st30List.reduce((a, d) => a + d.steps, 0) / st30List.length) : null;
+  const neatDropPct = (steps7 !== null && steps30 && st7List.length >= 3 && st30List.length >= 7)
+    ? Math.round(((steps7 - steps30) / steps30) * 100)
+    : null;
+
+  // Weekly Intensity Minutes (Sun-Sat current week, WHO standard: vigorous counts 2x)
+  const todayD = parseDateKey(todayKey);
+  const sunKey = shiftDateKey(todayKey, -todayD.getDay());
+  let wkMod = 0, wkVig = 0, wkDays = 0;
+  for (let i = 0; i <= todayD.getDay(); i++) {
+    const dk = shiftDateKey(sunKey, i);
+    const g = getDayGarmin(dk);
+    if (g && (Number.isFinite(g.modMins) || Number.isFinite(g.vigMins))) {
+      wkMod += Number(g.modMins) || 0;
+      wkVig += Number(g.vigMins) || 0;
+      wkDays++;
+    }
+  }
+  const wkEqMins = wkMod + wkVig * 2;
+
+  // HRV & RHR (includes today since overnight HRV & morning RHR are already recorded for today)
+  const hrvAll = all30.filter(d => Number.isFinite(d.hrvAvg) && d.hrvAvg > 0);
+  const hrv7List = all7.filter(d => Number.isFinite(d.hrvAvg) && d.hrvAvg > 0);
+  const latestHrv = hrvAll.length ? hrvAll[hrvAll.length - 1] : null;
+  const hrv7 = hrv7List.length ? Math.round(hrv7List.reduce((a, d) => a + d.hrvAvg, 0) / hrv7List.length) : null;
+  const hrv30 = hrvAll.length ? Math.round(hrvAll.reduce((a, d) => a + d.hrvAvg, 0) / hrvAll.length) : null;
+
+  const rhrAll = all30.filter(d => Number.isFinite(d.rhr) && d.rhr > 0);
+  const rhr7List = all7.filter(d => Number.isFinite(d.rhr) && d.rhr > 0);
+  const latestRhr = rhrAll.length ? rhrAll[rhrAll.length - 1] : null;
+  const rhr7 = rhr7List.length ? Math.round(rhr7List.reduce((a, d) => a + d.rhr, 0) / rhr7List.length) : null;
+  const rhr30 = rhrAll.length ? Math.round(rhrAll.reduce((a, d) => a + d.rhr, 0) / rhrAll.length) : null;
+
+  // Fuel-to-Recovery (previous day meal timing, fueling status & high-activity fueling vs. next-morning HRV & RHR)
+  const lateCutoffM = getLateMealCutoffMins();
+  const earlyHrv = [], lateHrv = [], earlyRhr = [], lateRhr = [];
+  const underHrv = [], hitHrv = [], overHrv = [], underRhr = [], hitRhr = [], overRhr = [];
+  const hiFueledHrv = [], hiUnderHrv = [], hiFueledRhr = [], hiUnderRhr = [];
+  const activeSamples = past30.map(x => Number(x.activeCals)).filter(v => Number.isFinite(v) && v > 0);
+  const avgAct30 = activeSamples.length ? (activeSamples.reduce((a, b) => a + b, 0) / activeSamples.length) : 450;
+  const hiActThresh = Math.max(400, avgAct30 * 1.12);
+
+  for (const d of all30) {
+    const hasHrv = Number.isFinite(d.hrvAvg) && d.hrvAvg > 0;
+    const hasRhr = Number.isFinite(d.rhr) && d.rhr > 0;
+    if (!hasHrv && !hasRhr) continue;
+    const prevDk = shiftDateKey(d.date, -1);
+    const entries = store.state.days[prevDk]?.modules?.nutrition?.entries || [];
+    if (!entries.length) continue;
+
+    let maxMin = -1;
+    for (const e of entries) {
+      const mins = parseLogicalMins(e.timestamp || e.time);
+      if (mins !== null && mins > maxMin) maxMin = mins;
+    }
+    if (maxMin >= 0) {
+      const isLate = maxMin >= lateCutoffM;
+      if (hasHrv) (isLate ? lateHrv : earlyHrv).push(d.hrvAvg);
+      if (hasRhr) (isLate ? lateRhr : earlyRhr).push(d.rhr);
+    }
+
+    const prevTot = calcDayNutrients(prevDk);
+    const prevCalT = getEffectiveTarget('calories', prevDk);
+    const prevProT = getEffectiveTarget('protein', prevDk);
+    const calMin = Number(prevCalT?.min) || Math.round((Number(prevCalT?.target) || 2000) * 0.85);
+    const calTgt = Number(prevCalT?.target) || 2000;
+    const proMin = Number(prevProT?.min) || 60;
+    const prevCal = prevTot.calories || 0;
+    const prevPro = prevTot.protein || 0;
+
+    if (prevCal > 300) {
+      const isUnder = prevCal < calMin || prevPro < proMin;
+      const isOver = prevCal > calTgt * 1.15;
+      if (isUnder) {
+        if (hasHrv) underHrv.push(d.hrvAvg);
+        if (hasRhr) underRhr.push(d.rhr);
+      } else if (isOver) {
+        if (hasHrv) overHrv.push(d.hrvAvg);
+        if (hasRhr) overRhr.push(d.rhr);
+      } else {
+        if (hasHrv) hitHrv.push(d.hrvAvg);
+        if (hasRhr) hitRhr.push(d.rhr);
+      }
+
+      const prevG = getDayGarmin(prevDk);
+      if (prevG && Number.isFinite(Number(prevG.activeCals)) && Number(prevG.activeCals) >= hiActThresh) {
+        if (isUnder) {
+          if (hasHrv) hiUnderHrv.push(d.hrvAvg);
+          if (hasRhr) hiUnderRhr.push(d.rhr);
+        } else {
+          if (hasHrv) hiFueledHrv.push(d.hrvAvg);
+          if (hasRhr) hiFueledRhr.push(d.rhr);
+        }
+      }
+    }
+  }
+  const mean = arr => arr.length ? Math.round(arr.reduce((a, v) => a + v, 0) / arr.length) : null;
+
+  return {
+    totalSyncedDays: all30.length,
+    steps7, steps30, st7Count: st7List.length, st30Count: st30List.length, neatDropPct,
+    wkMod, wkVig, wkEqMins, wkDays,
+    latestHrv, hrv7, hrv30, hrvCount: hrvAll.length,
+    latestRhr, rhr7, rhr30, rhrCount: rhrAll.length,
+    lateCutoffM,
+    mealCorr: {
+      earlyHrv: mean(earlyHrv), lateHrv: mean(lateHrv),
+      earlyRhr: mean(earlyRhr), lateRhr: mean(lateRhr),
+      earlyN: earlyHrv.length || earlyRhr.length,
+      lateN: lateHrv.length || lateRhr.length
+    },
+    fuelCorr: {
+      underHrv: mean(underHrv), hitHrv: mean(hitHrv), overHrv: mean(overHrv),
+      underRhr: mean(underRhr), hitRhr: mean(hitRhr), overRhr: mean(overRhr),
+      underN: underHrv.length || underRhr.length,
+      hitN: hitHrv.length || hitRhr.length,
+      overN: overHrv.length || overRhr.length
+    },
+    activityFuelCorr: {
+      fueledHrv: mean(hiFueledHrv), underHrv: mean(hiUnderHrv),
+      fueledRhr: mean(hiFueledRhr), underRhr: mean(hiUnderRhr),
+      fueledN: hiFueledHrv.length || hiFueledRhr.length,
+      underN: hiUnderHrv.length || hiUnderRhr.length,
+      hiActThresh: Math.round(hiActThresh)
+    }
+  };
 }

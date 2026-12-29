@@ -3567,18 +3567,20 @@
 .ing-thumb {
   display: inline-block;
   flex-shrink: 0;
+  margin: 0;
+  padding: 0;
   border: none;
   border-radius: 0;
   background: transparent;
   object-fit: contain;
   vertical-align: middle;
-  transform: rotate(-5deg);
-  filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, 0.28));
-  transition: transform 0.16s ease;
+  image-rendering: -webkit-optimize-contrast;
+  transform: rotate(5deg);
+  transition: transform 0.14s ease;
 }
 .shop-row-main.has-photo:hover .ing-thumb,
 .pantry-card:hover .ing-thumb {
-  transform: rotate(-2deg) scale(1.1);
+  transform: rotate(5deg) scale(1.08);
 }
 .pantry-card-name,
 .shop-row-name,
@@ -3587,7 +3589,7 @@
 .log-detail-ing-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   max-width: 100%;
 }
@@ -3637,8 +3639,8 @@
   height: 100%;
   object-fit: contain;
   display: block;
-  transform: rotate(-4deg);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+  image-rendering: -webkit-optimize-contrast;
+  transform: rotate(5deg);
 }
 .im-photo-controls {
   display: flex;

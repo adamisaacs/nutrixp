@@ -458,7 +458,7 @@ function renderPantryStock() {
       <div class="pantry-card pantry-card-qol ${statusCls}">
         <div class="pantry-qol-top">
           <div class="pantry-qol-title-wrap">
-            <div class="pantry-card-name">${renderIngThumb(ing.id, 26)}<span>${esc(ing.name)}</span></div>
+            <div class="pantry-card-name">${renderIngThumb(ing.id, 18)}<span>${esc(ing.name)}</span></div>
             <div class="pantry-card-sub num">${unitMeta}</div>
           </div>
           <div class="pantry-qol-head-right">
@@ -675,7 +675,7 @@ function renderShoppingList() {
           : '';
       const subText = `${fmtVal(totalSrv, 2)} srv total${stockTag}`;
       const hasPhoto = !!getIngPhoto(ing.id);
-      const thumbHtml = renderIngThumb(ing.id, 26);
+      const thumbHtml = renderIngThumb(ing.id, 18);
       return `
         <div class="shop-row">
           <button type="button" class="shop-check-btn" data-shop-check="${item.id}" aria-label="Check off ${esc(ing.name)}" title="Check off & restock pantry"></button>

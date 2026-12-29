@@ -157,14 +157,43 @@ export function getPhotoStats(validIds = null) {
   return { count, bytes, approxKB: Math.round(bytes / 1024) };
 }
 
-export function renderIngThumb(ingId, size = 26, extraClass = '') {
+export function renderIngThumb(ingId, size = 18, extraClass = '') {
   const src = getIngPhoto(ingId);
   if (!src) return '';
   const cls = extraClass ? `ing-thumb ${extraClass}` : 'ing-thumb';
-  return `<img class="${cls}" src="${src}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;" loading="lazy" />`;
+  const maxW = Math.round(size * 1.25);
+  return `<img class="${cls}" src="${src}" alt="" height="${size}" style="height:${size}px;width:auto;max-width:${maxW}px;" loading="lazy" />`;
 }
 
-export function compressImageFile(file, maxDim = 512, quality = 0.80) {
+function getTrimBounds(img, origW, origH) {
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = origW;
+    probe.height = origH;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    pctx.clearRect(0, 0, origW, origH);
+    pctx.drawImage(img, 0, 0, origW, origH);
+    const data = pctx.getImageData(0, 0, origW, origH).data;
+    let minX = origW, minY = origH, maxX = -1, maxY = -1;
+    for (let y = 0; y < origH; y++) {
+      const rowOff = y * origW * 4;
+      for (let x = 0; x < origW; x++) {
+        if (data[rowOff + x * 4 + 3] > 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      return { sx: minX, sy: minY, sw: maxX - minX + 1, sh: maxY - minY + 1 };
+    }
+  } catch (_) {}
+  return { sx: 0, sy: 0, sw: origW, sh: origH };
+}
+
+export function compressImageFile(file, maxDim = 512, quality = 0.88) {
   return new Promise((resolve, reject) => {
     if (!file) { reject(new Error('No image selected')); return; }
     const reader = new FileReader();
@@ -176,15 +205,18 @@ export function compressImageFile(file, maxDim = 512, quality = 0.80) {
         try {
           const origW = img.naturalWidth || img.width || 1;
           const origH = img.naturalHeight || img.height || 1;
-          const scale = Math.min(1, maxDim / Math.max(origW, origH));
-          const width = Math.max(1, Math.round(origW * scale));
-          const height = Math.max(1, Math.round(origH * scale));
+          const { sx, sy, sw, sh } = getTrimBounds(img, origW, origH);
+          const scale = Math.min(1, maxDim / Math.max(sw, sh));
+          const width = Math.max(1, Math.round(sw * scale));
+          const height = Math.max(1, Math.round(sh * scale));
           const canvas = document.createElement('canvas');
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx.clearRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
 
           let dataUrl = canvas.toDataURL('image/webp', quality);
           let format = 'WebP';

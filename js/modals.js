@@ -74,6 +74,54 @@ function updateIngCostPreview() {
 document.getElementById('imServingsPerCont').addEventListener('input', updateIngCostPreview);
 document.getElementById('imContainerCost').addEventListener('input', updateIngCostPreview);
 
+export const DV_4_MAP = {
+  vitD:      { dv: 20,   unit: 'mcg', label: 'Vitamin D', dec: 1 },
+  calcium:   { dv: 1300, unit: 'mg',  label: 'Calcium',   dec: 0 },
+  iron:      { dv: 18,   unit: 'mg',  label: 'Iron',      dec: 1 },
+  potassium: { dv: 4700, unit: 'mg',  label: 'Potassium', dec: 0 }
+};
+export function convertDvToAmount(key, pct) {
+  const meta = DV_4_MAP[key];
+  const v = Number(pct);
+  if (!meta || !Number.isFinite(v) || v <= 0) return 0;
+  return Number(((v / 100) * meta.dv).toFixed(meta.dec));
+}
+export function convertAmountToDv(key, amt) {
+  const meta = DV_4_MAP[key];
+  const v = Number(amt);
+  if (!meta || !Number.isFinite(v) || v <= 0) return 0;
+  return Math.round((v / meta.dv) * 1000) / 10;
+}
+
+let imDvMode = false;
+function syncImDvUI(convertValues = false) {
+  const btn = document.getElementById('imDvToggleBtn');
+  if (btn) {
+    btn.classList.toggle('active', imDvMode);
+    btn.setAttribute('aria-pressed', String(imDvMode));
+    btn.innerHTML = imDvMode
+      ? 'Vit D / Ca / Fe / K: <strong>% DV</strong> → mg'
+      : 'Vit D / Ca / Fe / K: <strong>mg</strong> → % DV';
+  }
+  for (const [key, meta] of Object.entries(DV_4_MAP)) {
+    const lbl = document.querySelector(`label[for="im_${key}"]`);
+    if (lbl) lbl.textContent = `${meta.label} (${imDvMode ? '% DV' : meta.unit})`;
+    if (convertValues) {
+      const inp = document.getElementById(`im_${key}`);
+      if (inp && inp.value !== '') {
+        const raw = Number(inp.value);
+        if (Number.isFinite(raw) && raw > 0) {
+          inp.value = imDvMode ? convertAmountToDv(key, raw) : convertDvToAmount(key, raw);
+        }
+      }
+    }
+  }
+}
+document.getElementById('imDvToggleBtn')?.addEventListener('click', () => {
+  imDvMode = !imDvMode;
+  syncImDvUI(true);
+});
+
 function buildNutrientInputs(containerId, list, existingValues) {
   document.getElementById(containerId).innerHTML = list.map(n => {
     const val = (existingValues && existingValues[n.key]) ? existingValues[n.key] : '';
@@ -112,7 +160,9 @@ export function openIngModal(editIngId = null, source = 'builder', duplicateFrom
   document.getElementById('dupIngBtn').classList.toggle('hidden', !existing);
   document.getElementById('imAlsoFoodRow').classList.toggle('hidden', !!existing);
   document.getElementById('imAlsoSaveFood').checked = false;
+  imDvMode = false;
   buildNutrientInputs('imGroupMacro', NUTRIENTS, seed ? seed.nutrients : null);
+  syncImDvUI(false);
   syncIngStorageUI();
   syncBaseUnitIntoAllowed();
   ingBackdrop.classList.add('open');
@@ -191,7 +241,12 @@ document.getElementById('saveIngBtn').addEventListener('click', () => {
   const spcVal = document.getElementById('imServingsPerCont').value;
   const costVal = document.getElementById('imContainerCost').value;
   const nutrients = emptyNutrients();
-  document.querySelectorAll('[data-im-nutr]').forEach(inp => { const v = Number(inp.value); nutrients[inp.dataset.imNutr] = Number.isFinite(v) && v > 0 ? v : 0; });
+  document.querySelectorAll('[data-im-nutr]').forEach(inp => {
+    const key = inp.dataset.imNutr;
+    const v = Number(inp.value);
+    if (!Number.isFinite(v) || v <= 0) { nutrients[key] = 0; return; }
+    nutrients[key] = (imDvMode && DV_4_MAP[key]) ? convertDvToAmount(key, v) : v;
+  });
 
   const existingIng = store.ingModalState.editIngId
     ? store.state.ingredients.find(i => i.id === store.ingModalState.editIngId)

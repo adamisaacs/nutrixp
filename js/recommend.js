@@ -30,8 +30,7 @@ export const REC_MODES = [
   { id: 'balanced', label: 'Balanced' },
   { id: 'goals',    label: 'Hit Goals' },
   { id: 'light',    label: 'Light / Low-Dmg' },
-  { id: 'protein',  label: 'High Protein' },
-  { id: 'pantry',   label: 'Pantry Ready' }
+  { id: 'protein',  label: 'High Protein' }
 ];
 
 export function shortNutrLabel(nu) {
@@ -43,6 +42,7 @@ export function shortNutrLabel(nu) {
 }
 
 export function getRecommendedFoods(entries, activeFilters = [], recMode = 'balanced') {
+  recMode = REC_MODES.some(m => m.id === recMode) ? recMode : 'balanced';
   const totals = calcDayNutrients(store.currentDate);
   const hasLogs = hasDayLogs(store.currentDate);
   const calEff = getEffectiveTarget('calories');
@@ -93,30 +93,11 @@ export function getRecommendedFoods(entries, activeFilters = [], recMode = 'bala
     }
   }
 
-  const filters = Array.isArray(activeFilters)
-    ? activeFilters.filter(k => k && k !== 'all')
-    : (activeFilters && activeFilters !== 'all' ? [activeFilters] : []);
-  const eatenFoodIds = new Set(Object.keys(eatenCounts));
   const tod = getTimeOfDayMealTypes();
-  const mealSel = filters.filter(f => MEAL_FILTER_KEYS.includes(f));
-  const isExplicitMeal = mealSel.length > 0;
-  const activeMealTypes = isExplicitMeal ? mealSel : tod.types;
-  const effectiveFilters = recMode === 'pantry' && !filters.includes('in-pantry')
-    ? [...filters, 'in-pantry']
-    : filters;
-
-  // Determine candidate pool with guaranteed graceful fallback (never empty if foods exist)
-  let pool = [...store.state.foods];
-  let fallbackNote = '';
-  if (effectiveFilters.length > 0) {
-    const matching = pool.filter(f => matchesFoodFilters(f, effectiveFilters, eatenFoodIds));
-    if (matching.length > 0) {
-      pool = matching;
-    } else {
-      const fNames = effectiveFilters.map(k => MEAL_TYPES.find(m => m.id === k)?.label || (k === 'in-pantry' ? 'In Pantry' : k === 'not-eaten' ? "Haven't Eaten Today" : k)).join(' + ');
-      fallbackNote = `No foods match "${fNames}" — showing best available across all saved foods`;
-    }
-  }
+  const isExplicitMeal = false;
+  const activeMealTypes = tod.types;
+  const pool = [...store.state.foods];
+  const fallbackNote = '';
 
   const PRIORITY_W = { protein: 1.5, calories: 1.25, fiber: 1.3, potassium: 1.15, vitD: 1.1, iron: 1.1, calcium: 1.1 };
   const scored = [];
@@ -246,12 +227,12 @@ export function getRecommendedFoods(entries, activeFilters = [], recMode = 'bala
       score += 0.12;
       if (pros.length < 4) pros.push(`C:F ${qBadges.cf.toFixed(1)}:1`);
     }
-    // Pantry readiness & repeat status first (most actionable drawbacks)
+    // Pantry readiness & repeat status first (heavily derank out-of-pantry just like repeats)
     if (stockReady) {
-      score += (recMode === 'pantry' ? 0.65 : 0.20);
+      score += 0.20;
       if (pros.length < 2) pros.push(pantry.hasItems ? 'In pantry' : 'No pantry needed');
     } else {
-      score -= (recMode === 'pantry' ? 0.85 : 0.28);
+      score -= 4.2;
       if (cons.length < 4) {
         cons.push(`Missing ${pantry.missing[0] || 'items'}${pantry.missing.length > 1 ? ` +${pantry.missing.length - 1}` : ''}`);
       }
@@ -299,6 +280,9 @@ export function getRecommendedFoods(entries, activeFilters = [], recMode = 'bala
     if (eatenQty > 0) {
       tier = 'tradeoff';
       tierLabel = 'Repeat';
+    } else if (!stockReady) {
+      tier = 'tradeoff';
+      tierLabel = 'Out of Stock';
     } else if (unmet.length === 0 || isOverCal) {
       if (limitHitCount === 0 && !calOverage) { tier = 'best'; tierLabel = 'Clean Pick'; }
       else if (limitHitCount === 0 && calAdd <= 300) { tier = 'light'; tierLabel = 'Least Damage'; }
@@ -332,8 +316,9 @@ export function getRecommendedFoods(entries, activeFilters = [], recMode = 'bala
     });
   }
 
-  // Always rank uneaten foods above repeats, then best -> worst by net score
-  scored.sort((a, b) => (Number(a.eatenQty > 0) - Number(b.eatenQty > 0)) || (b.score - a.score) || (Number(b.stockReady) - Number(a.stockReady)) || a.food.name.localeCompare(b.food.name));
+  // Always rank uneaten in-stock foods above out-of-stock & repeats, then best -> worst by net score
+  const rankBucket = x => (x.eatenQty > 0 && !x.stockReady ? 2 : (x.eatenQty > 0 || !x.stockReady ? 1 : 0));
+  scored.sort((a, b) => (rankBucket(a) - rankBucket(b)) || (b.score - a.score) || a.food.name.localeCompare(b.food.name));
 
   // Build crisp live context summary for the banner
   const topNeeds = [...unmet]
@@ -354,7 +339,7 @@ export function getRecommendedFoods(entries, activeFilters = [], recMode = 'bala
 
   return {
     picks: scored.slice(0, 5),
-    todLabel: filters.length > 0 ? filters.map(k => MEAL_TYPES.find(m => m.id === k)?.label || (k === 'in-pantry' ? 'In Pantry' : k === 'not-eaten' ? 'Uneaten' : k)).join(' · ') : tod.label,
+    todLabel: tod.label,
     contextSummary: `${calPart} · ${needPart}${limitPart}`,
     fallbackNote,
     reason: 'ok'

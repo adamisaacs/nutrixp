@@ -2,7 +2,7 @@ import {
   store, shiftDateKey, parseDateKey, getLogicalTodayKey, fmtVal, fmtMoney, esc, renderIcon, parseLogicalMins, fmtLateCutoffLabel
 } from './store.js';
 import {
-  hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost, calcFoodNutrients, countBioGoals, calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcGarminCalibration, calcGarminStats
+  hasDayLogs, isDayIncomplete, getDayEntries, calcDayNutrients, calcDayCost, calcFoodNutrients, countBioGoals, calcAdaptiveTdee, calcMifflin, calcNavyBodyComp, calcGarminCalibration, calcGarminStats
 } from './nutrition.js';
 import {
   getDayGarmin
@@ -25,7 +25,7 @@ export function renderAnalysisTab() {
   let d14Count = 0, na14 = 0, k14 = 0, carb14 = 0, fib14 = 0;
   for (let i = 0; i < 14; i++) {
     const dk = shiftDateKey(store.currentDate, -i);
-    if (!hasDayLogs(dk)) continue;
+    if (!hasDayLogs(dk) || isDayIncomplete(dk)) continue;
     const dt = calcDayNutrients(dk);
     d14Count++;
     na14 += dt.sodium || 0;
@@ -537,7 +537,7 @@ function fmtHourDecimal(hr) {
 }
 
 function getDailyMetricValue(dk, key, wtByDate) {
-  const hasFood = hasDayLogs(dk);
+  const hasFood = hasDayLogs(dk) && !isDayIncomplete(dk);
   const g = getDayGarmin(dk);
   if (key === 'weight') return wtByDate[dk] ?? null;
   if (key === 'steps') return (g && Number.isFinite(Number(g.steps)) && Number(g.steps) > 0) ? Number(g.steps) : null;

@@ -1,8 +1,9 @@
+import { NUTRIENTS } from './constants.js';
 import {
   ensureDay, esc, fmtDateLabel, fmtMoney, fmtTime12, fmtVal, getLogicalTodayKey, isLateNightTimestamp, normalizeQty, nowTime, openConfirm, parseDateKey, parseLogicalMins, renderIcon, saveState, shiftDateKey, store, toast, uid
 } from './store.js';
 import {
-  applyEntryPantryDelta, calcFoodCost, calcFoodNutrients, captureDayStatus, createEntrySnapshot, diffDailyFlair, getEntryCost, getEntryDisplay, getEntryNutrients, getFoodPantryStatus
+  applyEntryPantryDelta, calcFoodCost, calcFoodNutrients, calcItemNutrients, captureDayStatus, createEntrySnapshot, diffDailyFlair, getEffectiveTarget, getEntryCost, getEntryDisplay, getEntryNutrients, getFoodPantryStatus, getIngredient, isDayIncomplete, setDayIncomplete
 } from './nutrition.js';
 import {
   REC_MODES, getFoodQualityBadges, getRecommendedFoods
@@ -49,6 +50,7 @@ const FOOD_MEAL_LABELS = {
   dinner: 'D',
   snack: 'S',
   'in-pantry': 'Pantry',
+  eaten: 'Eaten',
   'not-eaten': 'Uneaten'
 };
 
@@ -80,6 +82,9 @@ function matchesFoodFilters(food, filters, eatenFoodIds) {
   if (filters.includes('in-pantry')) {
     const ps = getFoodPantryStatus(food);
     if (ps.hasItems && !ps.inStock) return false;
+  }
+  if (filters.includes('eaten')) {
+    if (!eatenFoodIds.has(food.id)) return false;
   }
   if (filters.includes('not-eaten')) {
     if (eatenFoodIds.has(food.id)) return false;
@@ -133,6 +138,7 @@ const foodMealFilterBtn = document.getElementById('foodMealFilterBtn');
 if (foodMealFilterBtn) {
   foodMealFilterBtn.addEventListener('click', ev => {
     ev.stopPropagation();
+    if (store.state.ui.foodRecOnly) return;
     closeFoodSortMenu();
     const menu = document.getElementById('foodMealFilterMenu');
     if (!menu) return;
@@ -155,7 +161,11 @@ document.querySelectorAll('#foodMealFilterMenu .sort-opt').forEach(opt => {
     }
     const cur = new Set(getActiveFoodFilters());
     if (cur.has(key)) cur.delete(key);
-    else cur.add(key);
+    else {
+      if (key === 'eaten') cur.delete('not-eaten');
+      if (key === 'not-eaten') cur.delete('eaten');
+      cur.add(key);
+    }
     store.state.ui.foodFilters = [...cur];
     store.state.ui.foodMealFilter = cur.size === 1 ? [...cur][0] : 'all';
     saveState();
@@ -170,10 +180,118 @@ document.addEventListener('click', ev => {
 const foodRecToggleBtn = document.getElementById('foodRecToggleBtn');
 if (foodRecToggleBtn) {
   foodRecToggleBtn.addEventListener('click', () => {
-    store.state.ui.foodRecOnly = !store.state.ui.foodRecOnly;
+    const nextRec = !store.state.ui.foodRecOnly;
+    store.state.ui.foodRecOnly = nextRec;
+    if (nextRec) {
+      store.state.ui.foodFilters = [];
+      store.state.ui.foodMealFilter = 'all';
+      closeFoodMealMenu();
+    }
     saveState();
     renderFoodsTab();
   });
+}
+
+document.getElementById('incompleteDayBtn')?.addEventListener('click', () => {
+  const next = !isDayIncomplete(store.currentDate);
+  setDayIncomplete(store.currentDate, next);
+  saveState();
+  toast(next ? 'Marked Incomplete — excluded from averages & TDEE' : 'Restored day into averages & TDEE');
+  store.render(false);
+});
+
+export const logDetailBackdrop = document.getElementById('logDetailBackdrop');
+export function closeLogDetail() {
+  if (logDetailBackdrop) logDetailBackdrop.classList.remove('open');
+}
+document.getElementById('closeLogDetailBtn')?.addEventListener('click', closeLogDetail);
+document.getElementById('okLogDetailBtn')?.addEventListener('click', closeLogDetail);
+logDetailBackdrop?.addEventListener('click', ev => { if (ev.target === logDetailBackdrop) closeLogDetail(); });
+
+function openLogDetail(entryId) {
+  const entries = store.state.days[store.currentDate]?.modules?.nutrition?.entries || [];
+  const entry = entries.find(x => x.id === entryId);
+  if (!entry || !logDetailBackdrop) return;
+
+  const disp = getEntryDisplay(entry);
+  const q = normalizeQty(entry.qty) || 1;
+  const unitNutr = getEntryNutrients(entry);
+  const unitCost = getEntryCost(entry);
+  const totCost = unitCost * q;
+  const food = entry.foodId ? store.state.foods.find(f => f.id === entry.foodId) : null;
+
+  const titleEl = document.getElementById('logDetailTitle');
+  const subEl = document.getElementById('logDetailSub');
+  const bodyEl = document.getElementById('logDetailBody');
+  if (titleEl) titleEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;">${renderIcon(disp.icon, 20)}<span>${esc(disp.name)}</span></span>`;
+  if (subEl) {
+    subEl.textContent = `${fmtTime12(entry.timestamp)} · ${fmtVal(q, 2)}× serving${q === 1 ? '' : 's'}${totCost > 0 ? ' · ' + fmtMoney(totCost) : ''}${entry.isQuick ? ' · One-off Quick Log' : ''}`;
+  }
+
+  let ingHtml = '';
+  if (food && Array.isArray(food.items) && food.items.length > 0) {
+    const rows = food.items.map(it => {
+      const ing = getIngredient(it.ingId);
+      const ingName = ing ? ing.name : 'Removed Ingredient';
+      const baseAmt = Number(it.amount) || 0;
+      const totAmt = normalizeQty(baseAmt * q);
+      const itKcal = Math.round((calcItemNutrients(it).calories || 0) * q);
+      const mathNote = q !== 1 ? `<span class="log-detail-math">(${fmtVal(q, 2)} × ${fmtVal(baseAmt, 2)})</span>` : '';
+      return `
+        <div class="log-detail-ing-row">
+          <span class="log-detail-ing-name">${esc(ingName)}</span>
+          <span class="log-detail-ing-amt num"><strong>${fmtVal(totAmt, 2)} ${esc(it.unit || '')}</strong> ${mathNote}<span class="log-detail-kcal">${itKcal} kcal</span></span>
+        </div>
+      `;
+    }).join('');
+    ingHtml = `
+      <div class="log-detail-section">
+        <div class="log-detail-sec-title">Total Ingredients${q !== 1 ? ` (${fmtVal(q, 2)}× combined)` : ''}</div>
+        <div class="log-detail-ing-list">${rows}</div>
+      </div>
+    `;
+  } else {
+    const note = entry.isQuick
+      ? 'One-off Quick Log entry (no ingredient recipe).'
+      : 'Direct nutrition food (no ingredient breakdown).';
+    ingHtml = `<div class="log-detail-note">${note}</div>`;
+  }
+
+  const scaled = {};
+  for (const nu of NUTRIENTS) scaled[nu.key] = (Number(unitNutr[nu.key]) || 0) * q;
+
+  const macroStrip = `
+    <div class="log-detail-macros">
+      <div class="log-detail-macro"><div class="ldm-val num">${fmtVal(scaled.calories, 0)}</div><div class="ldm-lbl">kcal</div></div>
+      <div class="log-detail-macro"><div class="ldm-val num" style="color:var(--txt-sky);">${fmtVal(scaled.protein, 1)}g</div><div class="ldm-lbl">Protein</div></div>
+      <div class="log-detail-macro"><div class="ldm-val num" style="color:var(--txt-amber);">${fmtVal(scaled.totalCarbs, 1)}g</div><div class="ldm-lbl">Carbs</div></div>
+      <div class="log-detail-macro"><div class="ldm-val num" style="color:var(--txt-emerald);">${fmtVal(scaled.totalFat, 1)}g</div><div class="ldm-lbl">Fat</div></div>
+    </div>
+  `;
+
+  const detailRows = NUTRIENTS
+    .filter(nu => !['calories', 'protein', 'totalCarbs', 'totalFat'].includes(nu.key))
+    .filter(nu => (scaled[nu.key] || 0) > 0)
+    .map(nu => `
+      <div class="log-detail-nutr-row">
+        <span>${esc(nu.label)}</span>
+        <span class="num"><strong>${fmtVal(scaled[nu.key], nu.dec)}</strong> ${nu.unit}</span>
+      </div>
+    `).join('');
+
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      ${macroStrip}
+      ${ingHtml}
+      ${detailRows ? `
+        <div class="log-detail-section">
+          <div class="log-detail-sec-title">Full Nutrition Breakdown</div>
+          <div class="log-detail-nutr-grid">${detailRows}</div>
+        </div>
+      ` : ''}
+    `;
+  }
+  logDetailBackdrop.classList.add('open');
 }
 
 function getMealFilter() {
@@ -203,17 +321,25 @@ export function renderFoodsTab() {
       : `${parseDateKey(store.currentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} Log`;
   document.getElementById('todayLogTitle').textContent = logLabel;
   document.getElementById('logCountPill').textContent = String(entries.length);
+  const isInc = isDayIncomplete(store.currentDate);
   const summaryPill = document.getElementById('logSummaryPill');
   const clearBtn = document.getElementById('clearDayBtn');
+  const incBtn = document.getElementById('incompleteDayBtn');
+  const incBanner = document.getElementById('incompleteDayBanner');
   if (summaryPill) summaryPill.classList.toggle('hidden', isEmpty);
   if (clearBtn) clearBtn.classList.toggle('hidden', isEmpty);
+  if (incBtn) {
+    incBtn.classList.toggle('hidden', isEmpty && !isInc);
+    incBtn.classList.toggle('active', isInc);
+    incBtn.setAttribute('aria-pressed', String(isInc));
+    incBtn.textContent = isInc ? '✓ Incomplete' : 'Incomplete';
+  }
 
+  let totalKcal = 0, totalCost = 0;
   if (isEmpty) {
     document.getElementById('todayLogRows').innerHTML =
       '<div class="log-empty-hint">Nothing logged yet — tap a food below or use + Quick Log for a one-off meal.</div>';
   } else {
-
-    let totalKcal = 0, totalCost = 0;
     const ordered = entries.map((e, idx) => ({ e, idx, lm: parseLogicalMins(e.timestamp) ?? 9999 }))
       .sort((a, b) => (a.lm - b.lm) || (a.idx - b.idx));
 
@@ -230,9 +356,11 @@ export function renderFoodsTab() {
           <div class="log-row-left">
             <input class="log-time-input" type="time" value="${esc(e.timestamp)}" data-edit-time="${e.id}" aria-label="Edit time" />
             ${isLateNight ? '<span class="late-night-badge" title="Logged after midnight (end of this logical day)">+1d</span>' : ''}
-            <span>${renderIcon(disp.icon, 18)}</span>
-            <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(disp.name)}</span>
-            ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}
+            <button type="button" class="log-row-main clickable" data-log-detail="${e.id}" title="View total ingredients & nutrition facts">
+              <span>${renderIcon(disp.icon, 18)}</span>
+              <span class="log-row-name">${esc(disp.name)}</span>
+              ${e.isQuick ? '<span class="quick-badge">one-off</span>' : ''}
+            </button>
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <div class="log-qty-wrap">
@@ -282,7 +410,40 @@ export function renderFoodsTab() {
         store.render(false);
       }
     }));
+    document.querySelectorAll('[data-log-detail]').forEach(btn => btn.addEventListener('click', () => openLogDetail(btn.dataset.logDetail)));
     document.querySelectorAll('[data-row-del]').forEach(btn => btn.addEventListener('click', () => removeEntry(btn.dataset.rowDel)));
+  }
+
+  // Incomplete day banner (active notice OR gentle past low-cal prompt)
+  if (incBanner) {
+    const calTarget = Number(getEffectiveTarget('calories', store.currentDate)?.target) || 2000;
+    const isPastLowCal = !isInc && !isEmpty && store.currentDate < todayKey && totalKcal > 0 && calTarget > 0 && totalKcal < calTarget * 0.5;
+    if (isInc) {
+      incBanner.className = 'inc-day-banner is-active';
+      incBanner.innerHTML = `
+        <span>Excluded from averages, TDEE &amp; trends — entries stay visible.</span>
+        <button type="button" class="inc-banner-act" data-inc-set="0">Restore</button>
+      `;
+    } else if (isPastLowCal) {
+      const pct = Math.round((totalKcal / calTarget) * 100);
+      incBanner.className = 'inc-day-banner is-prompt';
+      incBanner.innerHTML = `
+        <span>Only ${pct}% of calorie target logged on this past day — exclude from averages?</span>
+        <button type="button" class="inc-banner-act" data-inc-set="1">Mark Incomplete</button>
+      `;
+    } else {
+      incBanner.className = 'inc-day-banner hidden';
+      incBanner.innerHTML = '';
+    }
+    incBanner.querySelectorAll('[data-inc-set]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const flag = btn.dataset.incSet === '1';
+        setDayIncomplete(store.currentDate, flag);
+        saveState();
+        toast(flag ? 'Marked Incomplete — excluded from averages & TDEE' : 'Restored day into averages & TDEE');
+        store.render(false);
+      });
+    });
   }
 
   // 2. SORTED FOODS (collapsible database below Today's Log)
@@ -303,11 +464,16 @@ export function renderFoodsTab() {
     opt.classList.toggle('active', !recOnly && opt.dataset.sort === sortMode);
   });
 
-  const activeFilters = getActiveFoodFilters();
+  const activeFilters = recOnly ? [] : getActiveFoodFilters();
   const mealLbl = document.getElementById('foodMealFilterLabel');
-  if (mealLbl) mealLbl.textContent = formatFoodFilterLabel(activeFilters);
+  if (mealLbl) mealLbl.textContent = recOnly ? 'All' : formatFoodFilterLabel(activeFilters);
   const mealBtn = document.getElementById('foodMealFilterBtn');
-  if (mealBtn) mealBtn.classList.toggle('is-filtered', activeFilters.length > 0);
+  if (mealBtn) {
+    mealBtn.disabled = recOnly;
+    mealBtn.classList.toggle('is-disabled', recOnly);
+    mealBtn.classList.toggle('is-filtered', !recOnly && activeFilters.length > 0);
+    if (recOnly) closeFoodMealMenu();
+  }
 
   const eatenSetForCounts = new Set(entries.filter(e => e.foodId).map(e => e.foodId));
   const FOOD_FILTER_BASE_LABELS = {
@@ -317,6 +483,7 @@ export function renderFoodsTab() {
     dinner: 'Dinner',
     snack: 'Snack',
     'in-pantry': 'In Pantry',
+    eaten: 'Have Eaten Today',
     'not-eaten': "Haven't Eaten Today"
   };
   const countFoodFilter = (k) => {
@@ -325,6 +492,8 @@ export function renderFoodsTab() {
     let testFilters;
     if (MEAL_FILTER_KEYS.includes(k)) {
       testFilters = [...activeFilters.filter(f => !MEAL_FILTER_KEYS.includes(f)), k];
+    } else if (k === 'eaten' || k === 'not-eaten') {
+      testFilters = [...activeFilters.filter(f => f !== 'eaten' && f !== 'not-eaten'), k];
     } else {
       testFilters = activeFilters.includes(k) ? activeFilters : [...activeFilters, k];
     }
@@ -345,7 +514,7 @@ export function renderFoodsTab() {
   const grid = document.getElementById('foodsGrid');
   grid.classList.toggle('rec-mode', recOnly);
   if (recOnly) {
-    const recMode = store.state.ui.recMode || 'balanced';
+    const recMode = REC_MODES.some(m => m.id === store.state.ui.recMode) ? store.state.ui.recMode : 'balanced';
     const { picks, todLabel, contextSummary, fallbackNote } = getRecommendedFoods(entries, activeFilters, recMode);
     if (recBanner) {
       const modePills = REC_MODES.map(m =>

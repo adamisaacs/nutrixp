@@ -5,7 +5,7 @@ import {
   store, saveState, toDateKey, getDayCutoffHour, getLogicalTodayKey, parseLogicalMins, parseDateKey, shiftDateKey, fmtDateLabel, fmtTime12, fmtVal, fmtMoney, esc, renderIcon, normalizeQty, syncSvgDimensions, getLateMealCutoffMins, fmtLateCutoffLabel
 } from './store.js';
 import {
-  hasDayLogs, getDayEntries, calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost, getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries, calcAdaptiveTdee
+  hasDayLogs, isDayIncomplete, getDayEntries, calcDayNutrients, calcDayCost, getEntryNutrients, getEntryCost, getNutrientDenom, getEffectiveTarget, countBioGoals, countBioGoalsMet, computeWeightEwmaSeries, calcAdaptiveTdee
 } from './nutrition.js';
 import {
   getDayGarmin
@@ -331,7 +331,7 @@ function renderRecapsTab() {
   for (let i = 0; i < b.totalDays; i++) {
     const dk = shiftDateKey(b.startKey, i);
     const entries = getDayEntries(dk);
-    if (!entries.length) continue;
+    if (!entries.length || isDayIncomplete(dk)) continue;
     daysLogged++;
     const dt = calcDayNutrients(dk);
     const dc = calcDayCost(dk);
@@ -470,6 +470,52 @@ function renderRecapsTab() {
 
 
 /* ==================== HEATMAP (7 DAYS ACROSS, VERTICAL WEEKDAYS) ==================== */
+export function classifyHeatmapCell(metric, val, ctx = {}) {
+  const totalNu = Math.max(1, Number(ctx.totalNu) || SCORED_NUTRIENTS.length || 15);
+  if (metric === 'bio') {
+    if (val >= totalNu - 1) return 'lvl-gold';
+    if (val >= Math.round(totalNu * 0.80)) return 'lvl-4';
+    if (val >= Math.round(totalNu * 0.66)) return 'lvl-3';
+    if (val >= Math.round(totalNu * 0.46)) return 'lvl-2';
+    return 'lvl-1';
+  }
+  if (metric === 'bio-goals') {
+    const gPct = val / totalNu;
+    return gPct >= 0.8 ? 'lvl-gold' : gPct >= 0.55 ? 'goal-4' : gPct >= 0.35 ? 'goal-3' : gPct >= 0.15 ? 'goal-2' : 'goal-1';
+  }
+  if (metric === 'bio-overs') {
+    return val === 0 ? 'lvl-3' : val === 1 ? 'warn-hi' : val === 2 ? 'over-hi' : 'over-max';
+  }
+  if (metric === 'calories') {
+    const target = Number(ctx.calTarget) > 0 ? Number(ctx.calTarget) : 2000;
+    const pct = val / target;
+    if (pct > 1.15) return 'over-max';
+    if (pct > 1.07) return 'warn-hi';
+    if (pct >= 0.95) return 'lvl-gold';
+    if (pct >= 0.86) return 'lvl-4';
+    if (pct >= 0.76) return 'lvl-3';
+    if (pct >= 0.65) return 'lvl-2';
+    return 'lvl-1';
+  }
+  if (metric === 'protein') {
+    const pGoal = Number(ctx.proGoal) > 0 ? Number(ctx.proGoal) : 120;
+    const pPct = val / pGoal;
+    if (pPct >= 1.0) return 'lvl-gold';
+    if (pPct >= 0.88) return 'lvl-4';
+    if (pPct >= 0.75) return 'lvl-3';
+    if (pPct >= 0.62) return 'lvl-2';
+    return 'lvl-1';
+  }
+  // spend: <=10 gold, 10.01–18 green scale, 18.01–25 amber to red, >25 solid red
+  if (val <= 10) return 'lvl-gold';
+  if (val <= 12.5) return 'lvl-4';
+  if (val <= 15.5) return 'lvl-3';
+  if (val <= 18) return 'lvl-2';
+  if (val <= 21.5) return 'warn-hi';
+  if (val <= 25) return 'over-hi';
+  return 'over-max';
+}
+
 function renderHeatmapTab() {
   document.querySelectorAll('[data-hm-metric]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.hmMetric === hmMetric);
@@ -496,9 +542,9 @@ function renderHeatmapTab() {
     const dk = shiftDateKey(startSun, i);
     const future = dk > todayKey;
     const hasLog = !future && hasDayLogs(dk);
+    const incomplete = hasLog && isDayIncomplete(dk);
     let bio = 0, bioGoal = 0, bioOver = 0, cal = 0, pro = 0, cost = 0, val = 0, cls = 'lvl-0', txt = '';
     if (hasLog) {
-      loggedCount++;
       const dt = calcDayNutrients(dk);
       cal = dt.calories || 0;
       pro = dt.protein || 0;
@@ -507,52 +553,47 @@ function renderHeatmapTab() {
       bio = bioObj.minMet;
       bioGoal = bioObj.goalMet;
       bioOver = bioObj.overCount || 0;
-      bioSum += bio;
-      bioGoalSum += bioGoal;
-      bioOverSum += bioOver;
 
       const totalNu = Math.max(1, SCORED_NUTRIENTS.length);
+      const dayCalTarget = Number(getEffectiveTarget('calories', dk)?.target) || calTarget;
+      const proGoal = Number(getEffectiveTarget('protein', dk)?.target) || proTarget || 120;
       if (hmMetric === 'bio') {
         val = bio;
-        const pct = bio / totalNu;
-        cls = pct >= 1 ? 'lvl-gold' : pct >= 0.85 ? 'lvl-4' : pct >= 0.65 ? 'lvl-3' : pct >= 0.4 ? 'lvl-2' : 'lvl-1';
+        cls = classifyHeatmapCell('bio', bio, { totalNu });
         txt = String(bio);
       } else if (hmMetric === 'bio-goals') {
         val = bioGoal;
-        const gPct = bioGoal / totalNu;
-        cls = gPct >= 0.8 ? 'lvl-gold' : gPct >= 0.55 ? 'goal-4' : gPct >= 0.35 ? 'goal-3' : gPct >= 0.15 ? 'goal-2' : 'goal-1';
+        cls = classifyHeatmapCell('bio-goals', bioGoal, { totalNu });
         txt = String(bioGoal);
       } else if (hmMetric === 'bio-overs') {
         val = bioOver;
-        cls = bioOver === 0 ? 'lvl-3' : bioOver === 1 ? 'warn-hi' : bioOver === 2 ? 'over-hi' : 'over-max';
+        cls = classifyHeatmapCell('bio-overs', bioOver);
         txt = String(bioOver);
       } else if (hmMetric === 'calories') {
         val = cal;
-        const pct = calTarget > 0 ? cal / calTarget : 0;
-        cls = pct > 1.18 ? 'warn-hi' : pct >= 0.95 ? 'lvl-gold' : pct >= 0.85 ? 'lvl-4' : pct >= 0.7 ? 'lvl-3' : pct >= 0.5 ? 'lvl-2' : 'lvl-1';
+        const pct = dayCalTarget > 0 ? cal / dayCalTarget : 0;
+        cls = classifyHeatmapCell('calories', cal, { calTarget: dayCalTarget });
         txt = Math.round(pct * 100) + '%';
       } else if (hmMetric === 'protein') {
         val = pro;
-        const proT = getEffectiveTarget('protein', dk);
-        const pMin = Number(proT.min) || 60;
-        const pGoal = Number(proT.target) || proTarget || 120;
-        const span = Math.max(1, pGoal - pMin);
-        cls = pro >= pGoal
-          ? 'lvl-gold'
-          : pro >= pMin
-            ? (pro >= pMin + span * 0.65 ? 'lvl-4' : pro >= pMin + span * 0.3 ? 'lvl-3' : 'lvl-2')
-            : 'lvl-1';
+        cls = classifyHeatmapCell('protein', pro, { proGoal });
         txt = Math.round(pro) + 'g';
       } else {
         val = cost;
-        cls = cost >= 28 ? 'over-hi' : cost >= 18 ? 'warn-hi' : cost >= 10 ? 'lvl-3' : cost > 0 ? 'lvl-2' : 'lvl-1';
+        cls = classifyHeatmapCell('spend', cost);
         txt = cost > 0 ? '$' + Math.round(cost) : '$0';
       }
-      const dow = i % 7;
-      dowBuckets[dow].count++;
-      dowBuckets[dow].sum += val;
+      if (!incomplete) {
+        loggedCount++;
+        bioSum += bio;
+        bioGoalSum += bioGoal;
+        bioOverSum += bioOver;
+        const dow = i % 7;
+        dowBuckets[dow].count++;
+        dowBuckets[dow].sum += val;
+      }
     }
-    dayData[dk] = { dk, future, hasLog, bio, bioGoal, bioOver, cal, pro, cost, val, cls, txt };
+    dayData[dk] = { dk, future, hasLog, incomplete, bio, bioGoal, bioOver, cal, pro, cost, val, cls, txt };
   }
 
   // Render 12 rows (Sun -> Sat columns)
@@ -564,7 +605,7 @@ function renderHeatmapTab() {
     for (let d = 0; d < 7; d++) {
       const dk = shiftDateKey(wkStart, d);
       const c = dayData[dk];
-      const extra = (c.future ? ' future' : '') + (dk === todayKey ? ' today-ring' : '') + (dk === hmSelectedDate ? ' selected' : '');
+      const extra = (c.future ? ' future' : '') + (c.incomplete ? ' incomplete-day' : '') + (dk === todayKey ? ' today-ring' : '') + (dk === hmSelectedDate ? ' selected' : '');
       cells += `<button type="button" class="hm-cell ${c.cls}${extra} num" data-hm-day="${dk}" title="${dk}">${c.hasLog ? c.txt : ''}</button>`;
     }
     rowsHtml.push(`<div class="hm-week-row">${cells}</div>`);
@@ -574,13 +615,17 @@ function renderHeatmapTab() {
   // Legend
   const legendEl = document.getElementById('hmLegend');
   if (hmMetric === 'spend') {
-    legendEl.innerHTML = '<span>$0</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span>High $</span>';
+    legendEl.innerHTML = '<span>≤$10</span><span class="hm-leg-sq lvl-gold"></span><span class="hm-leg-sq lvl-4"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-2"></span><span>$18</span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-hi"></span><span class="hm-leg-sq over-max"></span><span>$25+</span>';
+  } else if (hmMetric === 'calories') {
+    legendEl.innerHTML = '<span>&lt;65%</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span class="hm-leg-sq lvl-gold"></span><span>95–107%</span><span class="hm-leg-sq warn-hi"></span><span class="hm-leg-sq over-max"></span><span>115%+</span>';
+  } else if (hmMetric === 'protein') {
+    legendEl.innerHTML = '<span>&lt;62%</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span class="hm-leg-sq lvl-gold"></span><span>100%+</span>';
   } else if (hmMetric === 'bio-goals') {
     legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq goal-1"></span><span class="hm-leg-sq goal-2"></span><span class="hm-leg-sq goal-3"></span><span class="hm-leg-sq goal-4"></span><span class="hm-leg-sq lvl-gold"></span><span>12–15 ★</span>';
   } else if (hmMetric === 'bio-overs') {
     legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-3"></span><span>0</span><span class="hm-leg-sq warn-hi"></span><span>1</span><span class="hm-leg-sq over-hi"></span><span>2</span><span class="hm-leg-sq over-max"></span><span>3+ over</span>';
   } else {
-    legendEl.innerHTML = '<span>No log</span><span class="hm-leg-sq lvl-0"></span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span>Min</span><span class="hm-leg-sq lvl-gold"></span><span>All</span>';
+    legendEl.innerHTML = '<span>&lt;7</span><span class="hm-leg-sq lvl-1"></span><span class="hm-leg-sq lvl-2"></span><span class="hm-leg-sq lvl-3"></span><span class="hm-leg-sq lvl-4"></span><span class="hm-leg-sq lvl-gold"></span><span>14–15</span>';
   }
 
   // Click handler for inspecting any day square
@@ -596,6 +641,7 @@ function renderHeatmapTab() {
     } else {
       detailBar.innerHTML = `
         <strong>${dStr}</strong>
+        ${c.incomplete ? '<span class="hm-inc-tag">Incomplete · excluded</span>' : ''}
         <span class="num"><span style="color:var(--txt-emerald);">Bio: ${c.bio}</span> <span style="color:var(--txt-gold);">(${c.bioGoal})</span>/${SCORED_NUTRIENTS.length}${c.bioOver > 0 ? ` <span style="color:var(--txt-rose);">· ${c.bioOver} over</span>` : ''}</span>
         <span class="num">Cal: ${fmtVal(c.cal, 0)} kcal</span>
         <span class="num" style="color:var(--txt-sky);">Pro: ${fmtVal(c.pro, 0)}g</span>
@@ -690,7 +736,7 @@ function renderTimingTab() {
 
   for (let i = 13; i >= 0; i--) {
     const dk = shiftDateKey(store.currentDate, -i);
-    const entries = getDayEntries(dk);
+    const entries = isDayIncomplete(dk) ? [] : getDayEntries(dk);
     const short = parseDateKey(dk).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const timed = [];
     for (const e of entries) {
@@ -1057,7 +1103,7 @@ export function renderTrendsTab() {
   let loggedDays = 0;
   for (let i = range - 1; i >= 0; i--) {
     const dk = shiftDateKey(store.currentDate, -i);
-    const hasLog = hasDayLogs(dk);
+    const hasLog = hasDayLogs(dk) && !isDayIncomplete(dk);
     if (hasLog) loggedDays++;
     const val = calcDayNutrients(dk)[nu.key] || 0;
     const pct = Math.round((val / denom) * 100);

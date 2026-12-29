@@ -9,7 +9,7 @@ import {
 } from './sync.js';
 import { syncProfileInputs, renderProfileDerived } from './profile.js';
 import {
-  renderFoodsTab
+  renderFoodsTab, logDetailBackdrop, closeLogDetail
 } from './foods.js';
 import {
   ingBackdrop, closeIngModal, builderBackdrop, closeBuilder, quickLogBackdrop, closeQuickLogModal
@@ -252,6 +252,7 @@ if (typeof ResizeObserver !== 'undefined') {
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   if (confirmBackdrop.classList.contains('open')) closeConfirm();
+  else if (logDetailBackdrop && logDetailBackdrop.classList.contains('open')) closeLogDetail();
   else if (culpritBackdrop.classList.contains('open')) closeCulpritModal();
   else if (quickLogBackdrop.classList.contains('open')) closeQuickLogModal();
   else if (ingBackdrop.classList.contains('open')) closeIngModal();

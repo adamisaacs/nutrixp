@@ -2,7 +2,7 @@ import {
   CALORIE_SCALED_NUTRIENTS, NUTRIENTS, NUTRIENT_MAP, SCORED_NUTRIENTS
 } from './constants.js';
 import {
-  emptyNutrients, getLateMealCutoffMins, getLogicalTodayKey, normalizeQty, parseDateKey, parseLogicalMins, shiftDateKey, store, uid
+  emptyNutrients, ensureDay, getLateMealCutoffMins, getLogicalTodayKey, normalizeQty, parseDateKey, parseLogicalMins, shiftDateKey, store, uid
 } from './store.js';
 import {
   getDayGarmin, getGarminDayList
@@ -87,6 +87,14 @@ export function getEntryCost(entry) {
 }
 export function hasDayLogs(dateKey) {
   return ((store.state.days[dateKey]?.modules?.nutrition?.entries) || []).length > 0;
+}
+export function isDayIncomplete(dateKey) {
+  return !!store.state.days[dateKey]?.modules?.nutrition?.incomplete;
+}
+export function setDayIncomplete(dateKey, flag) {
+  const day = ensureDay(dateKey);
+  if (flag) day.modules.nutrition.incomplete = true;
+  else delete day.modules.nutrition.incomplete;
 }
 export function calcDayNutrients(dateKey) {
   const sum = emptyNutrients();
@@ -301,7 +309,7 @@ export function calcRollingCalorieBudget(dateKey = null) {
   let watchDaysUsed = 0;
   for (let i = 1; i <= 6; i++) {
     const dk = shiftDateKey(dkNow, -i);
-    if (!hasDayLogs(dk)) continue;
+    if (!hasDayLogs(dk) || isDayIncomplete(dk)) continue;
     const eaten = calcDayNutrients(dk).calories || 0;
     let watchOffset = 0;
     if (hasWatchBaseline) {
@@ -475,24 +483,29 @@ export function calcMonthStats(year, monthIdx) {
     const dayNutr = calcDayNutrients(key);
     const dayCals = dayNutr.calories;
     const dayPro = dayNutr.protein;
+    const incomplete = isDayIncomplete(key);
     const foodsToday = [];
     if (entries.length > 0) {
-      loggedDays++;
-      totalCost += dayCost;
-      totalCals += dayCals;
-      totalProtein += dayPro;
       for (const e of entries) {
         const disp = getEntryDisplay(e);
         const qty = normalizeQty(e.qty) || 1;
         const fc = getEntryCost(e);
         const keyId = e.foodId || `snap_${disp.name}`;
         foodsToday.push(disp.name);
-        if (!foodMap[keyId]) foodMap[keyId] = { name: disp.name, icon: disp.icon, servings: 0, unitCost: fc, totalCost: 0 };
-        foodMap[keyId].servings = normalizeQty(foodMap[keyId].servings + qty);
-        foodMap[keyId].totalCost += fc * qty;
+        if (!incomplete) {
+          if (!foodMap[keyId]) foodMap[keyId] = { name: disp.name, icon: disp.icon, servings: 0, unitCost: fc, totalCost: 0 };
+          foodMap[keyId].servings = normalizeQty(foodMap[keyId].servings + qty);
+          foodMap[keyId].totalCost += fc * qty;
+        }
+      }
+      if (!incomplete) {
+        loggedDays++;
+        totalCost += dayCost;
+        totalCals += dayCals;
+        totalProtein += dayPro;
       }
     }
-    daily.push({ day: d, key, cost: dayCost, cals: dayCals, hasLog: entries.length > 0, foods: [...new Set(foodsToday)] });
+    daily.push({ day: d, key, cost: dayCost, cals: dayCals, hasLog: entries.length > 0, incomplete, foods: [...new Set(foodsToday)] });
   }
   const avgPerDay = loggedDays > 0 ? totalCost / loggedDays : 0;
   const projected = avgPerDay * daysInMonth;
@@ -604,7 +617,7 @@ export function calcAdaptiveTdee() {
   const fullCals = [];
   for (let i = 0; i <= spanDays; i++) {
     const dk = shiftDateKey(startDate, i);
-    if (hasDayLogs(dk)) {
+    if (hasDayLogs(dk) && !isDayIncomplete(dk)) {
       const c = calcDayNutrients(dk).calories;
       if (c > 0) {
         allCals.push(c);

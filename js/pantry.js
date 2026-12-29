@@ -604,6 +604,14 @@ function renderPantryStock() {
   );
 }
 
+let openShopFracId = null;
+document.addEventListener('click', ev => {
+  if (openShopFracId && !ev.target.closest('.shop-frac-wrap')) {
+    openShopFracId = null;
+    renderShoppingList();
+  }
+});
+
 function renderShoppingList() {
   const listEl = document.getElementById('pantryShopList');
   const totalEl = document.getElementById('shopEstTotalPill');
@@ -644,11 +652,19 @@ function renderShoppingList() {
           </div>
           <div class="shop-row-right">
             <div class="shop-qty-wrap">
-              <button type="button" class="log-qty-btn" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Decrease 0.25 container">−</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="-1" data-shop-id="${item.id}" title="Decrease 1 container">−</button>
               <input class="shop-qty-input num" type="number" step="any" inputmode="decimal" min="0.25" value="${fmtVal(qty, 2)}" data-shop-qty-set="${item.id}" aria-label="Containers" />
-              <button type="button" class="log-qty-btn" data-shop-qty="0.25" data-shop-id="${item.id}" title="Increase 0.25 container">+</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="1" data-shop-id="${item.id}" title="Increase 1 container">+</button>
             </div>
-            <button type="button" class="shop-plus1-btn num" data-shop-qty="1" data-shop-id="${item.id}" title="Add 1 full container">+1</button>
+            <div class="shop-frac-wrap">
+              <button type="button" class="shop-frac-btn${openShopFracId === item.id ? ' active' : ''}" data-shop-frac-toggle="${item.id}" aria-expanded="${String(openShopFracId === item.id)}" title="Fractional adjust (±¼, ±½)">±</button>
+              <div class="shop-frac-pop${openShopFracId === item.id ? '' : ' hidden'}" role="menu">
+                <button type="button" class="shop-frac-opt neg num" data-shop-qty="-0.5" data-shop-id="${item.id}" title="Subtract ½">−½</button>
+                <button type="button" class="shop-frac-opt neg num" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Subtract ¼">−¼</button>
+                <button type="button" class="shop-frac-opt pos num" data-shop-qty="0.25" data-shop-id="${item.id}" title="Add ¼">+¼</button>
+                <button type="button" class="shop-frac-opt pos num" data-shop-qty="0.5" data-shop-id="${item.id}" title="Add ½">+½</button>
+              </div>
+            </div>
             <label class="shop-price-wrap" title="Container price (updates Spending too)">
               <span>$</span>
               <input class="shop-price-input num" type="number" step="any" inputmode="decimal" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Price per container" />
@@ -668,11 +684,19 @@ function renderShoppingList() {
           </div>
           <div class="shop-row-right">
             <div class="shop-qty-wrap">
-              <button type="button" class="log-qty-btn" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Decrease 0.25">−</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="-1" data-shop-id="${item.id}" title="Decrease 1">−</button>
               <input class="shop-qty-input num" type="number" step="any" inputmode="decimal" min="0.25" value="${fmtVal(qty, 2)}" data-shop-qty-set="${item.id}" aria-label="Quantity" />
-              <button type="button" class="log-qty-btn" data-shop-qty="0.25" data-shop-id="${item.id}" title="Increase 0.25">+</button>
+              <button type="button" class="log-qty-btn" data-shop-qty="1" data-shop-id="${item.id}" title="Increase 1">+</button>
             </div>
-            <button type="button" class="shop-plus1-btn num" data-shop-qty="1" data-shop-id="${item.id}" title="Add 1">+1</button>
+            <div class="shop-frac-wrap">
+              <button type="button" class="shop-frac-btn${openShopFracId === item.id ? ' active' : ''}" data-shop-frac-toggle="${item.id}" aria-expanded="${String(openShopFracId === item.id)}" title="Fractional adjust (±¼, ±½)">±</button>
+              <div class="shop-frac-pop${openShopFracId === item.id ? '' : ' hidden'}" role="menu">
+                <button type="button" class="shop-frac-opt neg num" data-shop-qty="-0.5" data-shop-id="${item.id}" title="Subtract ½">−½</button>
+                <button type="button" class="shop-frac-opt neg num" data-shop-qty="-0.25" data-shop-id="${item.id}" title="Subtract ¼">−¼</button>
+                <button type="button" class="shop-frac-opt pos num" data-shop-qty="0.25" data-shop-id="${item.id}" title="Add ¼">+¼</button>
+                <button type="button" class="shop-frac-opt pos num" data-shop-qty="0.5" data-shop-id="${item.id}" title="Add ½">+½</button>
+              </div>
+            </div>
             <label class="shop-price-wrap" title="Estimated unit price">
               <span>$</span>
               <input class="shop-price-input num" type="number" step="any" inputmode="decimal" min="0" placeholder="0.00" value="${price !== '' ? Number(price).toFixed(2) : ''}" data-shop-price="${item.id}" aria-label="Estimated price" />
@@ -726,9 +750,20 @@ function renderShoppingList() {
     });
   });
 
-  // Container qty stepper (-0.25 / +0.25 / +1)
+  // Toggle fractional ± popover
+  listEl.querySelectorAll('[data-shop-frac-toggle]').forEach(btn => {
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const id = btn.dataset.shopFracToggle;
+      openShopFracId = (openShopFracId === id) ? null : id;
+      renderShoppingList();
+    });
+  });
+
+  // Container qty stepper (±1 default + ±¼ / ±½ fractional popover)
   listEl.querySelectorAll('[data-shop-qty]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', ev => {
+      if (btn.classList.contains('shop-frac-opt')) ev.stopPropagation();
       const item = getShoppingList().find(x => x.id === btn.dataset.shopId);
       if (!item) return;
       const cur = Math.max(0.25, Number(item.containers) || 1);

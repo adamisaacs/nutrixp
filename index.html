@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.21" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.21" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.21" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.22" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.22" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.22" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -287,10 +287,12 @@
           </button>
           <div class="log-head-right">
             <span class="log-summary-pill num hidden" id="logSummaryPill">0 kcal</span>
+            <button type="button" class="btn inc-day-btn hidden" id="incompleteDayBtn" aria-pressed="false" title="Exclude this day from TDEE, trends, and averages">Incomplete</button>
             <button type="button" class="btn hidden" id="clearDayBtn" style="height:28px;font-size:11.5px;padding:0 10px;">Clear Day</button>
           </div>
         </div>
         <div class="coll-body" id="todayLogBody">
+          <div class="inc-day-banner hidden" id="incompleteDayBanner"></div>
           <div class="log-rows" id="todayLogRows"></div>
         </div>
         <div class="log-footer" id="todayLogFooter">
@@ -321,6 +323,7 @@
                 <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="snack" role="menuitemcheckbox" aria-checked="false"><span>Snack</span><span class="fchk-box"></span></button>
                 <div class="filter-menu-sep"></div>
                 <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="in-pantry" role="menuitemcheckbox" aria-checked="false"><span>In Pantry</span><span class="fchk-box"></span></button>
+                <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="eaten" role="menuitemcheckbox" aria-checked="false"><span>Have Eaten Today</span><span class="fchk-box"></span></button>
                 <button type="button" class="sort-opt filter-chk-opt" data-meal-filter="not-eaten" role="menuitemcheckbox" aria-checked="false"><span>Haven't Eaten Today</span><span class="fchk-box"></span></button>
               </div>
             </div>
@@ -843,7 +846,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.21</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.22</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -1065,9 +1068,9 @@
       <button type="button" class="storage-seg-btn" data-im-storage="freezer" aria-pressed="false">Freezer</button>
     </div>
 
-    <div class="sub-label" style="margin-top:10px;">
+    <div class="sub-label" style="margin-top:10px;align-items:center;">
       <span>Nutrition Facts (Per 1 Serving)</span>
-      <span style="font-weight:500;text-transform:none;letter-spacing:0;">Blank = 0</span>
+      <button type="button" class="dv-toggle-btn" id="imDvToggleBtn" aria-pressed="false" title="Switch Vitamin D, Calcium, Iron & Potassium between mg/mcg and % Daily Value">Vit D / Ca / Fe / K: <strong>mg</strong> → % DV</button>
     </div>
 
     <details class="nutr-group" open>
@@ -1249,6 +1252,21 @@
     <div class="modal-foot">
       <button type="button" class="btn" id="cancelLogConfirmBtn">Cancel</button>
       <button type="button" class="btn btn-primary" id="confirmLogFoodBtn">Log Food</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGGED MEAL DETAIL MODAL -->
+<div class="modal-backdrop" id="logDetailBackdrop" role="dialog" aria-modal="true" style="z-index:72;">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <h2 class="modal-title" id="logDetailTitle">Logged Meal</h2>
+      <button class="icon-btn" id="closeLogDetailBtn" aria-label="Close">✕</button>
+    </div>
+    <div id="logDetailSub" style="font-size:12px;color:var(--text-muted);margin-bottom:12px;"></div>
+    <div id="logDetailBody"></div>
+    <div class="modal-footer" style="margin-top:14px;">
+      <button type="button" class="btn btn-primary" id="okLogDetailBtn">Close</button>
     </div>
   </div>
 </div>

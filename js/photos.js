@@ -157,7 +157,7 @@ export function getPhotoStats(validIds = null) {
   return { count, bytes, approxKB: Math.round(bytes / 1024) };
 }
 
-export function renderIngThumb(ingId, size = 22, extraClass = '') {
+export function renderIngThumb(ingId, size = 26, extraClass = '') {
   const src = getIngPhoto(ingId);
   if (!src) return '';
   const cls = extraClass ? `ing-thumb ${extraClass}` : 'ing-thumb';
@@ -183,13 +183,14 @@ export function compressImageFile(file, maxDim = 512, quality = 0.80) {
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
 
           let dataUrl = canvas.toDataURL('image/webp', quality);
           let format = 'WebP';
           if (!dataUrl.startsWith('data:image/webp')) {
-            dataUrl = canvas.toDataURL('image/jpeg', Math.min(0.85, quality + 0.02));
-            format = 'JPEG';
+            dataUrl = canvas.toDataURL('image/png');
+            format = 'PNG';
           }
           resolve({
             dataUrl,

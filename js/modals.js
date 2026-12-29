@@ -576,7 +576,7 @@ function renderIngSearch() {
     return `
       <div class="ing-lib-card">
         <button type="button" class="ing-lib-pick" data-pick-ing="${ing.id}">
-          <div class="ing-lib-name" style="font-weight:650;">${renderIngThumb(ing.id, 20)}<span>${esc(ing.name)}</span></div>
+          <div class="ing-lib-name" style="font-weight:650;">${renderIngThumb(ing.id, 24)}<span>${esc(ing.name)}</span></div>
           <div class="ing-result-cat">${fmtVal(ing.baseAmt, 2)} ${esc(ing.baseUnit)} · ${fmtVal(ing.nutrients.calories, 0)} kcal${costStr} · Units: ${ing.allowedUnits.join(', ')}</div>
         </button>
         <button type="button" class="icon-btn" style="width:28px;height:28px;" data-edit-ing="${ing.id}" title="Edit ingredient">
@@ -608,7 +608,7 @@ function renderSelectedIngs() {
       const n = calcItemNutrients(ing, it.amount, it.unit);
       return `
         <div class="sel-ing-row" data-bi="${it.id}">
-          <div class="sel-ing-name">${ing ? renderIngThumb(ing.id, 20) : ''}<span>${esc(ing ? ing.name : 'Removed')}</span></div>
+          <div class="sel-ing-name">${ing ? renderIngThumb(ing.id, 24) : ''}<span>${esc(ing ? ing.name : 'Removed')}</span></div>
           <input type="number" step="any" min="0" value="${it.amount}" data-bi-amt="${it.id}" />
           <select data-bi-unit="${it.id}">${units.map(u => `<option value="${esc(u)}"${it.unit === u ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>
           <div class="sel-ing-kcal num">${fmtVal(n.calories, 0)} kcal</div>

@@ -242,7 +242,7 @@ function openLogDetail(entryId) {
       const mathNote = q !== 1 ? `<span class="log-detail-math">(${fmtVal(q, 2)} × ${fmtVal(baseAmt, 2)})</span>` : '';
       return `
         <div class="log-detail-ing-row">
-          <span class="log-detail-ing-name">${renderIngThumb(it.ingId, 20)}<span>${esc(ingName)}</span></span>
+          <span class="log-detail-ing-name">${renderIngThumb(it.ingId, 24)}<span>${esc(ingName)}</span></span>
           <span class="log-detail-ing-amt num"><strong>${fmtVal(totAmt, 2)} ${esc(it.unit || '')}</strong> ${mathNote}<span class="log-detail-kcal">${itKcal} kcal</span></span>
         </div>
       `;

@@ -7,6 +7,9 @@ import {
 import {
   openIngModal, confirmDeleteIngredient
 } from './modals.js';
+import {
+  getIngPhoto, renderIngThumb
+} from './photos.js';
 
 const PANTRY_STOCK_FILTERS = ['in-stock', 'low', 'out', 'on-list'];
 const PANTRY_LOC_FILTERS = ['pantry', 'fridge', 'freezer', 'unassigned'];
@@ -455,7 +458,7 @@ function renderPantryStock() {
       <div class="pantry-card pantry-card-qol ${statusCls}">
         <div class="pantry-qol-top">
           <div class="pantry-qol-title-wrap">
-            <div class="pantry-card-name">${esc(ing.name)}</div>
+            <div class="pantry-card-name">${renderIngThumb(ing.id, 22)}<span>${esc(ing.name)}</span></div>
             <div class="pantry-card-sub num">${unitMeta}</div>
           </div>
           <div class="pantry-qol-head-right">
@@ -604,6 +607,27 @@ function renderPantryStock() {
   );
 }
 
+export const shopPhotoBackdrop = document.getElementById('shopPhotoBackdrop');
+export function closeShopPhoto() {
+  if (shopPhotoBackdrop) shopPhotoBackdrop.classList.remove('open');
+}
+document.getElementById('closeShopPhotoBtn')?.addEventListener('click', closeShopPhoto);
+document.getElementById('okShopPhotoBtn')?.addEventListener('click', closeShopPhoto);
+shopPhotoBackdrop?.addEventListener('click', ev => { if (ev.target === shopPhotoBackdrop) closeShopPhoto(); });
+
+function openShopPhoto(ingId, subInfo = '') {
+  const ing = getIngredient(ingId);
+  const src = getIngPhoto(ingId);
+  if (!ing || !src || !shopPhotoBackdrop) return;
+  const titleEl = document.getElementById('shopPhotoTitle');
+  const subEl = document.getElementById('shopPhotoSub');
+  const imgEl = document.getElementById('shopPhotoImg');
+  if (titleEl) titleEl.textContent = ing.name;
+  if (subEl) subEl.innerHTML = subInfo;
+  if (imgEl) { imgEl.src = src; imgEl.alt = ing.name; }
+  shopPhotoBackdrop.classList.add('open');
+}
+
 let openShopFracId = null;
 document.addEventListener('click', ev => {
   if (openShopFracId && !ev.target.closest('.shop-frac-wrap')) {
@@ -642,12 +666,21 @@ function renderShoppingList() {
       const spc = Number(ing.servingsPerContainer) > 0 ? Number(ing.servingsPerContainer) : 1;
       const totalSrv = Math.round(spc * qty * 100) / 100;
       const price = Number.isFinite(Number(ing.containerCost)) ? Number(ing.containerCost) : '';
-      const subText = `${fmtVal(totalSrv, 2)} srv total${item.autoAdded ? ' · low stock' : ''}`;
+      const srv = Number(ing.pantryServings) || 0;
+      const thresh = Number.isFinite(Number(ing.pantryLowThreshold)) ? Number(ing.pantryLowThreshold) : 2;
+      const stockTag = srv <= 0
+        ? ' · <span class="shop-stock-zero">0 stock</span>'
+        : (srv <= thresh || item.autoAdded)
+          ? ' · <span class="shop-stock-low">low stock</span>'
+          : '';
+      const subText = `${fmtVal(totalSrv, 2)} srv total${stockTag}`;
+      const hasPhoto = !!getIngPhoto(ing.id);
+      const thumbHtml = renderIngThumb(ing.id, 22);
       return `
         <div class="shop-row">
           <button type="button" class="shop-check-btn" data-shop-check="${item.id}" aria-label="Check off ${esc(ing.name)}" title="Check off & restock pantry"></button>
-          <div class="shop-row-main">
-            <div class="shop-row-name">${esc(ing.name)}</div>
+          <div class="shop-row-main${hasPhoto ? ' has-photo' : ''}"${hasPhoto ? ` data-shop-photo="${ing.id}" data-shop-photo-sub="${esc(subText)}" role="button" tabindex="0" title="Tap to view larger ingredient photo"` : ''}>
+            <div class="shop-row-name">${thumbHtml}<span>${esc(ing.name)}</span></div>
             <div class="shop-row-sub num">${subText}</div>
           </div>
           <div class="shop-row-right">
@@ -707,6 +740,13 @@ function renderShoppingList() {
       `;
     }
   }).join('');
+
+  // Tap-to-expand ingredient photo in Shopping List
+  listEl.querySelectorAll('[data-shop-photo]').forEach(el => {
+    const open = () => openShopPhoto(el.dataset.shopPhoto, el.dataset.shopPhotoSub || '');
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+  });
 
   // Check-off handler (restocks pantry + Undo toast)
   listEl.querySelectorAll('[data-shop-check]').forEach(btn => {

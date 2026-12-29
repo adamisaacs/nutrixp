@@ -5,6 +5,9 @@ import {
 import {
   syncGarminData, saveCloudBackup, restoreCloudBackup
 } from './sync.js';
+import {
+  getPhotoStats
+} from './photos.js';
 
 export function syncSettingsInputs() {
   const st = store.state.settings || defaultSettings();
@@ -20,6 +23,8 @@ export function syncSettingsInputs() {
   if (daysEl) daysEl.value = String(st.garminSyncDays || 14);
   if (cutoffEl) cutoffEl.value = String(Number.isFinite(Number(st.dayCutoffHour)) ? Number(st.dayCutoffHour) : 4);
   if (lateEl) lateEl.value = String(getLateMealCutoffMins());
+  const incPhotosChk = document.getElementById('cloudIncludePhotosChk');
+  if (incPhotosChk) incPhotosChk.checked = st.backupIncludePhotos !== false;
   renderThemePicker();
 }
 
@@ -88,6 +93,15 @@ export function renderSettingsStatus() {
       cPill.textContent = `${store.state.ingredients.length} ing · ${store.state.foods.length} foods`;
     }
   }
+
+  const pLbl = document.getElementById('cloudIncludePhotosLabel');
+  if (pLbl) {
+    const activeIds = (store.state.ingredients || []).map(i => i.id);
+    const ps = getPhotoStats(activeIds);
+    pLbl.textContent = ps.count > 0
+      ? `Include ingredient photos in backup (${ps.count} photo${ps.count === 1 ? '' : 's'} · ~${Math.max(1, ps.approxKB)} KB)`
+      : 'Include ingredient photos in backup (0 saved)';
+  }
 }
 
 /* ==================== CLOUDFLARE WORKER (BACKUP + GARMIN) ==================== */
@@ -102,6 +116,12 @@ function saveWorkerSettingsFromInputs() {
   saveState();
 }
 
+document.getElementById('cloudIncludePhotosChk')?.addEventListener('change', ev => {
+  if (!store.state.settings) store.state.settings = defaultSettings();
+  store.state.settings.backupIncludePhotos = !!ev.target.checked;
+  saveState();
+});
+
 document.getElementById('saveGarminSettingsBtn').addEventListener('click', () => {
   saveWorkerSettingsFromInputs();
   store.render(false);
@@ -114,10 +134,15 @@ document.getElementById('cloudSaveBackupBtn').addEventListener('click', async ()
   const orig = btn.textContent;
   btn.disabled = true;
   btn.textContent = '⏳ Saving...';
+  const includePhotos = document.getElementById('cloudIncludePhotosChk')?.checked !== false;
+  if (!store.state.settings) store.state.settings = defaultSettings();
+  store.state.settings.backupIncludePhotos = includePhotos;
+  saveState();
   try {
-    const res = await saveCloudBackup();
+    const res = await saveCloudBackup({ includePhotos });
     const kb = Math.max(1, Math.round((res.bytes || 0) / 1024));
-    toast(`Cloud backup saved for "${res.user}" (${kb} KB)`);
+    const pNote = res.photoCount > 0 ? ` · ${res.photoCount} photo${res.photoCount === 1 ? '' : 's'}` : '';
+    toast(`Cloud backup saved for "${res.user}" (${kb} KB${pNote})`);
     renderSettingsStatus();
   } catch (err) {
     toast(err.message || 'Cloud backup failed');
@@ -139,7 +164,8 @@ document.getElementById('cloudRestoreBackupBtn').addEventListener('click', () =>
     const prevState = hasLocal ? JSON.parse(JSON.stringify(store.state)) : null;
     try {
       const res = await restoreCloudBackup();
-      const msg = `Restored "${res.user}" (${store.state.ingredients.length} ing · ${store.state.foods.length} foods)`;
+      const pNote = res.photoCount > 0 ? ` · ${res.photoCount} photo${res.photoCount === 1 ? '' : 's'}` : '';
+      const msg = `Restored "${res.user}" (${store.state.ingredients.length} ing · ${store.state.foods.length} foods${pNote})`;
       if (prevState) {
         toast(msg, {
           duration: 7000,

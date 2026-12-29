@@ -7,6 +7,9 @@ import {
 import {
   calcFoodCost, calcFoodNutrients, calcItemNutrients, captureDayStatus, diffDailyFlair, getIngCostPerServing, getIngredient
 } from './nutrition.js';
+import {
+  compressImageFile, deleteIngPhoto, estimateDataUrlBytes, getIngPhoto, renderIngThumb, saveIngPhoto
+} from './photos.js';
 
 export function confirmDeleteIngredient(id) {
   const ing = getIngredient(id);
@@ -19,12 +22,14 @@ export function confirmDeleteIngredient(id) {
     const ingIdx = store.state.ingredients.findIndex(i => i.id === id);
     if (ingIdx < 0) return;
     const ingSnapshot = JSON.parse(JSON.stringify(store.state.ingredients[ingIdx]));
+    const photoSnapshot = getIngPhoto(id);
     const affectedSnapshots = store.state.foods
       .filter(f => (f.items || []).some(it => it.ingId === id))
       .map(f => ({ id: f.id, items: JSON.parse(JSON.stringify(f.items || [])) }));
     const builderItemsSnap = JSON.parse(JSON.stringify(store.builderState.items || []));
 
     store.state.ingredients.splice(ingIdx, 1);
+    deleteIngPhoto(id);
     store.state.foods = store.state.foods.map(f => ({
       ...f,
       items: (f.items || []).filter(it => it.ingId !== id)
@@ -43,6 +48,7 @@ export function confirmDeleteIngredient(id) {
         if (!store.state.ingredients.some(i => i.id === ingSnapshot.id)) {
           store.state.ingredients.splice(Math.min(ingIdx, store.state.ingredients.length), 0, JSON.parse(JSON.stringify(ingSnapshot)));
         }
+        if (photoSnapshot) saveIngPhoto(ingSnapshot.id, photoSnapshot);
         affectedSnapshots.forEach(snap => {
           const targetFood = store.state.foods.find(f => f.id === snap.id);
           if (targetFood) targetFood.items = JSON.parse(JSON.stringify(snap.items));
@@ -141,11 +147,13 @@ export function openIngModal(editIngId = null, source = 'builder', duplicateFrom
   const existing = editIngId ? getIngredient(editIngId) : null;
   const dupSrc = (!existing && duplicateFromId) ? getIngredient(duplicateFromId) : null;
   const seed = existing || dupSrc;
+  const seedPhoto = seed ? getIngPhoto(seed.id) : null;
   store.ingModalState = {
     editIngId: existing ? existing.id : null,
     allowedUnits: seed ? [...seed.allowedUnits] : ['g'],
     unitsPerServing: seed ? { ...seed.unitsPerServing } : { g: 100 },
     storageLocation: (seed && ['pantry', 'fridge', 'freezer'].includes(seed.storageLocation)) ? seed.storageLocation : null,
+    pendingPhoto: dupSrc ? seedPhoto : undefined,
     source
   };
   document.getElementById('ingModalTitle').textContent = existing ? 'Edit Ingredient' : (dupSrc ? 'Duplicate Ingredient' : 'Add Ingredient');
@@ -163,6 +171,7 @@ export function openIngModal(editIngId = null, source = 'builder', duplicateFrom
   imDvMode = false;
   buildNutrientInputs('imGroupMacro', NUTRIENTS, seed ? seed.nutrients : null);
   syncImDvUI(false);
+  syncImPhotoUI();
   syncIngStorageUI();
   syncBaseUnitIntoAllowed();
   ingBackdrop.classList.add('open');
@@ -227,6 +236,52 @@ document.querySelectorAll('#imStorageGroup [data-im-storage]').forEach(btn => {
   });
 });
 
+function syncImPhotoUI() {
+  const prev = document.getElementById('imPhotoPreview');
+  const pickBtn = document.getElementById('imPhotoPickBtn');
+  const rmBtn = document.getElementById('imPhotoRemoveBtn');
+  const meta = document.getElementById('imPhotoMeta');
+  const st = store.ingModalState || {};
+  const activeUrl = st.pendingPhoto !== undefined ? st.pendingPhoto : (st.editIngId ? getIngPhoto(st.editIngId) : null);
+  if (prev) {
+    prev.innerHTML = activeUrl
+      ? `<img src="${activeUrl}" alt="Ingredient photo" />`
+      : '📷';
+    prev.classList.toggle('has-img', !!activeUrl);
+  }
+  if (pickBtn) pickBtn.textContent = activeUrl ? '📷 Change Photo' : '📷 Add Photo';
+  if (rmBtn) rmBtn.classList.toggle('hidden', !activeUrl);
+  if (meta) {
+    if (activeUrl) {
+      const kb = Math.max(1, Math.round(estimateDataUrlBytes(activeUrl) / 1024));
+      const fmt = activeUrl.startsWith('data:image/webp') ? 'WebP' : 'JPEG';
+      meta.textContent = `${fmt} · ${kb} KB · Stored in IndexedDB`;
+    } else {
+      meta.textContent = 'Optional · Auto-compressed WebP stored locally';
+    }
+  }
+}
+
+document.getElementById('imPhotoPickBtn')?.addEventListener('click', () => {
+  const inp = document.getElementById('imPhotoInput');
+  if (inp) { inp.value = ''; inp.click(); }
+});
+document.getElementById('imPhotoInput')?.addEventListener('change', async ev => {
+  const file = ev.target?.files?.[0];
+  if (!file) return;
+  try {
+    const res = await compressImageFile(file, 512, 0.80);
+    store.ingModalState.pendingPhoto = res.dataUrl;
+    syncImPhotoUI();
+  } catch (err) {
+    toast(err.message || 'Could not process image');
+  }
+});
+document.getElementById('imPhotoRemoveBtn')?.addEventListener('click', () => {
+  store.ingModalState.pendingPhoto = null;
+  syncImPhotoUI();
+});
+
 imBaseUnitSel.addEventListener('change', syncBaseUnitIntoAllowed);
 document.getElementById('closeIngModalBtn').addEventListener('click', closeIngModal);
 document.getElementById('cancelIngBtn').addEventListener('click', closeIngModal);
@@ -285,6 +340,10 @@ document.getElementById('saveIngBtn').addEventListener('click', () => {
     } else {
       toast(`Added "${name}"`);
     }
+  }
+  if (store.ingModalState.pendingPhoto !== undefined) {
+    if (store.ingModalState.pendingPhoto) saveIngPhoto(payload.id, store.ingModalState.pendingPhoto);
+    else deleteIngPhoto(payload.id);
   }
   saveState();
   closeIngModal();
@@ -517,7 +576,7 @@ function renderIngSearch() {
     return `
       <div class="ing-lib-card">
         <button type="button" class="ing-lib-pick" data-pick-ing="${ing.id}">
-          <div class="ing-lib-name" style="font-weight:650;">${esc(ing.name)}</div>
+          <div class="ing-lib-name" style="font-weight:650;">${renderIngThumb(ing.id, 20)}<span>${esc(ing.name)}</span></div>
           <div class="ing-result-cat">${fmtVal(ing.baseAmt, 2)} ${esc(ing.baseUnit)} · ${fmtVal(ing.nutrients.calories, 0)} kcal${costStr} · Units: ${ing.allowedUnits.join(', ')}</div>
         </button>
         <button type="button" class="icon-btn" style="width:28px;height:28px;" data-edit-ing="${ing.id}" title="Edit ingredient">
@@ -549,7 +608,7 @@ function renderSelectedIngs() {
       const n = calcItemNutrients(ing, it.amount, it.unit);
       return `
         <div class="sel-ing-row" data-bi="${it.id}">
-          <div class="sel-ing-name">${esc(ing ? ing.name : 'Removed')}</div>
+          <div class="sel-ing-name">${ing ? renderIngThumb(ing.id, 20) : ''}<span>${esc(ing ? ing.name : 'Removed')}</span></div>
           <input type="number" step="any" min="0" value="${it.amount}" data-bi-amt="${it.id}" />
           <select data-bi-unit="${it.id}">${units.map(u => `<option value="${esc(u)}"${it.unit === u ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>
           <div class="sel-ing-kcal num">${fmtVal(n.calories, 0)} kcal</div>

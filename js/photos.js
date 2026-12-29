@@ -1,0 +1,209 @@
+// IndexedDB-backed Ingredient Photo Store (WebP auto-compression + in-memory sync cache)
+const DB_NAME = 'nutrixp_media_v1';
+const DB_VERSION = 1;
+const STORE_NAME = 'ing_photos';
+
+const photoCache = new Map();
+let dbPromise = null;
+
+function openPhotoDb() {
+  if (dbPromise) return dbPromise;
+  if (typeof indexedDB === 'undefined') {
+    dbPromise = Promise.resolve(null);
+    return dbPromise;
+  }
+  dbPromise = new Promise(resolve => {
+    try {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
+  return dbPromise;
+}
+
+export async function initPhotoStore() {
+  const db = await openPhotoDb();
+  if (!db) return photoCache.size;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const rows = req.result || [];
+        for (const r of rows) {
+          if (r && r.id && typeof r.dataUrl === 'string' && r.dataUrl.startsWith('data:image/')) {
+            photoCache.set(r.id, r.dataUrl);
+          }
+        }
+        resolve(photoCache.size);
+      };
+      req.onerror = () => resolve(photoCache.size);
+    } catch (_) {
+      resolve(photoCache.size);
+    }
+  });
+}
+
+export function getIngPhoto(ingId) {
+  if (!ingId) return null;
+  return photoCache.get(ingId) || null;
+}
+
+export function hasIngPhoto(ingId) {
+  return !!getIngPhoto(ingId);
+}
+
+export async function saveIngPhoto(ingId, dataUrl) {
+  if (!ingId || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return false;
+  photoCache.set(ingId, dataUrl);
+  try { navigator.storage?.persist?.(); } catch (_) {}
+  const db = await openPhotoDb();
+  if (!db) return true;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({ id: ingId, dataUrl, updatedAt: Date.now() });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+export async function deleteIngPhoto(ingId) {
+  if (!ingId) return false;
+  photoCache.delete(ingId);
+  const db = await openPhotoDb();
+  if (!db) return true;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(ingId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+export function estimateDataUrlBytes(dataUrl) {
+  if (typeof dataUrl !== 'string') return 0;
+  const idx = dataUrl.indexOf(',');
+  if (idx < 0) return 0;
+  const b64 = dataUrl.slice(idx + 1);
+  const pad = b64.endsWith('==') ? 2 : (b64.endsWith('=') ? 1 : 0);
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+}
+
+export function exportAllPhotos(validIds = null) {
+  const allow = Array.isArray(validIds) ? new Set(validIds) : null;
+  const out = {};
+  for (const [id, dataUrl] of photoCache.entries()) {
+    if (allow && !allow.has(id)) continue;
+    out[id] = dataUrl;
+  }
+  return out;
+}
+
+export async function importAllPhotos(photoMap, replace = false) {
+  if (!photoMap || typeof photoMap !== 'object') return 0;
+  const entries = Object.entries(photoMap).filter(
+    ([id, url]) => typeof id === 'string' && id && typeof url === 'string' && url.startsWith('data:image/')
+  );
+  if (replace) photoCache.clear();
+  for (const [id, url] of entries) {
+    photoCache.set(id, url);
+  }
+  const db = await openPhotoDb();
+  if (!db) return entries.length;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const os = tx.objectStore(STORE_NAME);
+      if (replace) os.clear();
+      const now = Date.now();
+      for (const [id, dataUrl] of entries) {
+        os.put({ id, dataUrl, updatedAt: now });
+      }
+      tx.oncomplete = () => resolve(entries.length);
+      tx.onerror = () => resolve(entries.length);
+    } catch (_) {
+      resolve(entries.length);
+    }
+  });
+}
+
+export function getPhotoStats(validIds = null) {
+  const allow = Array.isArray(validIds) ? new Set(validIds) : null;
+  let count = 0;
+  let bytes = 0;
+  for (const [id, dataUrl] of photoCache.entries()) {
+    if (allow && !allow.has(id)) continue;
+    count++;
+    bytes += estimateDataUrlBytes(dataUrl);
+  }
+  return { count, bytes, approxKB: Math.round(bytes / 1024) };
+}
+
+export function renderIngThumb(ingId, size = 22, extraClass = '') {
+  const src = getIngPhoto(ingId);
+  if (!src) return '';
+  const cls = extraClass ? `ing-thumb ${extraClass}` : 'ing-thumb';
+  return `<img class="${cls}" src="${src}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;" loading="lazy" />`;
+}
+
+export function compressImageFile(file, maxDim = 512, quality = 0.80) {
+  return new Promise((resolve, reject) => {
+    if (!file) { reject(new Error('No image selected')); return; }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format'));
+      img.onload = () => {
+        try {
+          const origW = img.naturalWidth || img.width || 1;
+          const origH = img.naturalHeight || img.height || 1;
+          const scale = Math.min(1, maxDim / Math.max(origW, origH));
+          const width = Math.max(1, Math.round(origW * scale));
+          const height = Math.max(1, Math.round(origH * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          let dataUrl = canvas.toDataURL('image/webp', quality);
+          let format = 'WebP';
+          if (!dataUrl.startsWith('data:image/webp')) {
+            dataUrl = canvas.toDataURL('image/jpeg', Math.min(0.85, quality + 0.02));
+            format = 'JPEG';
+          }
+          resolve({
+            dataUrl,
+            width,
+            height,
+            format,
+            bytes: estimateDataUrlBytes(dataUrl)
+          });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}

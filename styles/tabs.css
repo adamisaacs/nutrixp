@@ -3548,3 +3548,139 @@
   pointer-events: none;
   filter: grayscale(0.6);
 }
+
+/* ==================== v0.9.23 ADDITIONS (0/LOW STOCK + INGREDIENT PHOTOS) ==================== */
+.shop-stock-zero {
+  color: var(--txt-rose);
+  font-weight: 750;
+}
+.shop-stock-low {
+  color: var(--txt-amber);
+  font-weight: 700;
+}
+
+.ing-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  vertical-align: middle;
+}
+.pantry-card-name,
+.shop-row-name,
+.ing-lib-name,
+.sel-ing-name,
+.log-detail-ing-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.im-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+.im-photo-preview {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  overflow: hidden;
+}
+.im-photo-preview.has-img {
+  border-style: solid;
+}
+.im-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.im-photo-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.im-photo-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.im-photo-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.im-photo-rm {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  color: var(--txt-rose);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+.im-photo-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.shop-row-main.has-photo {
+  cursor: pointer;
+  border-radius: 7px;
+  padding: 2px 5px;
+  margin: -2px -5px;
+  transition: background 0.14s;
+}
+.shop-row-main.has-photo:hover {
+  background: rgba(148, 163, 184, 0.12);
+}
+.shop-photo-frame {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 62vh;
+}
+.shop-photo-img {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  display: block;
+}
+
+.cloud-photos-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cloud-photos-opt input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--emerald);
+  cursor: pointer;
+}

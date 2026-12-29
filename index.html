@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" />
-<link rel="stylesheet" href="./styles/base.css?v=0.9.22" />
-<link rel="stylesheet" href="./styles/tabs.css?v=0.9.22" />
-<link rel="stylesheet" href="./styles/modals.css?v=0.9.22" />
+<link rel="stylesheet" href="./styles/base.css?v=0.9.23" />
+<link rel="stylesheet" href="./styles/tabs.css?v=0.9.23" />
+<link rel="stylesheet" href="./styles/modals.css?v=0.9.23" />
 <link rel="manifest" href="./manifest.json" />
 <meta name="color-scheme" content="dark only" />
 <meta name="theme-color" content="#090c12" />
@@ -846,7 +846,7 @@
   <section class="tab-panel" id="tab-settings" role="tabpanel">
     <div class="settings-card">
       <div class="section-head" style="margin-bottom:10px;">
-        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.22</span></div>
+        <div class="section-title" style="display:flex;align-items:center;gap:8px;">Settings <span class="count-pill num" id="appVersionPill">v0.9.23</span></div>
         <span class="count-pill num" id="cloudBackupStatusPill">Not backed up yet</span>
       </div>
 
@@ -880,7 +880,11 @@
           <span class="count-pill num" id="garminSyncStatusPill" style="height:38px;display:inline-flex;align-items:center;justify-content:center;">Ready to sync</span>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <label class="cloud-photos-opt" for="cloudIncludePhotosChk">
+        <input type="checkbox" id="cloudIncludePhotosChk" checked />
+        <span id="cloudIncludePhotosLabel">Include ingredient photos in backup</span>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="btn btn-primary" id="cloudSaveBackupBtn">☁️ Save Cloud Backup</button>
         <button type="button" class="btn" id="cloudRestoreBackupBtn" style="border-color:rgba(56,189,248,0.45);color:var(--txt-sky);">⬇️ Restore from Cloud</button>
         <button type="button" class="btn" id="syncGarminNowBtn">⌚ Sync Garmin Now</button>
@@ -1017,6 +1021,18 @@
     <div class="field" style="margin-bottom:10px;">
       <label for="imName">Ingredient Name</label>
       <input id="imName" placeholder="e.g., Kirkland Whole Milk, Dave's Bagel, Whey Protein" />
+    </div>
+
+    <div class="im-photo-row" id="imPhotoRow">
+      <div class="im-photo-preview" id="imPhotoPreview" title="Ingredient photo preview">📷</div>
+      <div class="im-photo-controls">
+        <div class="im-photo-btns">
+          <input type="file" id="imPhotoInput" accept="image/*" hidden />
+          <button type="button" class="btn im-photo-btn" id="imPhotoPickBtn">📷 Add Photo</button>
+          <button type="button" class="btn im-photo-rm hidden" id="imPhotoRemoveBtn">Remove</button>
+        </div>
+        <div class="im-photo-meta" id="imPhotoMeta">Optional · Auto-compressed WebP stored locally</div>
+      </div>
     </div>
 
     <div class="form-row" style="grid-template-columns: 1fr 1fr;margin-bottom:10px;">
@@ -1267,6 +1283,23 @@
     <div id="logDetailBody"></div>
     <div class="modal-footer" style="margin-top:14px;">
       <button type="button" class="btn btn-primary" id="okLogDetailBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHOPPING LIST INGREDIENT PHOTO MODAL -->
+<div class="modal-backdrop" id="shopPhotoBackdrop" role="dialog" aria-modal="true" style="z-index:74;">
+  <div class="modal shop-photo-modal" style="max-width:420px;">
+    <div class="modal-head">
+      <h2 class="modal-title" id="shopPhotoTitle">Ingredient Photo</h2>
+      <button class="icon-btn" id="closeShopPhotoBtn" aria-label="Close">✕</button>
+    </div>
+    <div id="shopPhotoSub" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;"></div>
+    <div class="shop-photo-frame">
+      <img id="shopPhotoImg" class="shop-photo-img" src="" alt="Ingredient photo" />
+    </div>
+    <div class="modal-footer" style="margin-top:12px;">
+      <button type="button" class="btn btn-primary" id="okShopPhotoBtn">Close</button>
     </div>
   </div>
 </div>

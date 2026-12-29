@@ -1,15 +1,16 @@
-const CACHE_NAME = 'nutrixp-pwa-v0.9.22';
+const CACHE_NAME = 'nutrixp-pwa-v0.9.23';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './styles/base.css?v=0.9.22',
-  './styles/tabs.css?v=0.9.22',
-  './styles/modals.css?v=0.9.22',
+  './styles/base.css?v=0.9.23',
+  './styles/tabs.css?v=0.9.23',
+  './styles/modals.css?v=0.9.23',
   './js/constants.js',
   './js/store.js',
+  './js/photos.js',
   './js/sync.js',
   './js/nutrition.js',
   './js/recommend.js',

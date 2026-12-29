@@ -20,7 +20,8 @@ import {
 } from './daily.js';
 import { renderTrendsTab } from './trends.js';
 import { syncSettingsInputs, renderSettingsStatus } from './settings.js';
-import { renderPantryTab, updatePantryTabBadge } from './pantry.js';
+import { renderPantryTab, updatePantryTabBadge, shopPhotoBackdrop, closeShopPhoto } from './pantry.js';
+import { initPhotoStore } from './photos.js';
 
 function render(syncInputs = false) {
   if (syncInputs) applyTheme();
@@ -252,6 +253,7 @@ if (typeof ResizeObserver !== 'undefined') {
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   if (confirmBackdrop.classList.contains('open')) closeConfirm();
+  else if (shopPhotoBackdrop && shopPhotoBackdrop.classList.contains('open')) closeShopPhoto();
   else if (logDetailBackdrop && logDetailBackdrop.classList.contains('open')) closeLogDetail();
   else if (culpritBackdrop.classList.contains('open')) closeCulpritModal();
   else if (quickLogBackdrop.classList.contains('open')) closeQuickLogModal();
@@ -293,6 +295,9 @@ if (topGarminBtn) {
   });
 }
 
-// Apply saved theme & initial render
+// Apply saved theme, initial render, and hydrate IndexedDB ingredient photos
 applyTheme();
 render(true);
+initPhotoStore().then(count => {
+  if (count > 0) render(false);
+});
